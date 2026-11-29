@@ -1,0 +1,3 @@
+Kit integration launch requirements
+
+Optional per-workspace integration; disabled by default. Confirm Kit acceptable-use eligibility and API/OAuth requirements before activation. Store credentials server-side only, encrypted and scoped to workspace. Require active Economy or higher entitlement. Save lead and separate affirmative email marketing consent with timestamp and notice version before queuing sync. Send only necessary email/name and approved tags; never send full quiz answers by default. Verify quiz eligibility and configured scope on server, deduplicate jobs, retry transient errors, honor unsubscribes and disconnect, expose sync status. No credentials, live contacts or API requests in current demo. Affiliate URL pending owner-provided approved link.
