@@ -85,6 +85,7 @@ const HomeView = ({ openWaitlist, setView }) => {
                 Congratulations! You just found the last travel marketing software you'll ever need.
               </p>
               <p className="text-white font-bold text-sm sm:text-lg drop-shadow-lg">Attention. Education with curiosity. Recommend.</p>
+              <p className="text-amber-200 text-xs sm:text-sm font-bold uppercase tracking-widest drop-shadow-lg">Built by travel marketers. For travel marketers.</p>
             </div>
             
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-20 max-w-md sm:max-w-none mx-auto">
