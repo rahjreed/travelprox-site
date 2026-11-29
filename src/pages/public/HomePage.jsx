@@ -128,7 +128,7 @@ const HomeView = ({ openWaitlist, setView }) => {
             <p className="text-slate-600 font-medium leading-relaxed">Short-form video sparks curiosity. Interactive quiz funnels invite participation, build momentum through small commitments and make information personally relevant. Together, they give prospects a reason to explore your brand at their own pace.</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[['A','Attention','Earn attention with a truthful hook.',Camera],['E','Education with curiosity','Teach something useful that makes people want to learn more.',Sparkles],['R','Recommend','Invite interested viewers to take your travel or business opportunity quiz.',CheckCircle2]].map(([n,title,desc,Icon])=><div key={n} className="group relative overflow-hidden rounded-3xl bg-slate-950 border border-amber-400/30 p-6 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
+            {[['A','Attention','Earn attention with a truthful hook.',Camera],['E','Education with curiosity','Teach something useful that makes people want to learn more.',Sparkles],['R','Recommend','Invite interested viewers to take your travel or business development quiz.',CheckCircle2]].map(([n,title,desc,Icon])=><div key={n} className="group relative overflow-hidden rounded-3xl bg-slate-950 border border-amber-400/30 p-6 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
               <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-amber-400/10 via-transparent to-transparent pointer-events-none"/>
               <div className="relative">
                 <div className="flex items-center justify-between mb-6"><span className="text-amber-300 font-black text-xs tracking-widest">STEP {n}</span><Plane aria-hidden="true" className="w-4 h-4 text-amber-400/60 rotate-45"/></div>
@@ -137,7 +137,7 @@ const HomeView = ({ openWaitlist, setView }) => {
               </div>
             </div>)}
           </div>
-          <div className="text-center mt-12"><h3 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter text-slate-950">Stop chasing. <span className="text-amber-600">Start attracting.</span></h3><p className="text-slate-600 font-medium mt-4 max-w-2xl mx-auto">Build a customer list or a recruiting prospect list with the same simple method. Our personalized quiz funnel builder and private lead dashboard are coming soon.</p></div>
+          <div className="text-center mt-12"><h3 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter text-slate-950">Stop chasing. <span className="text-amber-600">Start attracting.</span></h3><p className="text-slate-600 font-medium mt-4 max-w-2xl mx-auto">Attract travel customers, develop your business and build lasting relationships with the same simple method. Our personalized quiz funnel builder and private lead dashboard are coming soon.</p></div>
         </div>
       </section>
 
@@ -145,7 +145,7 @@ const HomeView = ({ openWaitlist, setView }) => {
         <div className="max-w-6xl mx-auto text-center">
           <p className="text-amber-600 font-black uppercase tracking-widest text-xs mb-3">Tools built for travel entrepreneurs</p>
           <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Create. Connect. Grow.</h2>
-          <p className="text-slate-600 font-medium max-w-2xl mx-auto mb-10">Learn practical marketing skills, record stronger videos, and explore lead-generation funnels without needing to join a travel company.</p>
+          <p className="text-slate-600 font-medium max-w-2xl mx-auto mb-10">Create content, generate leads, develop your business and strengthen customer relationships — regardless of your travel company or agency.</p>
           <div className="grid md:grid-cols-3 gap-5 text-left">
             {[{title:'Creator Tools',desc:'Use Mr. Prompterson, our free video teleprompter, to record and share better travel content.'},{title:'Marketing No-Crash Course',desc:'Learn practical content, lead-generation, and follow-up basics.'},{title:'Funnel Builder — Coming Soon',desc:'Create your own branded travel website, personalized quiz and lead dashboard.'}].map(item=><div key={item.title} className="rounded-3xl bg-white border border-slate-200 p-8 shadow-sm"><h3 className="text-xl font-black uppercase text-slate-950 mb-3">{item.title}</h3><p className="text-slate-600">{item.desc}</p></div>)}
           </div>
