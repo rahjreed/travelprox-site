@@ -18,7 +18,7 @@ test('works for industries other than travel and does not assume quizzes or inve
   const text=buildPrompt({name:'Blue Door Plumbing',type:'Plumbing',offer:'Drain inspections',audience:'Homeowners'}, {format:'Short video script',length:'8',count:3,formula:'demo'});
   assert.match(text,/Blue Door Plumbing/);
   assert.match(text,/15–20 SPOKEN words/);
-  assert.match(text,/3 distinct deliverables/);
+  assert.match(text,/Number of distinct deliverables: 3/);
   assert.match(text,/Problem → Demonstration → Practical Benefit/);
   assert.match(text,/A quiz is an option only if a relevant quiz exists/);
   assert.doesNotMatch(text,/my independent travel business/);
@@ -26,7 +26,7 @@ test('works for industries other than travel and does not assume quizzes or inve
 test('supports a longer content format, separate audience, and optional custom duration',()=>{
   const text=buildPrompt(profile,{format:'Educational post',length:'60',count:5,audience:'Parents',formula:'reframe'});
   assert.match(text,/Audience for this content: Parents/);
-  assert.match(text,/5 distinct deliverables/);
+  assert.match(text,/Number of distinct deliverables: 5/);
   assert.match(text,/Output finished educational post content FIRST/);
   assert.doesNotMatch(text,/120–140 SPOKEN words/);
   const custom=buildPrompt(profile,{format:'Short video script',length:'custom',customLength:'75 seconds'});
