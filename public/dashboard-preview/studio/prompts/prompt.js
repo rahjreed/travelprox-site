@@ -110,19 +110,11 @@ $('topicSuggestions').addEventListener('change',()=>{
 $('length').addEventListener('change',()=>{
   $('customLengthWrap').hidden=value('length')!=='custom';
 });
-function syncScriptTask(){
+$('format').addEventListener('change',()=>{
   const video=value('format')==='Short video script';
   $('length').closest('div').hidden=!video;
   $('customLengthWrap').hidden=!video||value('length')!=='custom';
-  $('scriptMode').disabled=!video;
-  if(!video) $('scriptMode').value='create';
-  const revising=video&&value('scriptMode')==='revise';
-  $('scriptReviewWrap').hidden=!revising;
-  $('sourceScript').required=revising;
-}
-$('format').addEventListener('change',syncScriptTask);
-$('scriptMode').addEventListener('change',syncScriptTask);
-syncScriptTask();
+});
 const GOALS_BY_ACTIVITY={
   clients:['Attract vacation-planning inquiries','Teach travelers about vacation options','Build trust as a travel agent','Start travel booking conversations','Follow up with interested travelers'],
   memberships:['Attract travel membership prospects','Explain verified membership benefits','Educate about membership costs and restrictions','Compare membership versus nonmembership bookings','Follow up with travel discount shoppers'],
@@ -137,33 +129,11 @@ function syncActivity(reset=false){
   $('audience').placeholder=activity.sampleAudience;
   $('cta').placeholder=activity.cta;
   $('topic').placeholder='Example: '+suggestTopics(profileFromFields(),id)[0];
-  const ctaDestinations={
-    clients:[
-      ['Unspecified — no destination verified','Not specified yet'],
-      ['Travel preferences quiz already exists','A travel preferences quiz I already have'],
-      ['Travel consultation or booking option already exists','My travel consultation / booking option'],
-      ['Direct message or personal conversation','A direct message or conversation']
-    ],
-    memberships:[
-      ['Unspecified — no destination verified','Not specified yet'],
-      ['Travel preferences quiz already exists','A travel preferences quiz I already have'],
-      ['Direct message or personal conversation','A direct message or conversation'],
-      ['Verified travel membership or offer details page','My verified travel offer details page']
-    ],
-    partners:[
-      ['Unspecified — no destination verified','Not specified yet'],
-      ['Travel partner qualification quiz already exists','A travel partner quiz I already have'],
-      ['Direct message or personal conversation','A direct message or conversation'],
-      ['Verified travel business opportunity information page','My verified partner opportunity page']
-    ]
-  };
-  $('destination').replaceChildren(...ctaDestinations[id].map(([v,label])=>option(v,label)));
   if(reset){
     $('topic').value='';
     $('audience').value='';
     $('cta').value='';
     $('details').value='';
-    $('ctaValue').value='';
   }
   showTopics();
 }
@@ -254,20 +224,10 @@ $('promptForm').addEventListener('submit',e=>{
     format:value('format'),tone:value('tone'),formula:value('formula'),
     length:value('length'),customLength:value('customLength'),
     topic:value('topic'),audience:value('audience'),cta:value('cta'),
-    details:value('details'),count:value('count'),
-    hookStyle:value('hookStyle'),destination:value('destination'),ctaValue:value('ctaValue'),
-    mode:value('scriptMode'),sourceScript:value('sourceScript')
+    details:value('details'),count:value('count')
   };
-  if(settings.mode==='revise'&&!settings.sourceScript) {
-    status('profileStatus','Paste an existing script in the Script task section to build an improvement prompt.');
-    $('sourceScript').focus();
-    return;
-  }
   try { showPrompt(buildPrompt(profile,settings)); }
-  catch (error) {
-    status('profileStatus',error instanceof RangeError?error.message:'Unable to build this prompt. Check the travel activity and script settings.');
-    return;
-  }
+  catch { status('profileStatus','Choose one of the three supported travel marketing activities.');return; }
   const ok=incrementTracker('prompts',1);
   if(!ok) status('status','Prompt ready. Browser storage is unavailable; tracking is session-only.');
 });
