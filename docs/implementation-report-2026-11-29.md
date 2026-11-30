@@ -2,6 +2,8 @@
 
 Repository: `rahjreed/travelprox-site`. Branch: `preview/multi-tenant-foundation`. Starting commit: `9c32b7d44d850c6522a85242266f7a88fe2acaba`.
 
+Tested application commit: `06d4a5e39fb88dfd8305507750b68863d81a4f21`. [Exact tested preview](https://travelprox-p7sa6gl02-roger-reeds-projects.vercel.app/) — Vercel READY, Vite, preview target, build approximately 11 seconds. Later documentation-only changes do not alter this tested application artifact.
+
 ## Outcome
 
 Real keyless Google Cloud authentication and Firestore connectivity are verified. The preview backend now provisions personal accounts atomically, enforces server-side entitlements and tenant ownership, stores private leads, and prepares Private Jet organization subscriptions and reassignable Economy seats. The approved page structure and visual styles are preserved. The requested Affiliate & Partnership Requests footer link points to `hello@callistadigital.com`.
@@ -62,7 +64,22 @@ This is a preview foundation, not production enrollment. No production merge, pr
 
 Promotion, complimentary and affiliate grant sources are represented in the server authorization model. Redemption, affiliate accounting and administrator grant issuance are not publicly exposed. Future mutation workflows require trusted authorization, uniqueness/event records and audit events; browser selections cannot activate them.
 
-A successful federation proves the deployed authentication path, but the full Google Cloud IAM configuration was not available through the connected tools. Provider issuer/audiences, claim conditions, service account trust bindings, additional principals and historical key inventory still need an IAM configuration export or authenticated Cloud console review. Do not interpret the connectivity result as a complete IAM-policy audit.
+After the live tests, the authenticated Google Cloud console was available for a read-only review. The following configuration was inspected directly; all edit panels were canceled without saving:
+
+| Configuration | Observed value |
+| --- | --- |
+| Pool / provider | `travel-pro-x-vercel` / `vercel-preview`, both enabled |
+| Issuer | `https://oidc.vercel.com/roger-reeds-projects` |
+| Allowed audience | `https://vercel.com/roger-reeds-projects` |
+| Attribute mapping | `google.subject = assertion.sub` |
+| Provider condition | `assertion.sub == 'owner:roger-reeds-projects:project:travelprox:environment:preview'` |
+| Connected service account principal | The same exact preview subject |
+| Direct impersonation grant | Workload Identity User on the backend service account; no inheritance |
+| Backend project role | Cloud Datastore User; one listed role; no IAM condition |
+| Other visible access to the service account | Inherited Firebase Admin SDK service-agent Service Account Token Creator and project Owner (Legacy) grants |
+| Backend service account key inventory | No rows; service account list also reports No keys |
+
+The trust condition covers this Vercel project's preview environment, including its preview branches; it is not restricted to one Git branch. Temporary diagnostic environment variables are separately scoped to the requested branch. This review covers the configured pool/provider, backend account, visible project role and impersonation grants. It is not a historical key-use or organization-wide permissions audit. No IAM changes or keys were created.
 
 A positive real-user verified-email/Google sign-in → browser provisioning session remains unverified. The positive provisioning/lead tests use synthetic identities inside the authenticated diagnostic, and cryptographic identity acceptance is covered with local signed test tokens. A real signed unverified Firebase token was tested live and rejected correctly. No Java/Firestore emulator is installed on this host; emulator-based published-rules tests were not run. Direct live unauthorized-rule checks passed, and the deployed rules were not changed.
 
