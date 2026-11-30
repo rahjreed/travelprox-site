@@ -72,7 +72,7 @@ const HomeView = ({ openWaitlist, setView }) => {
 
         <div className="relative z-10 w-full max-w-6xl text-center">
           <ScrollReveal>
-            <div className="mb-10 flex flex-col items-center space-y-8"><a href="https://www.callistadigital.com/" className="text-white text-xs font-black uppercase tracking-widest drop-shadow-lg">A Callista Digital Company</a>
+            <div className="mb-10 flex flex-col items-center space-y-8">
 
               
               <h1 className="text-6xl sm:text-8xl md:text-[10rem] lg:text-[12rem] xl:text-[13rem] font-black text-white tracking-tighter leading-[0.8] uppercase drop-shadow-[0_10px_50px_rgba(0,0,0,0.65)]">
