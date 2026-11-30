@@ -54,6 +54,7 @@ function renderProfilePicker() {
 function activate(id) {
   activeId=profiles.some(p=>p.id===id)?id:'';
   renderProfilePicker();
+  $('profileEditor').open=!activeId;
   setProfileFields(profiles.find(p=>p.id===activeId)||{});
   status('profileStatus', activeId?'Profile loaded. Changes are saved when you select Save business profile.':'Add your business details, then save to reuse them.');
 }
@@ -64,6 +65,7 @@ function showTopics() {
 $('profileSelect').addEventListener('change',()=>activate(value('profileSelect')));
 $('newProfile').addEventListener('click',()=>{
   activate('');
+  $('profileEditor').open=true;
   $('pName').focus();
 });
 $('profileForm').addEventListener('input',()=>{
@@ -86,6 +88,7 @@ $('profileForm').addEventListener('submit', e=>{
   activeId=id;
   const ok=writeJSON(PROFILE_KEY, profiles);
   renderProfilePicker();
+  $('profileEditor').open=false;
   showTopics();
   renderTracker();
   status('profileStatus',ok?'Business profile saved in this browser.':'Browser storage is unavailable. Profile is only available for this session.');
@@ -213,6 +216,7 @@ function incrementTracker(metric, amount) {
 $('promptForm').addEventListener('submit',e=>{
   e.preventDefault();
   if(!$('profileForm').checkValidity()) {
+    $('profileEditor').open=true;
     $('profileForm').reportValidity();
     status('profileStatus','Add your business details above to personalize this prompt.');
     $('profilesPanel').scrollIntoView({behavior:'smooth'});
