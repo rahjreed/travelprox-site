@@ -138,7 +138,7 @@ const HomeView = ({ openWaitlist, setView }) => {
               </div>
             </div>)}
           </div>
-          <div className="text-center mt-12"><h3 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter text-slate-950">Stop chasing. <span className="text-amber-600">Start attracting.</span></h3><p className="text-slate-600 font-medium mt-4 max-w-2xl mx-auto">Attract travel customers, develop your business and build lasting relationships with the same simple method. Our personalized quiz funnel builder and private lead dashboard are coming soon.</p></div>
+          <div className="text-center mt-12"><h3 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter text-slate-950">Stop chasing. <span className="text-amber-600">Start attracting.</span></h3><p className="text-slate-600 font-medium mt-4 max-w-2xl mx-auto">Attract travel customers, develop your business and build lasting relationships with the same simple method. Build your audience with personalized quiz funnels, a private lead dashboard and optional email marketing integration with Kit.</p></div>
         </div>
       </section>
 
@@ -148,7 +148,7 @@ const HomeView = ({ openWaitlist, setView }) => {
           <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Create. Connect. Grow.</h2>
           <p className="text-slate-600 font-medium max-w-2xl mx-auto mb-10">Create content, generate leads, develop your business and strengthen customer relationships — regardless of your travel company or agency.</p>
           <div className="grid md:grid-cols-3 gap-5 text-left">
-            {[{title:'Creator Tools',desc:'Use Mr. Prompterson, our free video teleprompter, to record and share better travel content.'},{title:'Marketing No-Crash Course',desc:'Learn practical content, lead-generation, and follow-up basics.'},{title:'Funnel Builder — Coming Soon',desc:'Create your own branded travel website, personalized quiz and lead dashboard.'}].map(item=><div key={item.title} className="rounded-3xl bg-white border border-slate-200 p-8 shadow-sm"><h3 className="text-xl font-black uppercase text-slate-950 mb-3">{item.title}</h3><p className="text-slate-600">{item.desc}</p></div>)}
+            {[{title:'Creator Tools',desc:'Use Mr. Prompterson, our free video teleprompter, to record and share better travel content.'},{title:'Marketing No-Crash Course',desc:'Learn practical content, lead-generation, and follow-up basics.'},{title:'Funnel Builder',desc:'Create your own branded travel website, personalized quiz and lead dashboard.'}].map(item=><div key={item.title} className="rounded-3xl bg-white border border-slate-200 p-8 shadow-sm"><h3 className="text-xl font-black uppercase text-slate-950 mb-3">{item.title}</h3><p className="text-slate-600">{item.desc}</p></div>)}
           </div>
           <a href="/#pricing" className="inline-flex mt-9 rounded-xl bg-slate-950 text-amber-400 font-black uppercase text-xs tracking-widest px-8 py-5">Explore Memberships →</a>
         </div>
