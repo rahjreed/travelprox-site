@@ -107,6 +107,7 @@ test('Private Jet provisioning is idempotent and starts without paid seats',asyn
   assert.equal((await provisionOrganization(db,alice,{name:'Agency',seats:100})).created,false);
   const org = db.docs.get('organizations/' + first.organizationId);
   assert.equal(org.monthlyCents,100000); assert.equal(org.subscription.seatCapacity,0);
+  assert.equal(org.subscription.plan,'economy');
   await denied(()=>assignSeat(db,'alice',{organizationId:first.organizationId,seatId:'1',uid:'bob'}));
   await denied(()=>organizationSummary(db,'eve',first.organizationId));
 });
@@ -144,6 +145,11 @@ test('seat reassignment cannot overwrite an existing personal subscription',asyn
   const {db,b,id} = await orgFixture(); grant(db,b);
   await assert.rejects(()=>assignSeat(db,'alice',{organizationId:id,seatId:'1',uid:'bob'}),e=>e.status===409);
   assert.equal(db.docs.get('organizations/' + id).assignedSeats,0);
+});
+test('Private Jet seats cannot grant features above the included Economy plan',async () => {
+  const {db,id} = await orgFixture();
+  db.docs.get('organizations/' + id).subscription.plan = 'first';
+  await denied(()=>assignSeat(db,'alice',{organizationId:id,seatId:'1',uid:'bob'}));
 });
 
 const pair = await generateKeyPair('RS256');

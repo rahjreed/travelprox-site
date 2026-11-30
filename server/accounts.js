@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 
 export const personalWorkspaceId = uid => 'individual-' + createHash('sha256').update(uid).digest('hex');
+export const privateJetIncludedPlan = 'economy';
 const roles = ['owner','admin','member'];
 export const catalog = Object.freeze({
   launch:{monthlyCents:700, funnels:0, customDomain:false, whiteLabel:false},
@@ -50,6 +51,7 @@ export async function effectiveEntitlements(tx, uid, id, now = Date.now()) {
   const grant = context.grant;
   if (!grant || grant.status !== 'active' || !Object.hasOwn(catalog,grant.plan) || !Number.isFinite(Date.parse(grant.validUntil)) || Date.parse(grant.validUntil) <= now) return noAccess();
   if (grant.source === 'organization') {
+    if (grant.plan !== privateJetIncludedPlan) return noAccess();
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(grant.organizationId || '') || !/^[a-zA-Z0-9_-]{1,100}$/.test(grant.seatId || '')) return noAccess();
     const orgPath = 'organizations/' + grant.organizationId;
     const [org, seat, membership] = await Promise.all([tx.get(orgPath),tx.get(orgPath + '/seats/' + grant.seatId),tx.get(orgPath + '/members/' + uid)]);

@@ -1,6 +1,6 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
-import {personalWorkspaceId, catalog} from './accounts.js';
+import {personalWorkspaceId, privateJetIncludedPlan} from './accounts.js';
 
 export const organizationPrices = Object.freeze({50:75000,100:100000});
 const organizationId = uid => 'org-' + createHash('sha256').update(uid).digest('hex');
@@ -19,7 +19,7 @@ export async function provisionOrganization(db, actor, input) {
     }
     if (member) throw new HttpError(409,'organization-requires-repair');
     const now = timestamp();
-    tx.set(path,{type:'private-jet', name:input.name.trim(),ownerUid:actor.uid,status:'active',requestedSeats:input.seats,monthlyCents:organizationPrices[input.seats],assignedSeats:0,branding:{},subscription:{status:'pending',plan:null,seatCapacity:0,validUntil:null},schemaVersion:1,createdAt:now},true);
+    tx.set(path,{type:'private-jet', name:input.name.trim(),ownerUid:actor.uid,status:'active',requestedSeats:input.seats,monthlyCents:organizationPrices[input.seats],assignedSeats:0,branding:{},subscription:{status:'pending',plan:privateJetIncludedPlan,seatCapacity:0,validUntil:null},schemaVersion:1,createdAt:now},true);
     tx.set(path + '/members/' + actor.uid,{uid:actor.uid,role:'owner',active:true,seatId:null,createdAt:now},true);
     tx.set(path + '/audit/' + randomUUID(),{action:'organization-created',actorUid:actor.uid,createdAt:now},true);
     return {organizationId:id,created:true};
@@ -43,7 +43,7 @@ export async function assignSeat(db, actorUid, {organizationId:id, seatId, uid})
     const [org, actor, seat] = await Promise.all([tx.get(path),tx.get(path + '/members/' + actorUid),tx.get(path + '/seats/' + seatId)]);
     if (!org || org.status !== 'active' || !actor || actor.active !== true || !['owner','admin'].includes(actor.role)) throw new HttpError(403,'organization-access-denied');
     const subscription = org.subscription;
-    if (subscription?.status !== 'active' || !Object.hasOwn(catalog,subscription.plan) || !Number.isInteger(subscription.seatCapacity) || Number(seatId) > subscription.seatCapacity || !Number.isFinite(Date.parse(subscription.validUntil)) || Date.parse(subscription.validUntil) <= Date.now()) throw new HttpError(403,'organization-subscription-required');
+    if (subscription?.status !== 'active' || subscription.plan !== privateJetIncludedPlan || !Number.isInteger(subscription.seatCapacity) || Number(seatId) > subscription.seatCapacity || !Number.isFinite(Date.parse(subscription.validUntil)) || Date.parse(subscription.validUntil) <= Date.now()) throw new HttpError(403,'organization-subscription-required');
     const workspaceId = personalWorkspaceId(uid), workspacePath = 'workspaces/' + workspaceId;
     const previousUid = seat?.active ? seat.uid : null;
     const [user, workspace, membership, grant, targetMember, previousMember, previousGrant] = await Promise.all([
