@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ACTIVITIES, TRAVEL_ROLES, buildPrompt, getActivity, normalizeTravelRole, suggestTopics, weekStart} from '../public/dashboard-preview/studio/prompts/prompt-engine.mjs';
+import {ACTIVITIES, QUALITY_RUBRIC, TRAVEL_ROLES, buildPrompt, getActivity, normalizeTravelRole, qualityGateInstructions, suggestTopics, weekStart} from '../public/dashboard-preview/studio/prompts/prompt-engine.mjs';
 
 const profile={name:'Harbor Travel',type:'Travel marketer (multiple activities)',offer:'Personalized trip planning and a verified travel membership',audience:'Busy couples',problem:'finding vacation options',cta:'Request details'};
 const settings={format:'Short video script',length:'30',count:1,formula:'auto',platform:'TikTok'};
@@ -84,4 +84,59 @@ test('interface only shows three activity choices and retains user prompt storag
   assert.match(js,/tpx-prompt-library-v1/);
   assert.match(js,/suggestTopics\(profileFromFields\(\),value\('path'\)\)/);
   assert.match(js,/syncActivity\(true\)/);
+});
+
+test('AER Quality Gate gives all three travel paths an honest scored editorial review',()=>{
+  assert.equal(QUALITY_RUBRIC.length,6);
+  assert.equal(QUALITY_RUBRIC.reduce((n,item)=>n+item.weight,0),100);
+  assert.match(qualityGateInstructions().join(' '),/not verified audience-performance metrics/);
+  for(const activity of Object.keys(ACTIVITIES)){
+    const p=buildPrompt(profile,{...settings,activity});
+    assert.match(p,/MANDATORY AER QUALITY GATE/);
+    assert.match(p,/revise up to three times/);
+    assert.match(p,/95\/100 overall/);
+    assert.match(p,/Never grant a flattering or automatic 10\/10/);
+    assert.match(p,/AER QUALITY SCORECARD/);
+    assert.match(p,/finished, improved spoken script FIRST/);
+    assert.match(p,/six category scores/);
+  }
+});
+test('CTA reality check forbids promising unverified quiz results',()=>{
+  const p=buildPrompt(profile,{...settings,activity:'clients',
+    topic:'Is there a cheaper way to visit Orlando?',cta:'Take my travel quiz',
+    destination:'Travel preferences quiz already exists',
+    ctaValue:'The quiz asks about travel dates and vacation style, but does not compare live pricing.',
+    hookStyle:'Specific travel mistake'
+  });
+  assert.match(p,/Is there a cheaper way to visit Orlando/);
+  assert.match(p,/CTA destination \(promoter-confirmed choice\): Travel preferences quiz already exists/);
+  assert.match(p,/The quiz asks about travel dates and vacation style/);
+  assert.match(p,/Hook style: Specific travel mistake/);
+  assert.match(p,/do NOT imply it compares real-time prices/);
+  assert.match(p,/why taking the next step helps/);
+});
+test('script polish mode asks external AI to rewrite supplied script and stay scoped',()=>{
+  const p=buildPrompt(profile,{...settings,activity:'memberships',mode:'revise',
+    sourceScript:'This vacation membership is guaranteed to save you a fortune!'
+  });
+  assert.match(p,/SCRIPT POLISH MODE/);
+  assert.match(p,/<<<START DRAFT>>>/);
+  assert.match(p,/guaranteed to save you a fortune/);
+  assert.match(p,/preserve only verified facts/i);
+  assert.match(p,/COMPLETE ready-to-read spoken script FIRST/);
+  assert.throws(()=>buildPrompt(profile,{...settings,activity:'clients',mode:'revise'}),RangeError);
+  assert.throws(()=>buildPrompt(profile,{...settings,activity:'clients',mode:'revise',sourceScript:'Draft',format:'Educational post'}),RangeError);
+});
+test('new travel quality fields are wired into the Prompt Studio interface',()=>{
+  const html=readFileSync(new URL('../public/dashboard-preview/studio/prompts/index.html',import.meta.url),'utf8');
+  const js=readFileSync(new URL('../public/dashboard-preview/studio/prompts/prompt.js',import.meta.url),'utf8');
+  for(const id of ['hookStyle','destination','ctaValue','scriptMode','sourceScript','scriptReviewWrap']){
+    assert.match(html,new RegExp('id="'+id+'"'));
+  }
+  assert.match(html,/AER Quality Gate: Always On/);
+  assert.match(js,/function syncScriptTask/);
+  assert.match(js,/hookStyle:value\('hookStyle'\)/);
+  assert.match(js,/destination:value\('destination'\)/);
+  assert.match(js,/mode:value\('scriptMode'\)/);
+  assert.match(js,/sourceScript:value\('sourceScript'\)/);
 });
