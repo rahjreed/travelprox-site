@@ -1,4 +1,5 @@
-// Server only. No permanent credentials or browser-supplied identity tokens.
+// Server only. Resolve the platform token inside each request context.
+import {getVercelOidcToken} from '@vercel/oidc';
 const project = 'travel-pro-x-dev';
 const audience = '//iam.googleapis.com/projects/52799505075/locations/global/workloadIdentityPools/travel-pro-x-vercel/providers/vercel-preview';
 const account = 'travel-pro-x-backend@travel-pro-x-dev.iam.gserviceaccount.com';
@@ -9,7 +10,7 @@ async function request(url, options, stage) {
 }
 export async function previewAccessToken() {
   if (process.env.VERCEL_ENV !== 'preview') throw new Error('preview-only');
-  const token = process.env.VERCEL_OIDC_TOKEN;
+  const token = await getVercelOidcToken();
   if (!token) throw new Error('missing-runtime-oidc');
   const exchange = await request('https://sts.googleapis.com/v1/token', {
     method:'POST', headers:{'Content-Type':'application/json'},
