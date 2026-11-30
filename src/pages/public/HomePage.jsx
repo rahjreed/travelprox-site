@@ -105,6 +105,17 @@ const HomeView = ({ openWaitlist, setView }) => {
             </div>
           </ScrollReveal>
 
+          {/* Sales video placeholder — replace with approved video before launch. */}
+          <div className="max-w-3xl mx-auto mb-8 overflow-hidden rounded-[32px] border border-amber-400/40 bg-slate-950 shadow-2xl">
+            <div className="relative aspect-video flex flex-col items-center justify-center gap-3 px-6 text-center bg-gradient-to-br from-slate-800 via-slate-950 to-slate-900">
+              <Plane aria-hidden="true" className="absolute top-6 right-6 w-6 h-6 text-amber-400/40 rotate-45"/>
+              <PlayCircle aria-hidden="true" className="w-16 h-16 sm:w-20 sm:h-20 text-amber-400" strokeWidth={1.3}/>
+              <p className="text-amber-300 text-xs font-black uppercase tracking-widest">Discover Travel Pro X</p>
+              <h2 className="text-white text-2xl sm:text-4xl font-black uppercase tracking-tight">The Future of Travel Marketing</h2>
+              <p className="text-slate-400 text-xs">Sales video placeholder</p>
+            </div>
+          </div>
+
           <div className="max-w-3xl mx-auto rounded-[32px] bg-white/95 backdrop-blur-xl p-7 sm:p-10 shadow-2xl border border-white text-left">
             <span className="text-amber-600 text-xs font-black uppercase tracking-widest">Not sure what marketing tool you need?</span>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-950 uppercase tracking-tight mt-2 mb-3">Take the free 5-question marketing checkup</h2>
