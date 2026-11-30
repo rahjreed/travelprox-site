@@ -82,9 +82,6 @@ const HomeView = ({ openWaitlist, setView }) => {
                 </span>
               </h1>
               
-              <p className="text-white text-xl sm:text-3xl md:text-4xl font-black max-w-4xl mx-auto leading-tight drop-shadow-lg opacity-95">
-                Congratulations! You just found the last travel marketing software you'll ever need.
-              </p>
             </div>
             
           {/* Sales video placeholder — replace with approved video before launch. */}
@@ -97,6 +94,10 @@ const HomeView = ({ openWaitlist, setView }) => {
               <p className="text-slate-400 text-xs">Sales video placeholder</p>
             </div>
           </div>
+
+              <p className="text-white text-xl sm:text-3xl md:text-4xl font-black max-w-4xl mx-auto leading-tight drop-shadow-lg opacity-95 mb-8">
+                Congratulations! You just found the last travel marketing software you'll ever need.
+              </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10 max-w-md sm:max-w-none mx-auto">
               <ActionButton variant="primary" className="w-full sm:w-auto px-12 py-6 text-base tracking-widest" onClick={() => document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
