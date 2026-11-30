@@ -13,6 +13,7 @@ try {
   const header=document.querySelector('main>header');
   if(header&&account.superAdmin){const link=document.createElement('a');link.href='/super-admin/';link.className='textlink';link.textContent='Super Admin';header.append(link);}
   const path=location.pathname;
+  if(path.includes('/studio/prompts/'))window.tpxRenderPromptQuizPlan?.(account.entitlements);
   if(/\/business\//.test(path)&&account.entitlements.funnels===0){document.querySelector('main').replaceChildren(Object.assign(document.createElement('p'),{textContent:'This tool requires Economy or above. Your Launch creator tools remain available.'}));}
   else if(path.includes('/business/website/preview/'))await import('/dashboard/business/website/preview/preview.js');
   else if(path.includes('/business/website/'))await import('/dashboard/business/website/brand.js');
