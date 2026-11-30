@@ -50,17 +50,19 @@ function renderProfilePicker() {
   $('profileSelect').replaceChildren(option('','New / unsaved business'),...profiles.map(p=>option(p.id,p.name)));
   $('profileSelect').value=activeId;
   $('deleteProfile').disabled=!activeId;
+  $('brandSummary').textContent=profiles.find(p=>p.id===activeId)?.name||'Optional setup';
 }
 function activate(id) {
   activeId=profiles.some(p=>p.id===id)?id:'';
   renderProfilePicker();
-  $('profileEditor').open=!activeId;
+  $('profileEditor').open=false;
   setProfileFields(profiles.find(p=>p.id===activeId)||{});
   status('profileStatus', activeId?'Profile loaded. Changes are saved when you select Save business profile.':'Add your business details, then save to reuse them.');
 }
 function showTopics() {
   const suggestions = suggestTopics(profileFromFields(),value('path'));
   $('topicSuggestions').replaceChildren(option('','Choose a travel topic'),...suggestions.map(t=>option(t,t)));
+  $('topicChips').replaceChildren(...suggestions.slice(0,3).map(t=>{const b=document.createElement('button');b.type='button';b.className='topic-chip';b.textContent=t;b.onclick=()=>{$('topic').value=t;};return b;}));
 }
 $('profileSelect').addEventListener('change',()=>activate(value('profileSelect')));
 $('newProfile').addEventListener('click',()=>{
@@ -75,7 +77,7 @@ $('profileForm').addEventListener('input',()=>{
 $('profileForm').addEventListener('submit', e=>{
   e.preventDefault();
   const profile = profileFromFields();
-  if (!profile.name||!profile.type||!profile.offer||!profile.audience) {
+  if (!profile.name||!profile.type||!profile.offer) {
     $('profileForm').reportValidity();
     return;
   }
@@ -89,6 +91,7 @@ $('profileForm').addEventListener('submit', e=>{
   const ok=writeJSON(PROFILE_KEY, profiles);
   renderProfilePicker();
   $('profileEditor').open=false;
+  $('profilesPanel').open=false;
   showTopics();
   renderTracker();
   status('profileStatus',ok?'Business profile saved in this browser.':'Browser storage is unavailable. Profile is only available for this session.');
@@ -117,6 +120,13 @@ $('format').addEventListener('change',()=>{
   const video=value('format')==='Short video script';
   $('length').closest('div').hidden=!video;
   $('customLengthWrap').hidden=!video||value('length')!=='custom';
+});
+$('contentType').addEventListener('change',()=>{
+  const selection=value('contentType');
+  const video=['8','15','30','45','60','custom'].includes(selection);
+  $('format').value=video?'Short video script':selection;
+  $('length').value=video?selection:'30';
+  $('customLengthWrap').hidden=selection!=='custom';
 });
 const GOALS_BY_ACTIVITY={
   clients:['Attract vacation-planning inquiries','Teach travelers about vacation options','Build trust as a travel agent','Start travel booking conversations','Follow up with interested travelers'],
@@ -215,14 +225,8 @@ function incrementTracker(metric, amount) {
 }
 $('promptForm').addEventListener('submit',e=>{
   e.preventDefault();
-  if(!$('profileForm').checkValidity()) {
-    $('profileEditor').open=true;
-    $('profileForm').reportValidity();
-    status('profileStatus','Add your business details above to personalize this prompt.');
-    $('profilesPanel').scrollIntoView({behavior:'smooth'});
-    return;
-  }
   const profile=profileFromFields();
+  if(!profile.name) profile.type=({clients:'Travel agent / advisor',memberships:'Travel discount membership promoter',partners:'Travel business partner recruiter'})[value('path')];
   const settings={
     activity:value('path'),goal:value('goal'),platform:value('platform'),
     format:value('format'),tone:value('tone'),formula:value('formula'),
@@ -254,7 +258,6 @@ $('savePrompt').addEventListener('click',()=>{
   status('status',ok?'Saved to this browser.':'Browser storage unavailable; saved for this session only.');
 });
 $('logActivity').addEventListener('click',()=>{
-  if(!clean(value('pName'))) {status('trackerStatus','Enter a business name first.');return;}
   const type=value('logType');
   const count=Number(value('logCount'));
   if(!['scripts','recorded','published'].includes(type)||![1,2,3,5,10].includes(count))return;
