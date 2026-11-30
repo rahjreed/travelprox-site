@@ -76,7 +76,7 @@ test('Orlando example generates the same original prompt fields plus a quiet imp
   assert.match(prompt,/Topic: Is there a cheaper way to go to Orlando\?/);
   assert.match(prompt,/A\.E\.R\. Method/);
   assert.match(prompt,/Quiet script improvement: Before answering/);
-  assert.match(prompt,/CTA follows naturally from what the viewer learned/);
+  assert.match(prompt,/one call to action follows naturally from what the viewer learned/);
   assert.match(prompt,/Do not reveal your checklist or a score/);
   assert.match(prompt,/Output: Provide a ready-to-read spoken script/);
   assert.doesNotMatch(prompt,/AER QUALITY SCORECARD|Save business profile/);
