@@ -4,7 +4,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 
 const origin = new URL(process.argv[2]);
 assert.equal(origin.protocol,'https:');
-assert.ok(origin.hostname.endsWith('.vercel.app'));
+assert.ok(origin.hostname.endsWith('.vercel.app') || origin.hostname === 'preview.travelprox.com');
 const secret = (await readFile('.env.diagnostic.local','utf8')).trim();
 const evidence = {preview:origin.origin, checkedAt:new Date().toISOString(), checks:[]};
 async function check(name, url, options, expected) {
@@ -21,6 +21,11 @@ try {
   const health = await check('keyless Firestore write/read/delete',new URL('/api/backend-health',origin),{method:'POST',headers:{Authorization:'Bearer ' + secret}},[200]);
   assert.equal(health.cleanup,true);
   assert.equal(health.provisioning.concurrentProvisioning,true);
+  assert.equal(health.provisioning.superAdminGuard,true);
+  assert.equal(health.provisioning.blogPublishUnpublish,true);
+  await check('public blog published projection',new URL('/api/blog',origin),{},[200]);
+  await check('admin API rejects missing identity',new URL('/api/admin',origin),{},[401]);
+  await check('admin API rejects forged identity',new URL('/api/admin',origin),{headers:{Authorization:'Bearer forged.jwt.token'}},[401]);
   for (const route of ['/api/account','/api/workspace?id=unknown','/api/organization?id=unknown','/api/leads?workspaceId=unknown&id=unknown']) {
     await check('API rejects missing identity ' + route,new URL(route,origin),{},[401]);
     await check('API rejects forged identity ' + route,new URL(route,origin),{headers:{Authorization:'Bearer forged.jwt.token'}},[401]);

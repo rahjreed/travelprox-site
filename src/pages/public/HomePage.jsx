@@ -155,7 +155,7 @@ const HomeView = ({ openWaitlist, setView }) => {
 
       <MembershipPlans/>
       <footer className="bg-white border-t border-slate-200 py-12 px-5 text-center">
-        <div className="flex flex-wrap justify-center gap-6 mb-5 text-xs uppercase font-black tracking-widest text-slate-700"><a href="/#pricing">Memberships</a><a href="/login/">Member Login</a><a href="mailto:hello@callistadigital.com?subject=Affiliate%20%26%20Partnership%20Request">Affiliate &amp; Partnership Requests</a></div>
+        <div className="flex flex-wrap justify-center gap-6 mb-5 text-xs uppercase font-black tracking-widest text-slate-700"><a href="/#pricing">Memberships</a><a href="/login/">Member Login</a><a href="/blog/">Corporate Blog</a><a href="mailto:hello@callistadigital.com?subject=Affiliate%20%26%20Partnership%20Request">Affiliate &amp; Partnership Requests</a></div>
         <p className="text-xs text-slate-500">© 2026 Travel Pro X · <a href="https://www.callistadigital.com/">A Callista Digital Company</a></p>
       </footer>
     </div>

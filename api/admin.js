@@ -1,0 +1,28 @@
+import {endpoint,body,HttpError} from '../server/http.js';
+import {authenticate} from '../server/identity.js';
+import {database} from '../server/firestore.js';
+import {adminDirectory,adminSession,manageGrant,inspectGrant} from '../server/admin.js';
+import {readDraft,saveDraft,publishDraft} from '../server/blog.js';
+
+export const createHandler = ({identity = authenticate, connect = database} = {}) => endpoint(['GET','POST'],async req => {
+  const user = await identity(req), db = await connect();
+  if (req.method === 'GET') {
+    const action = req.query?.action || 'session';
+    if (action === 'session') return adminSession(db,user);
+    if (action === 'directory') return adminDirectory(db,user.uid,req.query.section,req.query.after);
+    if (action === 'draft') return readDraft(db,user.uid,req.query.slug);
+    if (action === 'grant') return inspectGrant(db,user.uid,req.query.workspaceId);
+    throw new HttpError(400,'invalid-action');
+  }
+  const input = body(req,['action','slug','title','excerpt','body','author','category','revision','publish','workspaceId','operation','reason','expectedRevision','source','plan','validUntil'],24000);
+  const allowed = {
+    'save-post':['action','slug','title','excerpt','body','author','category','revision'],
+    'publish-post':['action','slug','revision','publish'],
+    'membership':['action','workspaceId','operation','reason','expectedRevision','source','plan','validUntil']
+  };
+  if (!Object.hasOwn(allowed,input.action) || Object.keys(input).some(key => !allowed[input.action].includes(key))) throw new HttpError(400,'invalid-action');
+  if (input.action === 'save-post') return saveDraft(db,user.uid,input);
+  if (input.action === 'publish-post') return publishDraft(db,user.uid,input);
+  return manageGrant(db,user.uid,input);
+});
+export default createHandler();

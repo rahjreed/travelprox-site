@@ -9,10 +9,17 @@ import {Firestore,encode,decode} from '../server/firestore.js';
 import {createHandler as accountHandler} from '../api/account.js';
 import {createHandler as workspaceHandler} from '../api/workspace.js';
 import health from '../api/backend-health.js';
+import {adminSession,adminDirectory,manageGrant,inspectGrant} from '../server/admin.js';
+import {saveDraft,publishDraft,readDraft,readBlog} from '../server/blog.js';
+import {createHandler as adminHandler} from '../api/admin.js';
 
 class MemoryStore {
   docs = new Map();
   queue = Promise.resolve();
+  async get(path) { return structuredClone(this.docs.get(path) || null); }
+  async list(collection,{limit=25,after=''}={}) {
+    return [...this.docs].filter(([path])=>path.startsWith(collection+'/')&&path.split('/').length===2&&path.split('/')[1]>after).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([path,data])=>({id:path.split('/')[1],data:structuredClone(data)}));
+  }
   async runTransaction(action) {
     const previous = this.queue;
     let release;
@@ -23,6 +30,7 @@ class MemoryStore {
     try {
       const result = await action({
         get: async path => { assert.equal(writing,false,'all reads before writes'); return structuredClone(snapshot.get(path) || null); },
+        list: async (collection,options) => {assert.equal(writing,false);return this.list(collection,options);},
         set: (path,value,create) => { writing = true; if (create) assert.equal(snapshot.has(path),false); snapshot.set(path,structuredClone(value)); },
         delete: path => { writing = true; snapshot.delete(path); }
       });
@@ -223,4 +231,92 @@ test('Firestore transaction retries ABORTED and never commits partial writes',as
   await db.runTransaction(async tx=>{callbacks++; const doc=await tx.get('test/doc'); tx.set('test/doc',{value:doc.value+1});});
   assert.equal(callbacks,2); assert.equal(commits,2);
   assert.ok(calls.some(c=>c.url.endsWith(':rollback')));
+});
+
+const article = {slug:'a-travel-marketing-checkup',title:'A practical travel marketing checkup',excerpt:'A few useful questions to guide your next marketing decision.',body:'Start with the person you want to help.\n\n## Make the next step clear\n\nChoose a useful next action.',author:'Travel Pro X',category:'Marketing',revision:0};
+function superAdmin(db,uid='alice'){db.docs.set('platformAdmins/'+uid,{active:true,role:'super-admin'});}
+test('ordinary users and organization owners cannot become platform administrators',async()=>{
+  const {db,id}=await orgFixture();
+  assert.ok(db.docs.has('organizations/'+id+'/members/alice'));
+  await denied(()=>adminSession(db,alice));
+  await denied(()=>adminDirectory(db,'alice','users'));
+  await denied(()=>saveDraft(db,'alice',article));
+  assert.equal([...db.docs.keys()].some(path=>path.startsWith('blog')),false);
+  db.docs.set('platformAdmins/alice',{active:true,role:'admin'});
+  await denied(()=>adminSession(db,alice));
+});
+test('role revocation takes effect on the next admin read or mutation',async()=>{
+  const {db}=await fixture();superAdmin(db);
+  assert.equal((await adminSession(db,alice)).role,'super-admin');
+  db.docs.get('platformAdmins/alice').active=false;
+  await denied(()=>adminDirectory(db,'alice','users'));
+  await denied(()=>saveDraft(db,'alice',article));
+});
+test('private drafts cannot be read through the public blog',async()=>{
+  const {db}=await fixture();superAdmin(db);
+  const {post}=await saveDraft(db,'alice',article);
+  assert.equal(post.revision,1);assert.equal(post.isPublic,false);
+  assert.equal((await readBlog(db)).posts.length,0);
+  await assert.rejects(()=>readBlog(db,article.slug),e=>e.status===404);
+  await denied(()=>readDraft(db,'bob',article.slug));
+});
+test('publishing uses an explicit snapshot; edits stay private until republished',async()=>{
+  const {db}=await fixture();superAdmin(db);
+  let {post}=await saveDraft(db,'alice',article);
+  ({post}=await publishDraft(db,'alice',{slug:post.slug,revision:post.revision,publish:true}));
+  assert.equal((await readBlog(db,post.slug)).post.title,article.title);
+  const visible=await readBlog(db,post.slug);assert.equal('revision' in visible.post,false);assert.equal('isPublic' in visible.post,false);
+  ({post}=await saveDraft(db,'alice',{...article,title:'An edited title',revision:post.revision}));
+  assert.equal(post.isPublic,true);assert.equal((await readBlog(db,post.slug)).post.title,article.title);
+  ({post}=await publishDraft(db,'alice',{slug:post.slug,revision:post.revision,publish:true}));
+  assert.equal((await readBlog(db,post.slug)).post.title,'An edited title');
+  await publishDraft(db,'alice',{slug:post.slug,revision:post.revision,publish:false});
+  await assert.rejects(()=>readBlog(db,post.slug),e=>e.status===404);
+  assert.ok((await readDraft(db,'alice',post.slug)).post);
+  assert.equal([...db.docs.keys()].filter(path=>path.startsWith('platformAudit/')).length,5);
+});
+test('stale editor revisions fail without overwriting content or adding audit events',async()=>{
+  const {db}=await fixture();superAdmin(db);await saveDraft(db,'alice',article);
+  const before=structuredClone(db.docs);
+  await assert.rejects(()=>saveDraft(db,'alice',article),e=>e.status===409);
+  await assert.rejects(()=>publishDraft(db,'alice',{slug:article.slug,revision:0,publish:true}),e=>e.status===409);
+  assert.deepEqual(db.docs,before);
+});
+test('blog input rejects path traversal, oversized content and malformed cursors',async()=>{
+  const {db}=await fixture();superAdmin(db);
+  for(const input of [{...article,slug:'../users'},{...article,body:'a'.repeat(16001)},{...article,revision:-1}])await assert.rejects(()=>saveDraft(db,'alice',input),e=>e.status===400);
+  await assert.rejects(()=>readBlog(db,null,'../users'),e=>e.status===400);
+});
+test('admin directory is limited, paginated and does not expose leads',async()=>{
+  const {db}=await fixture();superAdmin(db);
+  for(let i=0;i<30;i++)db.docs.set('users/test-'+String(i).padStart(2,'0'),{uid:'test-'+i});
+  const first=await adminDirectory(db,'alice','users');assert.equal(first.entries.length,25);assert.ok(first.next);
+  const second=await adminDirectory(db,'alice','users',first.next);assert.equal(second.entries.length,8);
+  assert.equal(new Set([...first.entries,...second.entries].map(row=>row.id)).size,33);
+  await assert.rejects(()=>adminDirectory(db,'alice','leads'),e=>e.status===400);
+});
+test('manual membership grants activate, expire and revoke with audit records',async()=>{
+  const {db,b}=await fixture();superAdmin(db);
+  await denied(()=>manageGrant(db,'bob',{workspaceId:b,operation:'grant',reason:'Partner membership',plan:'economy',source:'affiliate',validUntil:future(),expectedRevision:0}));
+  const request={workspaceId:b,operation:'grant',reason:'Partner membership',plan:'economy',source:'affiliate',validUntil:future(),expectedRevision:0};
+  await manageGrant(db,'alice',request);
+  assert.equal((await accountSummary(db,'bob')).entitlements.active,true);
+  assert.equal((await inspectGrant(db,'alice',b)).grant.revision,1);
+  await assert.rejects(()=>manageGrant(db,'alice',request),e=>e.status===409);
+  await manageGrant(db,'alice',{workspaceId:b,operation:'revoke',reason:'Partnership ended',expectedRevision:1});
+  assert.equal((await accountSummary(db,'bob')).entitlements.active,false);
+  assert.equal([...db.docs.keys()].filter(path=>path.startsWith('platformAudit/')).length,2);
+});
+test('manual grants cannot replace billing grants or create indefinite access',async()=>{
+  const {db,b}=await fixture();superAdmin(db);
+  const request={workspaceId:b,operation:'grant',reason:'Partner membership',plan:'economy',source:'complimentary',validUntil:future(),expectedRevision:0};
+  for(const overrides of [{validUntil:'invalid'},{validUntil:'2000-01-01'},{source:'subscription'},{validUntil:new Date(Date.now()+400*86400000).toISOString()}])await assert.rejects(()=>manageGrant(db,'alice',{...request,...overrides}),e=>e.status===400);
+  grant(db,b);await assert.rejects(()=>manageGrant(db,'alice',request),e=>e.status===409);
+});
+test('admin API rejects arbitrary role, collection and privilege fields',async()=>{
+  const {db}=await fixture();superAdmin(db);process.env.VERCEL_ENV='preview';
+  const handler=adminHandler({identity:async()=>alice,connect:async()=>db});
+  for(const input of [{action:'set-role',uid:'bob'},{action:'save-post',...article,role:'super-admin'}]){
+    const res=response();await handler({method:'POST',body:input,headers:{}},res);assert.equal(res.code,400);
+  }
 });

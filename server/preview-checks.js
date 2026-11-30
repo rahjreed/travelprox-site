@@ -3,6 +3,8 @@ import {Firestore,root} from './firestore.js';
 import {provisionIndividual,accountSummary,effectiveEntitlements} from './accounts.js';
 import {provisionOrganization,assignSeat} from './organizations.js';
 import {privateLead} from './leads.js';
+import {adminSession,manageGrant} from './admin.js';
+import {saveDraft,publishDraft,readBlog} from './blog.js';
 
 // Called only by the secret-protected preview diagnostic. Random synthetic records are always removed.
 export async function checkProvisioning(token) {
@@ -20,6 +22,20 @@ export async function checkProvisioning(token) {
     const member = await provisionIndividual(db,identities[1]);
     await provisionIndividual(db,identities[2]);
     ensure(!(await accountSummary(db,identities[0].uid)).entitlements.active,'signup-access-failed');
+    await deny(() => adminSession(db,identities[0]));
+    await db.runTransaction(async tx => tx.set('platformAdmins/' + identities[0].uid,{active:true,role:'super-admin'},true));
+    ensure((await adminSession(db,identities[0])).role === 'super-admin','admin-role-failed');
+    await manageGrant(db,identities[0].uid,{workspaceId:member.workspaceId,operation:'grant',plan:'economy',source:'complimentary',reason:'Temporary isolated diagnostic grant',expectedRevision:0,validUntil:new Date(Date.now()+60000).toISOString()});
+    ensure((await accountSummary(db,identities[1].uid)).entitlements.active,'manual-grant-failed');
+    await manageGrant(db,identities[0].uid,{workspaceId:member.workspaceId,operation:'revoke',reason:'End temporary diagnostic grant',expectedRevision:1});
+    ensure(!(await accountSummary(db,identities[1].uid)).entitlements.active,'manual-revocation-failed');
+    const slug='diagnostic-' + randomUUID();
+    let {post}=await saveDraft(db,identities[0].uid,{slug,title:'Temporary preview diagnostic article',excerpt:'This isolated test article is automatically removed.',body:'Temporary automated preview verification. No customer content is used.',author:'System check',category:'Diagnostic',revision:0});
+    ensure((await store.get('blogPublished/' + slug)) === null,'draft-privacy-failed');
+    ({post}=await publishDraft(db,identities[0].uid,{slug,revision:post.revision,publish:true}));
+    ensure((await readBlog(store,slug)).post.title === post.title,'blog-publication-failed');
+    await publishDraft(db,identities[0].uid,{slug,revision:post.revision,publish:false});
+    ensure((await store.get('blogPublished/' + slug)) === null,'blog-unpublication-failed');
     await deny(() => db.runTransaction(tx => effectiveEntitlements(tx,identities[1].uid,first.workspaceId)));
     const organization = await provisionOrganization(db,identities[0],{name:'Diagnostic organization',seats:50});
     const orgPath = 'organizations/' + organization.organizationId;
@@ -39,7 +55,7 @@ export async function checkProvisioning(token) {
     ensure(!(await accountSummary(db,identities[0].uid)).entitlements.active,'revocation-failed');
     ensure((await accountSummary(db,identities[1].uid)).entitlements.active,'seat-access-failed');
     await deny(() => privateLead(db,identities[0].uid,{workspaceId:member.workspaceId,id:lead.id}));
-    return {concurrentProvisioning:true,pendingOnSignup:true,tenantIsolation:true,privateLeadWriteRead:true,seatReassignment:true,seatRevocation:true};
+    return {concurrentProvisioning:true,pendingOnSignup:true,tenantIsolation:true,privateLeadWriteRead:true,seatReassignment:true,seatRevocation:true,superAdminGuard:true,manualGrants:true,blogDraftPrivacy:true,blogPublishUnpublish:true};
   } finally {
     if (touched.size) await store.call(root + ':commit',{method:'POST',body:{writes:[...touched].map(path => ({delete:root + '/' + path}))}});
   }

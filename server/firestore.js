@@ -32,6 +32,13 @@ export class Firestore {
     const doc = await this.call(root + '/' + path + (transaction ? '?transaction=' + encodeURIComponent(transaction) : ''), {missing:true});
     return doc ? decode({mapValue:{fields:doc.fields}}) : null;
   }
+  async list(collection, {limit = 25, after = '', fields, transaction} = {}) {
+    const query = {from:[{collectionId:collection}],orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit};
+    if (after) query.startAt = {values:[{referenceValue:root + '/' + collection + '/' + after}],before:false};
+    if (fields) query.select = {fields:fields.map(fieldPath => ({fieldPath}))};
+    const rows = await this.call(root + ':runQuery',{method:'POST',body:{structuredQuery:query,...(transaction ? {transaction} : {})}});
+    return rows.filter(row => row.document).map(({document}) => ({id:document.name.split('/').pop(),data:decode({mapValue:{fields:document.fields || {}}})}));
+  }
   async runTransaction(action) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const {transaction} = await this.call(root + ':beginTransaction', {method:'POST',body:{options:{readWrite:{}}}});
@@ -39,6 +46,7 @@ export class Firestore {
       let writing = false;
       const tx = {
         get: path => { if (writing) throw new Error('reads-before-writes'); return this.get(path,transaction); },
+        list: (collection, options) => { if (writing) throw new Error('reads-before-writes'); return this.list(collection,{...options,transaction}); },
         set: (path, data, create = false) => { writing = true; writes.push({update:{name:root + '/' + path,fields:encode(data).mapValue.fields}, ...(create ? {currentDocument:{exists:false}} : {})}); },
         delete: path => { writing = true; writes.push({delete:root + '/' + path}); }
       };

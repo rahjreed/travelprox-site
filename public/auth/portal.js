@@ -7,7 +7,7 @@ const errors={'auth/unauthorized-domain':'This preview domain must be added to F
 async function run(fn){if(busy)return;busy=true;controls.forEach(c=>c.disabled=true);try{await fn()}catch(e){say(errors[e.code]||'Authentication could not complete. Please try again.')}finally{busy=false;controls.forEach(c=>c.disabled=false)}}
 function email(){const e=$('email');e.required=true;if(!e.reportValidity())throw {code:'invalid-email'};return e.value.trim()}
 function password(){const p=$('password');if(!p.value)throw {code:'auth/invalid-credential'};return p.value}
-function done(){location.assign('/auth/account/')}
+function done(){location.assign(new URLSearchParams(location.search).get('next')==='super-admin'?'/super-admin/':'/auth/account/') }
 controls.forEach(c=>c.disabled=false);
 if(google)google.onclick=()=>run(async()=>{await signInWithPopup(auth,new GoogleAuthProvider());done()});
 submit.onclick=()=>run(async()=>{if(page==='reset-password'){await sendPasswordResetEmail(auth,email());say('If an eligible account exists, a password reset email has been requested.');return}if(page==='register'){const n=$('name').value.trim();if(!n){say('Enter your name.');return}const u=(await createUserWithEmailAndPassword(auth,email(),password())).user;await updateProfile(u,{displayName:n});try{await sendEmailVerification(u)}catch{say('Account created. You can resend verification from your account.')}done()}else{await signInWithEmailAndPassword(auth,email(),password());done()}});
