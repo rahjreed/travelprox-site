@@ -232,7 +232,7 @@ $('promptForm').addEventListener('submit',e=>{
     format:value('format'),tone:value('tone'),formula:value('formula'),
     length:value('length'),customLength:value('customLength'),
     topic:value('topic'),audience:value('audience'),cta:value('cta'),
-    details:value('details'),count:value('count')
+    details:value('details'),count:value('count'),quizContext:window.tpxAccount?.entitlements?.funnels>0?'Quiz Builder included; publication not verified.':'Quiz publication not verified; connect a relevant quiz before publishing.'
   };
   try { showPrompt(buildPrompt(profile,settings)); }
   catch { status('profileStatus','Choose one of the three supported travel marketing activities.');return; }
@@ -276,3 +276,17 @@ $('saveWeeklyGoal').addEventListener('click',()=>{
 
 renderSaved();
 activate(activeId);
+
+function renderQuizPlan(entitlements){
+ const hasQuizzes=Number(entitlements?.funnels)>0;
+ const link=$('quizPlanLink');
+ if(!link||!entitlements)return;
+ const live=location.pathname.startsWith('/dashboard/');
+ const root=live?'/dashboard/':'/dashboard-preview/';
+ $('quizPlanMessage').textContent=hasQuizzes?'Your membership includes Quiz Builder. Create or publish the quiz that matches this content before posting.':'Launch includes Prompt Studio. Upgrade to Economy or above to create your own Travel Pro X quizzes, or use an appropriate existing external quiz.';
+ link.textContent=hasQuizzes?'Open Quiz Builder →':'Explore Economy and above →';
+ link.href=hasQuizzes?root+'business/funnels/':live?'/auth/account/':root+'account/';
+}
+window.tpxRenderPromptQuizPlan=renderQuizPlan;
+if(location.pathname.startsWith('/dashboard-preview/')){const plan=readJSON('tpx-dashboard-demo-v2',{}).plan||'first';renderQuizPlan({funnels:plan==='launch'?0:1});}
+else if(window.tpxAccount)renderQuizPlan(window.tpxAccount.entitlements);
