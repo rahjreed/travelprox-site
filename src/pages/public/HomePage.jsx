@@ -85,11 +85,20 @@ const HomeView = ({ openWaitlist, setView }) => {
               <p className="text-white text-xl sm:text-3xl md:text-4xl font-black max-w-4xl mx-auto leading-tight drop-shadow-lg opacity-95">
                 Congratulations! You just found the last travel marketing software you'll ever need.
               </p>
-              <p className="text-white font-bold text-sm sm:text-lg drop-shadow-lg">Attention. Education with curiosity. Recommend.</p>
-              <p className="text-amber-200 text-xs sm:text-sm font-bold uppercase tracking-widest drop-shadow-lg">Built by travel marketers. For travel marketers.</p>
             </div>
             
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-20 max-w-md sm:max-w-none mx-auto">
+          {/* Sales video placeholder — replace with approved video before launch. */}
+          <div className="max-w-3xl mx-auto mb-8 overflow-hidden rounded-[32px] border border-amber-400/40 bg-slate-950 shadow-2xl">
+            <div className="relative aspect-video flex flex-col items-center justify-center gap-3 px-6 text-center bg-gradient-to-br from-slate-800 via-slate-950 to-slate-900">
+              <Plane aria-hidden="true" className="absolute top-6 right-6 w-6 h-6 text-amber-400/40 rotate-45"/>
+              <PlayCircle aria-hidden="true" className="w-16 h-16 sm:w-20 sm:h-20 text-amber-400" strokeWidth={1.3}/>
+              <p className="text-amber-300 text-xs font-black uppercase tracking-widest">Discover Travel Pro X</p>
+              <h2 className="text-white text-2xl sm:text-4xl font-black uppercase tracking-tight">The Future of Travel Marketing</h2>
+              <p className="text-slate-400 text-xs">Sales video placeholder</p>
+            </div>
+          </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10 max-w-md sm:max-w-none mx-auto">
               <ActionButton variant="primary" className="w-full sm:w-auto px-12 py-6 text-base tracking-widest" onClick={() => document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                 Explore Memberships
               </ActionButton>
@@ -104,17 +113,6 @@ const HomeView = ({ openWaitlist, setView }) => {
               </button>
             </div>
           </ScrollReveal>
-
-          {/* Sales video placeholder — replace with approved video before launch. */}
-          <div className="max-w-3xl mx-auto mb-8 overflow-hidden rounded-[32px] border border-amber-400/40 bg-slate-950 shadow-2xl">
-            <div className="relative aspect-video flex flex-col items-center justify-center gap-3 px-6 text-center bg-gradient-to-br from-slate-800 via-slate-950 to-slate-900">
-              <Plane aria-hidden="true" className="absolute top-6 right-6 w-6 h-6 text-amber-400/40 rotate-45"/>
-              <PlayCircle aria-hidden="true" className="w-16 h-16 sm:w-20 sm:h-20 text-amber-400" strokeWidth={1.3}/>
-              <p className="text-amber-300 text-xs font-black uppercase tracking-widest">Discover Travel Pro X</p>
-              <h2 className="text-white text-2xl sm:text-4xl font-black uppercase tracking-tight">The Future of Travel Marketing</h2>
-              <p className="text-slate-400 text-xs">Sales video placeholder</p>
-            </div>
-          </div>
 
           <div className="max-w-3xl mx-auto rounded-[32px] bg-white/95 backdrop-blur-xl p-7 sm:p-10 shadow-2xl border border-white text-left">
             <span className="text-amber-600 text-xs font-black uppercase tracking-widest">Not sure what marketing tool you need?</span>
@@ -134,8 +132,10 @@ const HomeView = ({ openWaitlist, setView }) => {
       <section className="bg-white py-20 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-12">
-            <p className="text-amber-600 font-black uppercase tracking-widest text-xs mb-3">The A.E.R. Method</p>
+            <p className="text-amber-600 font-black uppercase tracking-widest text-xs mb-3">Built by travel marketers. For travel marketers.</p>
+            <p className="text-slate-500 font-black uppercase tracking-widest text-xs mb-3">The A.E.R. Method</p>
             <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Attract. Educate. Recommend.</h2>
+            <p className="text-amber-700 font-bold text-sm sm:text-lg mb-5">Attention. Education with curiosity. Recommend.</p>
             <p className="text-slate-600 font-medium leading-relaxed mb-4">In a world of TikTok, Instagram Reels, Facebook and YouTube Shorts, the window to capture attention is incredibly short. Long presentations and generic sales pitches can lose people before they discover the value of your offer.</p>
             <p className="text-slate-600 font-medium leading-relaxed">Short-form video sparks curiosity. Interactive quiz funnels invite participation, build momentum through small commitments and make information personally relevant. Together, they give prospects a reason to explore your brand at their own pace.</p>
           </div>
