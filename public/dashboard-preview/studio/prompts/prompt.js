@@ -1,4 +1,4 @@
-import { buildPrompt, clean, suggestTopics, weekStart } from './prompt-engine.mjs';
+import { ACTIVITIES, buildPrompt, clean, normalizeTravelRole, suggestTopics, weekStart } from './prompt-engine.mjs';
 
 const $ = id => document.getElementById(id);
 const value = id => $(id).value.trim();
@@ -42,7 +42,7 @@ function profileFromFields() {
   return p;
 }
 function setProfileFields(profile={}) {
-  for (const [prop,id] of Object.entries(fields)) $(id).value=profile[prop]||'';
+  for (const [prop,id] of Object.entries(fields)) $(id).value=prop==='type'?normalizeTravelRole(profile[prop]):profile[prop]||'';
   showTopics();
   renderTracker();
 }
@@ -58,8 +58,8 @@ function activate(id) {
   status('profileStatus', activeId?'Profile loaded. Changes are saved when you select Save business profile.':'Add your business details, then save to reuse them.');
 }
 function showTopics() {
-  const suggestions = suggestTopics(profileFromFields());
-  $('topicSuggestions').replaceChildren(option('','Choose a suggested topic'),...suggestions.map(t=>option(t,t)));
+  const suggestions = suggestTopics(profileFromFields(),value('path'));
+  $('topicSuggestions').replaceChildren(option('','Choose a travel topic'),...suggestions.map(t=>option(t,t)));
 }
 $('profileSelect').addEventListener('change',()=>activate(value('profileSelect')));
 $('newProfile').addEventListener('click',()=>{
@@ -99,7 +99,7 @@ $('deleteProfile').addEventListener('click',()=>{
   activate(profiles[0]?.id||'');
 });
 $('surprise').addEventListener('click',()=>{
-  const topics=suggestTopics(profileFromFields());
+  const topics=suggestTopics(profileFromFields(),value('path'));
   const current=value('topic');
   const others=topics.filter(t=>t!==current);
   $('topic').value=others[Math.floor(Math.random()*others.length)]||topics[0];
@@ -115,8 +115,34 @@ $('format').addEventListener('change',()=>{
   $('length').closest('div').hidden=!video;
   $('customLengthWrap').hidden=!video||value('length')!=='custom';
 });
+const GOALS_BY_ACTIVITY={
+  clients:['Attract vacation-planning inquiries','Teach travelers about vacation options','Build trust as a travel agent','Start travel booking conversations','Follow up with interested travelers'],
+  memberships:['Attract travel membership prospects','Explain verified membership benefits','Educate about membership costs and restrictions','Compare membership versus nonmembership bookings','Follow up with travel discount shoppers'],
+  partners:['Attract qualified travel business partners','Explain the travel business opportunity honestly','Teach what independent travel partners do','Discuss partner responsibilities and costs','Follow up with prospective travel partners']
+};
+function syncActivity(reset=false){
+  const id=value('path');
+  const activity=ACTIVITIES[id];
+  if(!activity) return;
+  $('goal').replaceChildren(...GOALS_BY_ACTIVITY[id].map(x=>option(x,x)));
+  $('activityDescription').textContent=activity.focus;
+  $('audience').placeholder=activity.sampleAudience;
+  $('cta').placeholder=activity.cta;
+  $('topic').placeholder='Example: '+suggestTopics(profileFromFields(),id)[0];
+  if(reset){
+    $('topic').value='';
+    $('audience').value='';
+    $('cta').value='';
+    $('details').value='';
+  }
+  showTopics();
+}
+$('path').addEventListener('change',()=>syncActivity(true));
 const queryPath=new URLSearchParams(location.search).get('path');
-if(queryPath==='business') $('path').value='business';
+if(queryPath==='business') $('path').value='partners'; // Legacy links
+else if(queryPath==='travel') $('path').value='clients';
+else if(Object.prototype.hasOwnProperty.call(ACTIVITIES,queryPath)) $('path').value=queryPath;
+syncActivity();
 
 function renderSaved() {
   const el=$('saved'); el.replaceChildren();
@@ -194,13 +220,14 @@ $('promptForm').addEventListener('submit',e=>{
   }
   const profile=profileFromFields();
   const settings={
-    path:value('path'),goal:value('goal'),platform:value('platform'),
+    activity:value('path'),goal:value('goal'),platform:value('platform'),
     format:value('format'),tone:value('tone'),formula:value('formula'),
     length:value('length'),customLength:value('customLength'),
     topic:value('topic'),audience:value('audience'),cta:value('cta'),
     details:value('details'),count:value('count')
   };
-  showPrompt(buildPrompt(profile,settings));
+  try { showPrompt(buildPrompt(profile,settings)); }
+  catch { status('profileStatus','Choose one of the three supported travel marketing activities.');return; }
   const ok=incrementTracker('prompts',1);
   if(!ok) status('status','Prompt ready. Browser storage is unavailable; tracking is session-only.');
 });
