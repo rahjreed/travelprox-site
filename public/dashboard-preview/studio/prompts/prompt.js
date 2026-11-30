@@ -1,1 +1,244 @@
-(()=>{'use strict';const $=id=>document.getElementById(id),value=id=>$(id).value.trim(),key='tpx-prompt-library-v1';let saved=[];try{const raw=JSON.parse(localStorage.getItem(key));if(Array.isArray(raw))saved=raw.filter(x=>x&&typeof x.title==='string'&&typeof x.prompt==='string').slice(0,30)}catch{}function persist(){try{localStorage.setItem(key,JSON.stringify(saved));return true}catch{return false}}function show(prompt){$('output').value=prompt;$('result').hidden=false;$('status').textContent='';$('result').scrollIntoView({behavior:'smooth',block:'start'})}function render(){const el=$('saved');el.replaceChildren();if(!saved.length){el.textContent='No saved prompts yet.';return}saved.forEach((item,i)=>{const row=document.createElement('div');row.className='saved-row';const title=document.createElement('strong');title.textContent=item.title;const open=document.createElement('button');open.type='button';open.textContent='Open';open.onclick=()=>show(item.prompt);const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='Remove';del.onclick=()=>{saved.splice(i,1);const ok=persist();render();if(!ok)el.append('Browser storage unavailable; change is session-only.')};row.append(title,open,del);el.append(row)})}const travelGoals=Array.from($('goal').options,o=>o.text),travelAudiences=Array.from($('audience').options,o=>o.text);function options(id,items){$(id).replaceChildren(...items.map(t=>new Option(t,t)))}function syncPath(){const business=value('path')==='business';options('goal',business?['Attract potential business partners','Educate about the travel business','Invite prospects to a business opportunity quiz','Address common business questions','Follow up with interested prospects','Explain the skills needed to build a business']:travelGoals);options('audience',business?['Aspiring entrepreneurs','Travel agency professionals','Travel enthusiasts exploring entrepreneurship','People exploring a side business','Potential team members','Content creators']:travelAudiences);$('topic').placeholder=business?'Example: What skills do you need to build a travel business?':'Example: Three mistakes first-time cruisers make';$('cta').placeholder=business?'Example: Take my business opportunity quiz':'Example: Comment CRUISE for my travel quiz'}$('path').addEventListener('change',syncPath);if(new URLSearchParams(location.search).get('path')==='business')$('path').value='business';syncPath();$('promptForm').addEventListener('submit',e=>{e.preventDefault();const format=value('format'),business=value('path')==='business';const prompt=['Act as an ethical travel marketing content strategist. Create a '+format.toLowerCase()+' for my independent travel business.','Marketing path: '+(business?'Business development':'Travel customer building'),'Objective: '+value('goal'),'Audience: '+value('audience'),'Platform: '+value('platform'),'Tone: '+value('tone'),'Length: '+value('length'),'Topic: '+(value('topic')||(business?'Suggest an educational travel entrepreneurship topic.':'Suggest a useful travel topic suited to this audience.')),'Call to action: '+(value('cta')||(business?'Invite interested viewers to take my business opportunity quiz.':'Invite interested viewers to take my travel quiz.')),'Additional context: '+(value('details')||'None provided.'),'A.E.R. Method: Attention — open with a truthful hook. Education with curiosity — teach something genuinely useful and spark a relevant question. Recommend — invite interested people to the appropriate quiz as a natural next step, without pressure. For follow-up messages adapt the same structure to the conversation.',business?'Business development safeguards: Clearly distinguish employment, independent contractor roles and business opportunities. Disclose the actual business model, costs, effort and risks where relevant. Do not promise income, passive income, financial freedom or typical earnings without verified substantiation. Do not portray a business opportunity as employment. Do not invent compensation details.':'Travel safeguards: Verify offer terms and avoid misleading savings claims.','Requirements: Start with a compelling, truthful hook. Deliver useful, specific content and a clear next step. Use natural language. Do not invent prices, savings, testimonials, travel availability, income claims or personal experiences. Flag facts that need verification. Do not imply guaranteed results or affiliation with any particular travel company.','Output: '+(format==='Short video script'?'Provide a ready-to-read spoken script with no stage directions in the script, followed by a separate caption and relevant hashtags.':format==='Content ideas'?'Provide five distinct ideas with a hook and call to action for each.':'Provide a ready-to-use draft tailored to the selected format and platform.')].join('\n\n');show(prompt)});$('copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText(value('output'));$('status').textContent='Prompt copied!'}catch{$('output').focus();$('output').select();$('status').textContent='Select and copy the highlighted prompt manually.'}};$('savePrompt').onclick=()=>{const prompt=value('output');if(!prompt)return;if(saved.some(x=>x.prompt===prompt)){$('status').textContent='Already saved.';return}if(saved.length>=30){$('status').textContent='Remove a saved prompt before adding another (30 maximum).';return}saved.unshift({title:(prompt.match(/Topic: ([^\n]+)/)?.[1]||'Travel marketing prompt').slice(0,100),prompt});const ok=persist();render();$('status').textContent=ok?'Saved to this browser.':'Saved for this session only; browser storage unavailable.'};render()})();
+import { buildPrompt, clean, suggestTopics, weekStart } from './prompt-engine.mjs';
+
+const $ = id => document.getElementById(id);
+const value = id => $(id).value.trim();
+const PROFILE_KEY = 'tpx-prompt-profiles-v1';
+const SAVED_KEY = 'tpx-prompt-library-v1'; // Preserve existing saved prompts.
+const TRACKER_KEY = 'tpx-prompt-tracker-v1';
+const GOALS_KEY = 'tpx-prompt-goals-v1';
+
+function readJSON(key, fallback) {
+  try { const result = JSON.parse(localStorage.getItem(key)); return result ?? fallback; }
+  catch { return fallback; }
+}
+function writeJSON(key, data) {
+  try { localStorage.setItem(key, JSON.stringify(data)); return true; }
+  catch { return false; }
+}
+function status(id, message) { $(id).textContent = message; }
+function option(value, label) { return new Option(label, value); }
+
+const fields = {
+  name:'pName', type:'pType', offer:'pOffer', audience:'pAudience',
+  problem:'pProblem', outcome:'pOutcome', goal:'pGoal',
+  voice:'pVoice', location:'pLocation', cta:'pCta'
+};
+
+let profiles = readJSON(PROFILE_KEY, []);
+if (!Array.isArray(profiles)) profiles=[];
+profiles=profiles.filter(p=>p && typeof p.id==='string' && typeof p.name==='string').slice(0,15);
+let activeId = profiles[0]?.id || '';
+let saved = readJSON(SAVED_KEY, []);
+if (!Array.isArray(saved)) saved=[];
+saved=saved.filter(p=>p && typeof p.prompt==='string' && typeof p.title==='string').slice(0,30);
+let tracker = readJSON(TRACKER_KEY, {});
+if (!tracker || typeof tracker!=='object' || Array.isArray(tracker)) tracker={};
+let goals = readJSON(GOALS_KEY, {});
+if (!goals || typeof goals!=='object' || Array.isArray(goals)) goals={};
+
+function profileFromFields() {
+  const p={};
+  for (const [prop,id] of Object.entries(fields)) p[prop]=clean(value(id), prop==='offer'?500:400);
+  return p;
+}
+function setProfileFields(profile={}) {
+  for (const [prop,id] of Object.entries(fields)) $(id).value=profile[prop]||'';
+  showTopics();
+  renderTracker();
+}
+function renderProfilePicker() {
+  $('profileSelect').replaceChildren(option('','New / unsaved business'),...profiles.map(p=>option(p.id,p.name)));
+  $('profileSelect').value=activeId;
+  $('deleteProfile').disabled=!activeId;
+}
+function activate(id) {
+  activeId=profiles.some(p=>p.id===id)?id:'';
+  renderProfilePicker();
+  setProfileFields(profiles.find(p=>p.id===activeId)||{});
+  status('profileStatus', activeId?'Profile loaded. Changes are saved when you select Save business profile.':'Add your business details, then save to reuse them.');
+}
+function showTopics() {
+  const suggestions = suggestTopics(profileFromFields());
+  $('topicSuggestions').replaceChildren(option('','Choose a suggested topic'),...suggestions.map(t=>option(t,t)));
+}
+$('profileSelect').addEventListener('change',()=>activate(value('profileSelect')));
+$('newProfile').addEventListener('click',()=>{
+  activate('');
+  $('pName').focus();
+});
+$('profileForm').addEventListener('input',()=>{
+  showTopics();
+  renderTracker();
+});
+$('profileForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const profile = profileFromFields();
+  if (!profile.name||!profile.type||!profile.offer||!profile.audience) {
+    $('profileForm').reportValidity();
+    return;
+  }
+  const id = activeId || ('brand-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7));
+  const record={...profile,id};
+  const index=profiles.findIndex(p=>p.id===id);
+  if(index>=0) profiles[index]=record;
+  else if(profiles.length<15) profiles.push(record);
+  else { status('profileStatus','Maximum 15 brand profiles per browser. Remove one before adding another.'); return; }
+  activeId=id;
+  const ok=writeJSON(PROFILE_KEY, profiles);
+  renderProfilePicker();
+  showTopics();
+  renderTracker();
+  status('profileStatus',ok?'Business profile saved in this browser.':'Browser storage is unavailable. Profile is only available for this session.');
+});
+$('deleteProfile').addEventListener('click',()=>{
+  if(!activeId) return;
+  const current=profiles.find(p=>p.id===activeId);
+  if(!window.confirm('Delete the saved business profile '+(current?.name||'')+'? Existing saved prompts will remain.')) return;
+  profiles=profiles.filter(p=>p.id!==activeId);
+  writeJSON(PROFILE_KEY,profiles);
+  activate(profiles[0]?.id||'');
+});
+$('surprise').addEventListener('click',()=>{
+  const topics=suggestTopics(profileFromFields());
+  const current=value('topic');
+  const others=topics.filter(t=>t!==current);
+  $('topic').value=others[Math.floor(Math.random()*others.length)]||topics[0];
+});
+$('topicSuggestions').addEventListener('change',()=>{
+  if(value('topicSuggestions')) $('topic').value=value('topicSuggestions');
+});
+$('length').addEventListener('change',()=>{
+  $('customLengthWrap').hidden=value('length')!=='custom';
+});
+$('format').addEventListener('change',()=>{
+  const video=value('format')==='Short video script';
+  $('length').closest('div').hidden=!video;
+  $('customLengthWrap').hidden=!video||value('length')!=='custom';
+});
+const queryPath=new URLSearchParams(location.search).get('path');
+if(queryPath==='business') $('path').value='business';
+
+function renderSaved() {
+  const el=$('saved'); el.replaceChildren();
+  if(!saved.length){ el.textContent='No saved prompts yet.'; return; }
+  saved.forEach((item,i)=>{
+    const row=document.createElement('div'); row.className='saved-row';
+    const title=document.createElement('strong'); title.textContent=item.title;
+    const open=document.createElement('button'); open.type='button';open.textContent='Open';
+    open.onclick=()=>showPrompt(item.prompt);
+    const remove=document.createElement('button'); remove.type='button';remove.className='secondary';remove.textContent='Remove';
+    remove.onclick=()=>{
+      saved.splice(i,1);
+      const ok=writeJSON(SAVED_KEY,saved);
+      renderSaved();
+      if(!ok) status('status','Browser storage unavailable; change is only for this session.');
+    };
+    row.append(title,open,remove);el.append(row);
+  });
+}
+function showPrompt(prompt) {
+  $('output').value=prompt;
+  $('result').hidden=false;
+  status('status','');
+  $('result').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function trackingId() {
+  return activeId || ('unsaved:'+clean(value('pName'),100));
+}
+function dataForCurrentWeek() {
+  const week=weekStart();
+  if(!tracker[week] || typeof tracker[week]!=='object') tracker[week]={};
+  const id=trackingId();
+  if(!tracker[week][id] || typeof tracker[week][id]!=='object'){
+    tracker[week][id]={prompts:0,scripts:0,recorded:0,published:0};
+  }
+  return tracker[week][id];
+}
+function renderTracker() {
+  const week=weekStart();
+  const id=trackingId();
+  const values=(tracker[week]||{})[id]||{};
+  const goal=Number(goals[id])||5;
+  $('weeklyGoal').value=String(goal);
+  const area=$('trackerSummary');
+  area.replaceChildren();
+  const heading=document.createElement('p');
+  heading.textContent=(clean(value('pName'),100)||'Your business')+' · Week starting '+week;
+  const metrics=document.createElement('div'); metrics.className='metric-grid';
+  for(const [label,key] of [['Prompts built','prompts'],['Scripts from AI','scripts'],['Recorded','recorded'],['Published','published']]) {
+    const box=document.createElement('div');box.className='metric';
+    const number=document.createElement('strong');
+    number.textContent=String(Number(values[key])||0);
+    const caption=document.createElement('span');caption.textContent=label;
+    box.append(number,caption);metrics.append(box);
+  }
+  const progress=document.createElement('p');
+  progress.textContent='Weekly publishing goal: '+(Number(values.published)||0)+' / '+goal;
+  area.append(heading,metrics,progress);
+}
+function incrementTracker(metric, amount) {
+  const current=dataForCurrentWeek();
+  current[metric]=(Number(current[metric])||0)+amount;
+  const ok=writeJSON(TRACKER_KEY,tracker);
+  renderTracker();
+  return ok;
+}
+$('promptForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!$('profileForm').checkValidity()) {
+    $('profileForm').reportValidity();
+    status('profileStatus','Add your business details above to personalize this prompt.');
+    $('profilesPanel').scrollIntoView({behavior:'smooth'});
+    return;
+  }
+  const profile=profileFromFields();
+  const settings={
+    path:value('path'),goal:value('goal'),platform:value('platform'),
+    format:value('format'),tone:value('tone'),formula:value('formula'),
+    length:value('length'),customLength:value('customLength'),
+    topic:value('topic'),audience:value('audience'),cta:value('cta'),
+    details:value('details'),count:value('count')
+  };
+  showPrompt(buildPrompt(profile,settings));
+  const ok=incrementTracker('prompts',1);
+  if(!ok) status('status','Prompt ready. Browser storage is unavailable; tracking is session-only.');
+});
+$('copyPrompt').addEventListener('click',async()=>{
+  try {
+    await navigator.clipboard.writeText(value('output'));
+    status('status','Prompt copied. Paste it into ChatGPT, Claude, or Gemini.');
+  } catch {
+    $('output').focus();$('output').select();
+    status('status','Select and copy the highlighted prompt manually.');
+  }
+});
+$('savePrompt').addEventListener('click',()=>{
+  const prompt=value('output');if(!prompt)return;
+  if(saved.some(p=>p.prompt===prompt)){status('status','Already saved.');return;}
+  if(saved.length>=30){status('status','Remove a saved prompt first (maximum 30).');return;}
+  saved.unshift({title:(clean(value('pName'),35)+' · '+(clean(value('topic'),65)||'New idea')).slice(0,100),prompt});
+  const ok=writeJSON(SAVED_KEY,saved);
+  renderSaved();
+  status('status',ok?'Saved to this browser.':'Browser storage unavailable; saved for this session only.');
+});
+$('logActivity').addEventListener('click',()=>{
+  if(!clean(value('pName'))) {status('trackerStatus','Enter a business name first.');return;}
+  const type=value('logType');
+  const count=Number(value('logCount'));
+  if(!['scripts','recorded','published'].includes(type)||![1,2,3,5,10].includes(count))return;
+  const ok=incrementTracker(type,count);
+  status('trackerStatus',ok?('Logged '+count+' '+type+' for this week. Counts are manual and can include previous activity.'):
+    'Activity added for this session only; browser storage is unavailable.');
+});
+$('saveWeeklyGoal').addEventListener('click',()=>{
+  const n=Number(value('weeklyGoal'));
+  if(!Number.isInteger(n)||n<1||n>100){status('trackerStatus','Choose a weekly goal between 1 and 100.');return;}
+  goals[trackingId()]=n;
+  const ok=writeJSON(GOALS_KEY,goals);
+  renderTracker();
+  status('trackerStatus',ok?'Weekly goal saved for this brand in this browser.':'Browser storage unavailable; goal is session-only.');
+});
+
+renderSaved();
+activate(activeId);
