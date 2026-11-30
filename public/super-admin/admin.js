@@ -93,8 +93,10 @@ async function lookupGrant(){
 $('grantLookup').onsubmit=event=>{event.preventDefault();run(lookupGrant);};
 async function changeGrant(operation){
   if(!loadedGrant||loadedGrant.workspaceId!==$('workspaceId').value.trim()||!$('grantReason').reportValidity())return;
-  if(operation==='grant'&&!$('grantExpiry').reportValidity())return;
-  if(!confirm(operation==='grant'?'Grant this membership until the specified expiry?':'Revoke this manual membership grant?'))return;
-  await run(async()=>{const input={action:'membership',workspaceId:loadedGrant.workspaceId,expectedRevision:loadedGrant.grant.revision,operation,reason:$('grantReason').value};if(operation==='grant')Object.assign(input,{plan:$('grantPlan').value,source:$('grantSource').value,validUntil:new Date($('grantExpiry').value).toISOString()});await api('',input);await lookupGrant();status('Membership change saved and audited.');});
+  const lifetime=$('grantLifetime').checked&&$('grantSource').value==='complimentary';
+  if(operation==='grant'&&!lifetime&&!$('grantExpiry').reportValidity())return;
+  if(!confirm(operation==='grant'?(lifetime?'Grant this complimentary membership for life, with no expiry?':'Grant this membership until the specified expiry?'):'Revoke this manual membership grant?'))return;
+  await run(async()=>{const input={action:'membership',workspaceId:loadedGrant.workspaceId,expectedRevision:loadedGrant.grant.revision,operation,reason:$('grantReason').value};if(operation==='grant')Object.assign(input,{plan:$('grantPlan').value,source:$('grantSource').value,lifetime,validUntil:lifetime?null:new Date($('grantExpiry').value).toISOString()});await api('',input);await lookupGrant();status('Membership change saved and audited.');});
 }
+$('grantLifetime').onchange=$('grantSource').onchange=()=>{const eligible=$('grantSource').value==='complimentary';if(!eligible)$('grantLifetime').checked=false;$('grantLifetime').disabled=!eligible;$('grantExpiry').disabled=$('grantLifetime').checked;$('grantExpiry').required=!$('grantLifetime').checked;};
 $('grantForm').onsubmit=event=>{event.preventDefault();changeGrant('grant');};$('revokeGrant').onclick=()=>changeGrant('revoke');

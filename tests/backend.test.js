@@ -12,13 +12,17 @@ import health from '../api/backend-health.js';
 import {adminSession,adminDirectory,manageGrant,inspectGrant} from '../server/admin.js';
 import {saveDraft,publishDraft,readDraft,readBlog} from '../server/blog.js';
 import {createHandler as adminHandler} from '../api/admin.js';
+import {readMemberState,saveMemberState,publishAsset,listLeads,updateLead} from '../server/member.js';
+import {readPublication,recordMarketing,resolveSmartLink} from '../server/public-marketing.js';
+import {encryptKit,decryptKit,startKit,kitStatus} from '../server/kit.js';
+import {organizationTools} from '../server/organizations.js';
 
 class MemoryStore {
   docs = new Map();
   queue = Promise.resolve();
   async get(path) { return structuredClone(this.docs.get(path) || null); }
   async list(collection,{limit=25,after=''}={}) {
-    return [...this.docs].filter(([path])=>path.startsWith(collection+'/')&&path.split('/').length===2&&path.split('/')[1]>after).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([path,data])=>({id:path.split('/')[1],data:structuredClone(data)}));
+    return [...this.docs].filter(([path])=>path.startsWith(collection+'/')&&path.split('/').length===collection.split('/').length+1&&path.split('/').at(-1)>after).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([path,data])=>({id:path.split('/').at(-1),data:structuredClone(data)}));
   }
   async runTransaction(action) {
     const previous = this.queue;
@@ -319,4 +323,54 @@ test('admin API rejects arbitrary role, collection and privilege fields',async()
   for(const input of [{action:'set-role',uid:'bob'},{action:'save-post',...article,role:'super-admin'}]){
     const res=response();await handler({method:'POST',body:input,headers:{}},res);assert.equal(res.code,400);
   }
+});
+
+for(const plan of ['launch','economy','business','first'])test('lifetime complimentary access supports '+plan,async()=>{
+  const {db,b}=await fixture();superAdmin(db);await manageGrant(db,'alice',{workspaceId:b,operation:'grant',reason:'Lifetime founder membership',expectedRevision:0,source:'complimentary',plan,lifetime:true,validUntil:null});
+  const summary=await accountSummary(db,'bob');assert.equal(summary.entitlements.active,true);assert.equal(summary.entitlements.lifetime,true);assert.equal(summary.entitlements.validUntil,null);assert.equal(summary.dashboardUrl,'/dashboard/');
+  await manageGrant(db,'alice',{workspaceId:b,operation:'revoke',reason:'End lifetime grant for test',expectedRevision:1});assert.equal((await accountSummary(db,'bob')).entitlements.active,false);
+});
+test('indefinite access requires an explicit complimentary lifetime grant',async()=>{
+  const {db,b}=await fixture();superAdmin(db);
+  for(const source of ['promotion','affiliate','subscription'])await assert.rejects(()=>manageGrant(db,'alice',{workspaceId:b,operation:'grant',reason:'Invalid lifetime source',expectedRevision:0,source,plan:'first',lifetime:true,validUntil:null}),e=>e.status===400);
+  grant(db,b,{source:'complimentary',validUntil:null});assert.equal((await accountSummary(db,'bob')).entitlements.active,false);
+});
+const quizDraft={id:'test-quiz',type:'travel',title:'Travel interests',brand:'Test brand',intro:'Choose what fits you.',cta:'Explore your travel options.',questions:[{text:'Your preferred vacation?',options:[{text:'Relaxing',result:0},{text:'Adventure',result:1}]}],results:[{title:'Relaxation',description:'Explore quiet places.'},{title:'Adventure',description:'Explore active trips.'}]};
+test('member saves are persistent, revisioned and enforce server quiz limits',async()=>{
+  const {db,a}=await fixture();grant(db,a);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});assert.equal((await readMemberState(db,'alice')).quizzes.data[0].title,quizDraft.title);
+  await assert.rejects(()=>saveMemberState(db,'alice',{resource:'quizzes',data:[],revision:0}),e=>e.status===409);
+  await assert.rejects(()=>saveMemberState(db,'alice',{resource:'quizzes',data:Array.from({length:3},(_,i)=>({...quizDraft,id:'q'+i})),revision:1}),e=>e.status===400);
+  await denied(()=>saveMemberState(db,'bob',{resource:'quizzes',data:[quizDraft],revision:0}));
+});
+test('publication snapshot, server scoring, consent and idempotent private leads',async()=>{
+  const {db,a,b}=await fixture();grant(db,a);grant(db,b);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});const {id}=await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
+  const publicData=await readPublication(db,id);assert.deepEqual(publicData.data.questions[0].options,['Relaxing','Adventure']);assert.equal('results' in publicData.data,false);assert.equal('ownerUid' in publicData,false);
+  const request={action:'submit',id,eventId:'submission-test',source:'instagram',answers:[1],name:'Test lead',email:'lead@example.invalid',contactConsent:true,marketingConsent:false};
+  const first=await recordMarketing(db,request);assert.equal(first.result.title,'Adventure');assert.deepEqual(await recordMarketing(db,request),first);
+  assert.equal((await listLeads(db,'alice')).leads.length,1);assert.equal((await listLeads(db,'bob')).leads.length,0);
+  const lead=(await listLeads(db,'alice')).leads[0];assert.equal(lead.marketingConsent,false);assert.equal(lead.responses[0][1],'Adventure');
+  await assert.rejects(()=>recordMarketing(db,{...request,answers:[0]}),e=>e.status===409);
+  await assert.rejects(()=>recordMarketing(db,{...request,eventId:'invalid-consent',contactConsent:false}),e=>e.status===400);
+  await recordMarketing(db,{action:'submit',id,eventId:'anonymous-response',source:'direct',answers:[0],name:'',email:'',contactConsent:false,marketingConsent:false});assert.equal((await listLeads(db,'alice')).leads.length,1);
+  await assert.rejects(()=>updateLead(db,'bob',{id:lead.id,status:'Contacted',notes:'',follow:'',revision:0}),e=>e.status===404);
+  await updateLead(db,'alice',{id:lead.id,status:'Contacted',notes:'Private note',follow:'',revision:0});assert.equal((await listLeads(db,'alice')).leads[0].notes,'Private note');
+  grant(db,a,{status:'revoked'});await assert.rejects(()=>readPublication(db,id),e=>e.status===404);
+});
+test('smart links resolve only an owned published destination',async()=>{
+  const {db,a}=await fixture();grant(db,a);await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});const {id}=await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
+  await saveMemberState(db,'alice',{resource:'links',data:[{id:'campaign',name:'Instagram',type:'quiz',quizId:quizDraft.id}],revision:0});
+  assert.ok((await resolveSmartLink(db,id,'campaign')).url.startsWith('/q/?id='+id));
+  await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:false});await assert.rejects(()=>resolveSmartLink(db,id,'campaign'),e=>e.status===404);
+});
+test('Kit credentials are encrypted and bound to the tenant, and connection is disabled by default',async()=>{
+  const {db,a}=await fixture();grant(db,a);const secret='ab'.repeat(32),tokens={access_token:'test-access',refresh_token:'test-refresh'},encrypted=encryptKit(tokens,a,secret);
+  assert.equal(JSON.stringify(encrypted).includes('test-access'),false);assert.deepEqual(decryptKit(encrypted,a,secret),tokens);assert.throws(()=>decryptKit(encrypted,'other-workspace',secret));
+  assert.equal((await kitStatus(db,'alice')).configured,false);await assert.rejects(()=>startKit(db,'alice'),e=>e.status===503);
+});
+test('organization branding and shared templates require organization administration',async()=>{
+  const {db,id}=await orgFixture();const branding={brandName:'Agency',tagline:'Travel together',primary:'#0f172a',accent:'#fbbf24',logoUrl:''};
+  await denied(()=>organizationTools(db,'bob',id,{action:'branding',branding}));await organizationTools(db,'alice',id,{action:'branding',branding});
+  await organizationTools(db,'alice',id,{action:'templates',templates:[quizDraft]});const result=await organizationTools(db,'alice',id);assert.equal(result.branding.brandName,'Agency');assert.equal(result.sharedTemplates.length,1);
 });

@@ -49,7 +49,8 @@ export async function requireWorkspace(tx, uid, id) {
 export async function effectiveEntitlements(tx, uid, id, now = Date.now()) {
   const context = await requireWorkspace(tx, uid, id);
   const grant = context.grant;
-  if (!grant || grant.status !== 'active' || !Object.hasOwn(catalog,grant.plan) || !Number.isFinite(Date.parse(grant.validUntil)) || Date.parse(grant.validUntil) <= now) return noAccess();
+  const lifetime = grant?.source === 'complimentary' && grant.lifetime === true && grant.validUntil === null;
+  if (!grant || grant.status !== 'active' || !Object.hasOwn(catalog,grant.plan) || (!lifetime && (!Number.isFinite(Date.parse(grant.validUntil)) || Date.parse(grant.validUntil) <= now))) return noAccess();
   if (grant.source === 'organization') {
     if (grant.plan !== privateJetIncludedPlan) return noAccess();
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(grant.organizationId || '') || !/^[a-zA-Z0-9_-]{1,100}$/.test(grant.seatId || '')) return noAccess();
@@ -57,7 +58,7 @@ export async function effectiveEntitlements(tx, uid, id, now = Date.now()) {
     const [org, seat, membership] = await Promise.all([tx.get(orgPath),tx.get(orgPath + '/seats/' + grant.seatId),tx.get(orgPath + '/members/' + uid)]);
     if (!org || org.status !== 'active' || org.subscription?.status !== 'active' || Date.parse(org.subscription.validUntil) <= now || !Number.isFinite(Date.parse(org.subscription.validUntil)) || !seat || seat.active !== true || seat.uid !== uid || seat.workspaceId !== id || !membership || membership.active !== true || membership.seatId !== grant.seatId || org.subscription.plan !== grant.plan) return noAccess();
   } else if (!['subscription','complimentary','promotion','affiliate'].includes(grant.source)) return noAccess();
-  return {active:true, plan:grant.plan, ...catalog[grant.plan]};
+  return {active:true, plan:grant.plan, source:grant.source, lifetime, validUntil:grant.validUntil,organizationId:grant.organizationId||null, ...catalog[grant.plan]};
 }
 
 export async function accountSummary(db, uid) {
@@ -65,6 +66,8 @@ export async function accountSummary(db, uid) {
     const user = await tx.get('users/' + uid);
     if (!user) throw new HttpError(404,'account-not-provisioned');
     const entitlements = await effectiveEntitlements(tx,uid,user.personalWorkspaceId);
-    return {workspaceId:user.personalWorkspaceId, entitlements};
+    const admin = await tx.get('platformAdmins/' + uid);
+    const ownerOrgId='org-'+createHash('sha256').update(uid).digest('hex'),ownerOrg=await tx.get('organizations/'+ownerOrgId);
+    return {workspaceId:user.personalWorkspaceId, organizationId:ownerOrg?.ownerUid===uid?ownerOrgId:entitlements.organizationId,profile:{uid:user.uid,name:user.name,email:user.email,company:user.company||'',objective:user.objective||''},superAdmin:admin?.active === true && admin.role === 'super-admin',entitlements,dashboardUrl:entitlements.active ? '/dashboard/' : '/auth/account/'};
   });
 }

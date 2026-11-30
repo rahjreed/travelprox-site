@@ -33,10 +33,11 @@ export class Firestore {
     return doc ? decode({mapValue:{fields:doc.fields}}) : null;
   }
   async list(collection, {limit = 25, after = '', fields, transaction} = {}) {
-    const query = {from:[{collectionId:collection}],orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit};
+    const parts=collection.split('/'),collectionId=parts.pop(),parent=parts.length?root+'/'+parts.join('/'):root;
+    const query = {from:[{collectionId}],orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit};
     if (after) query.startAt = {values:[{referenceValue:root + '/' + collection + '/' + after}],before:false};
     if (fields) query.select = {fields:fields.map(fieldPath => ({fieldPath}))};
-    const rows = await this.call(root + ':runQuery',{method:'POST',body:{structuredQuery:query,...(transaction ? {transaction} : {})}});
+    const rows = await this.call(parent + ':runQuery',{method:'POST',body:{structuredQuery:query,...(transaction ? {transaction} : {})}});
     return rows.filter(row => row.document).map(({document}) => ({id:document.name.split('/').pop(),data:decode({mapValue:{fields:document.fields || {}}})}));
   }
   async runTransaction(action) {

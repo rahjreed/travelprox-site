@@ -34,7 +34,8 @@ export async function adminSession(db, identity) {
 }
 export async function manageGrant(db, uid, input) {
   if (!validId(input.workspaceId) || !['grant','revoke'].includes(input.operation) || typeof input.reason !== 'string' || input.reason.trim().length < 5 || input.reason.length > 300 || !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) throw new HttpError(400,'invalid-grant');
-  if (input.operation === 'grant' && (!Object.hasOwn(catalog,input.plan) || !['complimentary','promotion','affiliate'].includes(input.source) || !Number.isFinite(Date.parse(input.validUntil)) || Date.parse(input.validUntil) <= Date.now() || Date.parse(input.validUntil) > Date.now() + 366*86400000)) throw new HttpError(400,'invalid-grant');
+  const lifetime = input.lifetime === true;
+  if (input.operation === 'grant' && (!Object.hasOwn(catalog,input.plan) || !['complimentary','promotion','affiliate'].includes(input.source) || (lifetime ? input.source !== 'complimentary' || input.validUntil !== null : !Number.isFinite(Date.parse(input.validUntil)) || Date.parse(input.validUntil) <= Date.now() || Date.parse(input.validUntil) > Date.now() + 366*86400000))) throw new HttpError(400,'invalid-grant');
   return db.runTransaction(async tx => {
     await requireSuperAdmin(tx,uid);
     const path = 'workspaces/' + input.workspaceId;
@@ -43,9 +44,9 @@ export async function manageGrant(db, uid, input) {
     if ((current.revision || 0) !== input.expectedRevision) throw new HttpError(409,'grant-conflict');
     if (['subscription','organization'].includes(current.source)) throw new HttpError(409,'billing-managed-membership');
     const now = new Date().toISOString(), revision = (current.revision || 0) + 1;
-    const grant = input.operation === 'grant' ? {status:'active',source:input.source,plan:input.plan,validUntil:new Date(input.validUntil).toISOString(),schemaVersion:1,revision,updatedAt:now} : {...current,status:'revoked',revision,updatedAt:now};
+    const grant = input.operation === 'grant' ? {status:'active',source:input.source,plan:input.plan,lifetime,validUntil:lifetime ? null : new Date(input.validUntil).toISOString(),schemaVersion:1,revision,updatedAt:now} : {...current,status:'revoked',revision,updatedAt:now};
     tx.set(path + '/entitlements/current',grant);
-    audit(tx,uid,'membership-' + input.operation,input.workspaceId,{reason:input.reason.trim(),previousStatus:current.status,plan:grant.plan,source:grant.source,revision});
+    audit(tx,uid,'membership-' + input.operation,input.workspaceId,{reason:input.reason.trim(),previousStatus:current.status,plan:grant.plan,source:grant.source,lifetime:grant.lifetime === true,revision});
     return {workspaceId:input.workspaceId,grant};
   });
 }

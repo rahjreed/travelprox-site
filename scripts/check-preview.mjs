@@ -23,6 +23,9 @@ try {
   assert.equal(health.provisioning.concurrentProvisioning,true);
   assert.equal(health.provisioning.superAdminGuard,true);
   assert.equal(health.provisioning.blogPublishUnpublish,true);
+  assert.equal(health.provisioning.lifetimeMembership,true);
+  assert.equal(health.provisioning.persistentQuizPublication,true);
+  assert.equal(health.provisioning.idempotentConsentedLeads,true);
   await check('public blog published projection',new URL('/api/blog',origin),{},[200]);
   await check('admin API rejects missing identity',new URL('/api/admin',origin),{},[401]);
   await check('admin API rejects forged identity',new URL('/api/admin',origin),{headers:{Authorization:'Bearer forged.jwt.token'}},[401]);

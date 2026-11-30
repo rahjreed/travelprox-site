@@ -14,11 +14,11 @@ export const createHandler = ({identity = authenticate, connect = database} = {}
     if (action === 'grant') return inspectGrant(db,user.uid,req.query.workspaceId);
     throw new HttpError(400,'invalid-action');
   }
-  const input = body(req,['action','slug','title','excerpt','body','author','category','revision','publish','workspaceId','operation','reason','expectedRevision','source','plan','validUntil'],24000);
+  const input = body(req,['action','slug','title','excerpt','body','author','category','revision','publish','workspaceId','operation','reason','expectedRevision','source','plan','validUntil','lifetime'],24000);
   const allowed = {
     'save-post':['action','slug','title','excerpt','body','author','category','revision'],
     'publish-post':['action','slug','revision','publish'],
-    'membership':['action','workspaceId','operation','reason','expectedRevision','source','plan','validUntil']
+    'membership':['action','workspaceId','operation','reason','expectedRevision','source','plan','validUntil','lifetime']
   };
   if (!Object.hasOwn(allowed,input.action) || Object.keys(input).some(key => !allowed[input.action].includes(key))) throw new HttpError(400,'invalid-action');
   if (input.action === 'save-post') return saveDraft(db,user.uid,input);

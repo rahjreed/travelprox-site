@@ -1,0 +1,91 @@
+import {HttpError} from './http.js';
+import {effectiveEntitlements} from './accounts.js';
+import {validId} from './admin.js';
+
+export async function memberContext(tx,uid,business=false) {
+  const profile=await tx.get('users/'+uid);
+  if(!profile)throw new HttpError(404,'account-not-provisioned');
+  const workspaceId=profile.personalWorkspaceId,entitlements=await effectiveEntitlements(tx,uid,workspaceId);
+  if(!entitlements.active || (business&&entitlements.funnels<1))throw new HttpError(403,'membership-required');
+  return {profile,workspaceId,entitlements,path:'workspaces/'+workspaceId};
+}
+const string=(v,max)=>typeof v==='string'&&v.length<=max;
+export function validateQuizzes(items,limit) {
+  if(!Array.isArray(items)||items.length>limit||new Set(items.map(q=>q.id)).size!==items.length)throw new HttpError(400,'quiz-limit-exceeded');
+  for(const q of items) {
+    if(!validId(q.id)||!['travel','business'].includes(q.type)||!string(q.title,140)||!q.title.trim()||!string(q.brand,100)||!string(q.intro,1000)||!string(q.cta,500)||!Array.isArray(q.results)||q.results.length<1||q.results.length>10||q.results.some(r=>!string(r.title,100)||!string(r.description,500))||!Array.isArray(q.questions)||q.questions.length<1||q.questions.length>10||q.questions.some(question=>!string(question.text,200)||!Array.isArray(question.options)||question.options.length<2||question.options.length>6||question.options.some(o=>!string(o.text,160)||!Number.isInteger(o.result)||o.result<0||o.result>=q.results.length)))throw new HttpError(400,'invalid-quiz');
+  }
+}
+function validateWebsite(value,entitlements) {
+  if(!value||typeof value!=='object'||Array.isArray(value)||Buffer.byteLength(JSON.stringify(value))>700000)throw new HttpError(400,'invalid-website');
+  const fields=['template','brandName','tagline','bio','primary','accent','email','quiz','domain','backgroundSource','overlayColor','overlayOpacity','backgroundPosition','backgroundApply','photo','backgroundPhoto','whiteLabel','sections','layoutOrder'];
+  if(Object.keys(value).some(key=>!fields.includes(key)))throw new HttpError(400,'invalid-website');
+  if(!['travel-education','luxury-escape','personal-brand','travel-entrepreneur'].includes(value.template)||!string(value.brandName,100)||!value.brandName.trim()||!/^#[0-9a-f]{6}$/i.test(value.primary)||!/^#[0-9a-f]{6}$/i.test(value.accent))throw new HttpError(400,'invalid-website');
+  if(!entitlements.whiteLabel&&(value.whiteLabel||value.domain))throw new HttpError(403,'plan-feature-required');
+  for(const key of fields.filter(k=>!['sections','layoutOrder','whiteLabel'].includes(k)))if(value[key]!==undefined&&!string(value[key],['photo','backgroundPhoto'].includes(key)?600000:4000))throw new HttpError(400,'invalid-website');
+  if(value.sections&&(typeof value.sections!=='object'||Array.isArray(value.sections)||Object.values(value.sections).some(v=>typeof v!=='boolean'&&!string(v,600000))))throw new HttpError(400,'invalid-website');
+  return value;
+}
+export async function readMemberState(db,uid) {
+  return db.runTransaction(async tx=>{
+    const context=await memberContext(tx,uid);
+    const [website,quizzes,links,kit,progress]=await Promise.all(['website','quizzes','links','kit','progress'].map(key=>tx.get(context.path+'/state/'+key)));
+    return {website:website||{data:null,revision:0},quizzes:quizzes||{data:[],revision:0},links:links||{data:[],revision:0},kit:kit||{data:{scope:'off',quizIds:[],tags:false},revision:0},progress:progress||{data:{},revision:0}};
+  });
+}
+export async function saveMemberState(db,uid,{resource,data,revision}) {
+  if(!['website','quizzes','links','kit','progress'].includes(resource)||!Number.isSafeInteger(revision)||revision<0)throw new HttpError(400,'invalid-resource');
+  return db.runTransaction(async tx=>{
+    const context=await memberContext(tx,uid,resource!=='progress'),path=context.path+'/state/'+resource;
+    const current=await tx.get(path);
+    if((current?.revision||0)!==revision)throw new HttpError(409,'save-conflict');
+    if(resource==='quizzes')validateQuizzes(data,context.entitlements.funnels);
+    if(resource==='website')validateWebsite(data,context.entitlements);
+    if(resource==='links'&&(!Array.isArray(data)||data.length>50||data.some(link=>!validId(link.id)||typeof link.name!=='string'||!/^[A-Za-z0-9 _.-]{1,80}$/.test(link.name)||!['site','quiz'].includes(link.type)||(link.type==='quiz'&&!validId(link.quizId)))))throw new HttpError(400,'invalid-link');
+    if(resource==='kit'&&(!data||!['off','travel','selected'].includes(data.scope)||!Array.isArray(data.quizIds)||data.quizIds.length>10||data.quizIds.some(id=>!validId(id))||typeof data.tags!=='boolean'||Object.keys(data).some(k=>!['scope','quizIds','tags'].includes(k))))throw new HttpError(400,'invalid-integration-preferences');
+    if(resource==='progress'&&(!data||Buffer.byteLength(JSON.stringify(data))>12000))throw new HttpError(400,'invalid-progress');
+    if(resource==='quizzes')for(const old of current?.data||[])if(!data.some(q=>q.id===old.id))tx.delete('published/'+context.workspaceId+'_'+old.id);
+    const result={data,revision:revision+1,updatedAt:new Date().toISOString()};tx.set(path,result);return result;
+  });
+}
+export async function updateProfile(db,uid,input) {
+  if(!string(input.name,100)||!input.name.trim()||!string(input.company,120)||!string(input.objective,200))throw new HttpError(400,'invalid-profile');
+  return db.runTransaction(async tx=>{const {profile}=await memberContext(tx,uid);const result={...profile,name:input.name.trim(),company:input.company.trim(),objective:input.objective.trim()};tx.set('users/'+uid,result);return {profile:result};});
+}
+export async function listLeads(db,uid,after='') {
+  if(after&&!validId(after))throw new HttpError(400,'invalid-cursor');
+  return db.runTransaction(async tx=>{
+    const {path}=await memberContext(tx,uid,true);
+    const rows=await tx.list(path+'/members/'+uid+'/leads',{limit:51,after});
+    return {leads:rows.slice(0,50).map(row=>({...row.data,id:row.id})),next:rows.length>50?rows[49].id:null};
+  });
+}
+export async function updateLead(db,uid,input) {
+  if(!validId(input.id)||!['New','Contacted','Interested','Follow-up','Converted','Not interested'].includes(input.status)||!string(input.notes,2000)||!string(input.follow,10)||!Number.isSafeInteger(input.revision))throw new HttpError(400,'invalid-lead');
+  return db.runTransaction(async tx=>{
+    const {path}=await memberContext(tx,uid,true),target=path+'/members/'+uid+'/leads/'+input.id,current=await tx.get(target);
+    if(!current)throw new HttpError(404,'lead-not-found');
+    if((current.revision||0)!==input.revision)throw new HttpError(409,'save-conflict');
+    const lead={...current,status:input.status,notes:input.notes,follow:input.follow,revision:input.revision+1,updatedAt:new Date().toISOString()};tx.set(target,lead);return {lead:{...lead,id:input.id}};
+  });
+}
+export async function publishAsset(db,uid,{type,quizId,publish}) {
+  if(!['site','quiz'].includes(type)||typeof publish!=='boolean'||(type==='quiz'&&!validId(quizId)))throw new HttpError(400,'invalid-publication');
+  return db.runTransaction(async tx=>{
+    const context=await memberContext(tx,uid,true),[website,quizzes]=await Promise.all([tx.get(context.path+'/state/website'),tx.get(context.path+'/state/quizzes')]);
+    const id=context.workspaceId+(type==='site'?'_site':'_'+quizId);
+    let data=type==='site'?website?.data:quizzes?.data?.find(q=>q.id===quizId);
+    if(publish&&!data)throw new HttpError(404,'draft-required');
+    if(publish&&type==='quiz')validateQuizzes(quizzes.data,context.entitlements.funnels);
+    if(publish&&type==='site')validateWebsite(data,context.entitlements);
+    if(publish)tx.set('published/'+id,{type,workspaceId:context.workspaceId,ownerUid:uid,data,revision:type==='site'?website.revision:quizzes.revision,updatedAt:new Date().toISOString()});else tx.delete('published/'+id);
+    return {id,published:publish,url:publish?(type==='site'?'/p/?id=':'/q/?id=')+id:null};
+  });
+}
+export async function marketingAnalytics(db,uid) {
+  return db.runTransaction(async tx=>{const {path}=await memberContext(tx,uid,true);const stats=await tx.get(path+'/state/analytics');return stats?.data||{views:0,submissions:0,leads:0,sources:{}};});
+}
+export async function listResponses(db,uid,after='') {
+  if(after&&!validId(after))throw new HttpError(400,'invalid-cursor');
+  return db.runTransaction(async tx=>{const {path}=await memberContext(tx,uid,true),rows=await tx.list(path+'/marketingEvents',{limit:51,after});return {responses:rows.slice(0,50).filter(row=>row.data.type==='submit').map(({id,data})=>({id,quiz:data.quiz,answers:data.answers,result:data.result.result,source:data.source,createdAt:data.createdAt})),next:rows.length>50?rows[49].id:null};});
+}

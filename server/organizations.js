@@ -1,6 +1,7 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
 import {personalWorkspaceId, privateJetIncludedPlan} from './accounts.js';
+import {validateQuizzes} from './member.js';
 
 export const organizationPrices = Object.freeze({50:75000,100:100000});
 const organizationId = uid => 'org-' + createHash('sha256').update(uid).digest('hex');
@@ -32,6 +33,24 @@ export async function organizationSummary(db, uid, id) {
     const [org, member] = await Promise.all([tx.get('organizations/' + id),tx.get('organizations/' + id + '/members/' + uid)]);
     if (!org || org.status !== 'active' || !member || member.active !== true) throw new HttpError(403,'organization-access-denied');
     return {organizationId:id,name:org.name,branding:org.branding,role:member.role,subscriptionStatus:org.subscription.status,seatCapacity:org.subscription.seatCapacity,assignedSeats:org.assignedSeats};
+  });
+}
+
+export async function organizationTools(db,uid,id,input) {
+  if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw new HttpError(400,'invalid-organization');
+  return db.runTransaction(async tx=>{
+    const path='organizations/'+id,[org,member]=await Promise.all([tx.get(path),tx.get(path+'/members/'+uid)]);
+    if(!org||org.status!=='active'||!member?.active)throw new HttpError(403,'organization-access-denied');
+    if(!input)return {branding:org.branding,sharedTemplates:org.sharedTemplates||[],role:member.role};
+    if(!['owner','admin'].includes(member.role))throw new HttpError(403,'organization-access-denied');
+    if(input.action==='roster'){const rows=await tx.list(path+'/members',{limit:50,fields:['uid','role','active','seatId']});return {members:rows.map(row=>row.data)};}
+    if(input.action==='branding'){
+      const data=input.branding;
+      if(!data||Object.keys(data).some(key=>!['brandName','tagline','primary','accent','logoUrl'].includes(key))||typeof data.brandName!=='string'||data.brandName.length>100||typeof data.tagline!=='string'||data.tagline.length>200||!/^#[a-f0-9]{6}$/i.test(data.primary)||!/^#[a-f0-9]{6}$/i.test(data.accent)||typeof data.logoUrl!=='string'||data.logoUrl.length>2000||(data.logoUrl&&!/^https:\/\//.test(data.logoUrl)))throw new HttpError(400,'invalid-branding');
+      tx.set(path,{...org,branding:data,updatedAt:timestamp()});
+    }else if(input.action==='templates') {validateQuizzes(input.templates,10);tx.set(path,{...org,sharedTemplates:input.templates,updatedAt:timestamp()});}
+    else throw new HttpError(400,'invalid-action');
+    tx.set(path+'/audit/'+randomUUID(),{action:'organization-'+input.action,actorUid:uid,createdAt:timestamp()},true);return {ok:true};
   });
 }
 

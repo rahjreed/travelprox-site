@@ -1,0 +1,2 @@
+const query=new URLSearchParams(location.search);
+try{const response=await fetch('/api/public?id='+encodeURIComponent(query.get('id')||'')+'&linkId='+encodeURIComponent(query.get('linkId')||''),{cache:'no-store'});const data=await response.json();if(!response.ok||!/^\/(p|q)\/\?id=/.test(data.url))throw Error('This marketing link is not currently available.');location.replace(data.url);}catch(error){document.getElementById('status').textContent=error.message;}

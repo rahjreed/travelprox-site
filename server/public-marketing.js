@@ -1,0 +1,63 @@
+import {createHash} from 'node:crypto';
+import {HttpError} from './http.js';
+import {validId} from './admin.js';
+import {memberContext} from './member.js';
+
+export async function publicContext(tx,id) {
+  if(!validId(id))throw new HttpError(400,'invalid-public-id');
+  const asset=await tx.get('published/'+id);
+  if(!asset)throw new HttpError(404,'publication-unavailable');
+  try {const context=await memberContext(tx,asset.ownerUid,true);if(context.workspaceId!==asset.workspaceId)throw new Error('owner-mismatch');if(asset.type==='quiz'){const drafts=await tx.get(context.path+'/state/quizzes');if(!drafts?.data?.slice(0,context.entitlements.funnels).some(q=>q.id===asset.data.id))throw new Error('slot-unavailable');}return {asset,...context};}
+  catch(error){if(error.status===503||error.message?.startsWith('firestore:'))throw error;throw new HttpError(404,'publication-unavailable');}
+}
+export async function readPublication(db,id) {
+  return db.runTransaction(async tx=>{
+    const {asset,workspaceId,entitlements}=await publicContext(tx,id);
+    if(asset.type==='site')return {type:'site',data:{...asset.data,whiteLabel:entitlements.whiteLabel&&asset.data.whiteLabel},quizId:asset.data.quiz?workspaceId+'_'+asset.data.quiz:null};
+    const q=asset.data;
+    return {type:'quiz',data:{title:q.title,intro:q.intro,brand:q.brand,questions:q.questions.map(question=>({text:question.text,options:question.options.map(option=>option.text)}))}};
+  });
+}
+const validSource=v=>typeof v==='string'&&/^[a-zA-Z0-9 _.-]{0,80}$/.test(v);
+export async function recordMarketing(db,input) {
+  if(!['view','submit'].includes(input.action)||!validId(input.eventId)||!validSource(input.source||''))throw new HttpError(400,'invalid-event');
+  return db.runTransaction(async tx=>{
+    const context=await publicContext(tx,input.id),{asset,path}=context;
+    const fingerprint=createHash('sha256').update(JSON.stringify(input)).digest('hex'),eventPath=path+'/marketingEvents/'+input.eventId;
+    const previous=await tx.get(eventPath);
+    if(previous){if(previous.fingerprint!==fingerprint)throw new HttpError(409,'event-conflict');return previous.result;}
+    const summary=await tx.get(path+'/state/analytics'),stats=summary?.data||{views:0,submissions:0,leads:0,sources:{}};
+    const now=new Date().toISOString(),source=(input.source||'direct').trim()||'direct';
+    const result={ok:true};let lead=null;
+    if(input.action==='submit') {
+      const q=asset.data;
+      if(asset.type!=='quiz'||!Array.isArray(input.answers)||input.answers.length!==q.questions.length||input.answers.some((answer,i)=>!Number.isInteger(answer)||answer<0||answer>=q.questions[i].options.length)||typeof input.contactConsent!=='boolean'||typeof input.marketingConsent!=='boolean')throw new HttpError(400,'invalid-response');
+      const scores=q.results.map(()=>0),votes=input.answers.map((answer,i)=>q.questions[i].options[answer].result);votes.forEach(i=>scores[i]++);
+      const winning= votes.find(i=>scores[i]===Math.max(...scores)),response={...q.results[winning],cta:q.cta};
+      result.result=response;
+      if(input.contactConsent) {
+        if(typeof input.name!=='string'||!input.name.trim()||input.name.length>150||typeof input.email!=='string'||input.email.length>254||!/^\S+@\S+\.\S+$/.test(input.email))throw new HttpError(400,'invalid-contact');
+        lead={ownerUid:asset.ownerUid,name:input.name.trim(),email:input.email.trim(),phone:'',type:q.type==='business'?'Business prospect':'Traveler',quiz:q.title,result:response.title,quizId:q.id,status:'New',notes:'',follow:'',revision:0,createdAt:now,date:now.slice(0,10),source,consent:['Email'],contactConsent:true,marketingConsent:input.marketingConsent===true,consentAt:now,noticeVersion:'tpx-contact-v1',responses:input.answers.map((answer,i)=>[q.questions[i].text,q.questions[i].options[answer].text])};
+      } else if(input.marketingConsent||input.email||input.name)throw new HttpError(400,'contact-consent-required');
+      stats.submissions++;if(lead)stats.leads++;
+    } else stats.views++;
+    const sourceKey=createHash('sha256').update(source).digest('hex').slice(0,16);
+    if(Object.keys(stats.sources).length<100||stats.sources[sourceKey]){
+      const row=stats.sources[sourceKey]||{name:source,views:0,submissions:0,leads:0};row[input.action==='view'?'views':'submissions']++;if(lead)row.leads++;stats.sources[sourceKey]=row;
+    }
+    if(lead)tx.set(path+'/members/'+asset.ownerUid+'/leads/'+input.eventId,lead,true);
+    tx.set(path+'/state/analytics',{data:stats,updatedAt:now});
+    tx.set(eventPath,{fingerprint,result,type:input.action,quiz:asset.type==='quiz'?asset.data.title:null,answers:input.action==='submit'?input.answers.map((answer,i)=>[asset.data.questions[i].text,asset.data.questions[i].options[answer].text]):[],source,createdAt:now},true);
+    return result;
+  });
+}
+export async function resolveSmartLink(db,id,linkId) {
+  if(!validId(linkId))throw new HttpError(400,'invalid-link');
+  return db.runTransaction(async tx=>{
+    const context=await publicContext(tx,id),links=await tx.get(context.path+'/state/links'),link=links?.data?.find(item=>item.id===linkId);
+    if(!link)throw new HttpError(404,'link-unavailable');
+    const target=context.workspaceId+(link.type==='site'?'_site':'_'+link.quizId);
+    const published=await tx.get('published/'+target);if(!published)throw new HttpError(404,'link-unavailable');
+    return {url:(link.type==='site'?'/p/?id=':'/q/?id=')+target+'&utm_source='+encodeURIComponent(link.name)};
+  });
+}

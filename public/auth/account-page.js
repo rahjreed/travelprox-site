@@ -18,6 +18,7 @@ async function render(user) {
   try {
     const account = await provisionAndRead(user);
     if (generation !== current) return;
+    if (account.entitlements.active) { location.replace(account.dashboardUrl); return; }
     $('status').textContent = account.entitlements.active ? 'Your private workspace is ready. Membership: ' + account.entitlements.plan + '.' : 'Your private workspace is ready. Membership activation is pending; no payment has been collected.';
   } catch (error) {
     if (generation !== current) return;

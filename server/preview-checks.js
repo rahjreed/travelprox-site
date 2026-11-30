@@ -5,6 +5,8 @@ import {provisionOrganization,assignSeat} from './organizations.js';
 import {privateLead} from './leads.js';
 import {adminSession,manageGrant} from './admin.js';
 import {saveDraft,publishDraft,readBlog} from './blog.js';
+import {saveMemberState,publishAsset,listLeads} from './member.js';
+import {readPublication,recordMarketing} from './public-marketing.js';
 
 // Called only by the secret-protected preview diagnostic. Random synthetic records are always removed.
 export async function checkProvisioning(token) {
@@ -55,7 +57,18 @@ export async function checkProvisioning(token) {
     ensure(!(await accountSummary(db,identities[0].uid)).entitlements.active,'revocation-failed');
     ensure((await accountSummary(db,identities[1].uid)).entitlements.active,'seat-access-failed');
     await deny(() => privateLead(db,identities[0].uid,{workspaceId:member.workspaceId,id:lead.id}));
-    return {concurrentProvisioning:true,pendingOnSignup:true,tenantIsolation:true,privateLeadWriteRead:true,seatReassignment:true,seatRevocation:true,superAdminGuard:true,manualGrants:true,blogDraftPrivacy:true,blogPublishUnpublish:true};
+    const third=await provisionIndividual(db,identities[2]);
+    await manageGrant(db,identities[0].uid,{workspaceId:third.workspaceId,operation:'grant',plan:'first',source:'complimentary',lifetime:true,validUntil:null,reason:'Synthetic lifetime member verification',expectedRevision:0});
+    ensure((await accountSummary(db,identities[2].uid)).entitlements.lifetime,'lifetime-grant-failed');
+    const quiz={id:'probe-quiz',type:'travel',title:'Diagnostic quiz',brand:'Diagnostic',intro:'Temporary test',cta:'Temporary test',questions:[{text:'Test choice',options:[{text:'One',result:0},{text:'Two',result:1}]}],results:[{title:'One',description:'First test result'},{title:'Two',description:'Second test result'}]};
+    await saveMemberState(db,identities[2].uid,{resource:'quizzes',data:[quiz],revision:0});
+    const publication=await publishAsset(db,identities[2].uid,{type:'quiz',quizId:quiz.id,publish:true});
+    ensure((await readPublication(store,publication.id)).type==='quiz','quiz-publication-failed');
+    const submission={action:'submit',id:publication.id,eventId:'probe-'+randomUUID(),source:'diagnostic',answers:[1],name:'Synthetic contact',email:'contact@example.invalid',contactConsent:true,marketingConsent:false};
+    await recordMarketing(db,submission);await recordMarketing(db,submission);
+    ensure((await listLeads(db,identities[2].uid)).leads.length===1,'submission-idempotency-failed');
+    await publishAsset(db,identities[2].uid,{type:'quiz',quizId:quiz.id,publish:false});
+    return {concurrentProvisioning:true,pendingOnSignup:true,tenantIsolation:true,privateLeadWriteRead:true,seatReassignment:true,seatRevocation:true,superAdminGuard:true,manualGrants:true,blogDraftPrivacy:true,blogPublishUnpublish:true,lifetimeMembership:true,persistentQuizPublication:true,idempotentConsentedLeads:true};
   } finally {
     if (touched.size) await store.call(root + ':commit',{method:'POST',body:{writes:[...touched].map(path => ({delete:root + '/' + path}))}});
   }
