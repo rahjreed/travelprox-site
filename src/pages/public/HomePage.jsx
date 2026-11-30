@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Globe,
   Camera,
+  Handshake,
   Star, 
   ShieldCheck,
   Clock,
@@ -127,8 +128,8 @@ const HomeView = ({ openWaitlist, setView }) => {
             <p className="text-slate-600 font-medium leading-relaxed mb-4">In a world of TikTok, Instagram Reels, Facebook and YouTube Shorts, the window to capture attention is incredibly short. Long presentations and generic sales pitches can lose people before they discover the value of your offer.</p>
             <p className="text-slate-600 font-medium leading-relaxed">Short-form video sparks curiosity. Interactive quiz funnels invite participation, build momentum through small commitments and make information personally relevant. Together, they give prospects a reason to explore your brand at their own pace.</p>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[['A','Attention','Earn attention with a truthful hook.',Camera],['E','Education with curiosity','Teach something useful that makes people want to learn more.',Sparkles],['R','Recommend','Invite interested viewers to take your travel or business development quiz.',CheckCircle2]].map(([n,title,desc,Icon])=><div key={n} className="group relative overflow-hidden rounded-3xl bg-slate-950 border border-amber-400/30 p-6 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
+          <div className="grid sm:grid-cols-2 gap-5">
+            {[['01','Attention','Earn attention with a truthful hook.',Camera],['02','Education with curiosity','Teach something useful that makes people want to learn more.',Sparkles],['03','Recommend','Invite interested viewers to take your travel or business development quiz.',CheckCircle2],['04','Connect','Turn curiosity into conversations and conversations into relationships.',Handshake]].map(([n,title,desc,Icon])=><div key={n} className="group relative overflow-hidden rounded-3xl bg-slate-950 border border-amber-400/30 p-6 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
               <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-amber-400/10 via-transparent to-transparent pointer-events-none"/>
               <div className="relative">
                 <div className="flex items-center justify-between mb-6"><span className="text-amber-300 font-black text-xs tracking-widest">STEP {n}</span><Plane aria-hidden="true" className="w-4 h-4 text-amber-400/60 rotate-45"/></div>
