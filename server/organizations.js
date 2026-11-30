@@ -1,0 +1,72 @@
+import {createHash, randomUUID} from 'node:crypto';
+import {HttpError} from './http.js';
+import {personalWorkspaceId, catalog} from './accounts.js';
+
+export const organizationPrices = Object.freeze({50:75000,100:100000});
+const organizationId = uid => 'org-' + createHash('sha256').update(uid).digest('hex');
+const timestamp = () => new Date().toISOString();
+
+// One initial organization per owner. Additional/custom organizations require a future admin workflow.
+export async function provisionOrganization(db, actor, input) {
+  if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 100 || ![50,100].includes(input.seats)) throw new HttpError(400,'invalid-organization');
+  const id = organizationId(actor.uid), path = 'organizations/' + id;
+  return db.runTransaction(async tx => {
+    const [user, org, member] = await Promise.all([tx.get('users/' + actor.uid),tx.get(path),tx.get(path + '/members/' + actor.uid)]);
+    if (!user) throw new HttpError(409,'provision-account-first');
+    if (org) {
+      if (org.ownerUid !== actor.uid || !member || member.role !== 'owner' || member.active !== true) throw new HttpError(403,'organization-access-denied');
+      return {organizationId:id, created:false};
+    }
+    if (member) throw new HttpError(409,'organization-requires-repair');
+    const now = timestamp();
+    tx.set(path,{type:'private-jet', name:input.name.trim(),ownerUid:actor.uid,status:'active',requestedSeats:input.seats,monthlyCents:organizationPrices[input.seats],assignedSeats:0,branding:{},subscription:{status:'pending',plan:null,seatCapacity:0,validUntil:null},schemaVersion:1,createdAt:now},true);
+    tx.set(path + '/members/' + actor.uid,{uid:actor.uid,role:'owner',active:true,seatId:null,createdAt:now},true);
+    tx.set(path + '/audit/' + randomUUID(),{action:'organization-created',actorUid:actor.uid,createdAt:now},true);
+    return {organizationId:id,created:true};
+  });
+}
+
+export async function organizationSummary(db, uid, id) {
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id || '')) throw new HttpError(400,'invalid-organization');
+  return db.runTransaction(async tx => {
+    const [org, member] = await Promise.all([tx.get('organizations/' + id),tx.get('organizations/' + id + '/members/' + uid)]);
+    if (!org || org.status !== 'active' || !member || member.active !== true) throw new HttpError(403,'organization-access-denied');
+    return {organizationId:id,name:org.name,branding:org.branding,role:member.role,subscriptionStatus:org.subscription.status,seatCapacity:org.subscription.seatCapacity,assignedSeats:org.assignedSeats};
+  });
+}
+
+// A seat sponsors the member's personal workspace. Organization membership never grants access to its leads.
+export async function assignSeat(db, actorUid, {organizationId:id, seatId, uid}) {
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || typeof seatId !== 'string' || !/^[1-9][0-9]{0,4}$/.test(seatId) || typeof uid !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) throw new HttpError(400,'invalid-seat');
+  const path = 'organizations/' + id;
+  return db.runTransaction(async tx => {
+    const [org, actor, seat] = await Promise.all([tx.get(path),tx.get(path + '/members/' + actorUid),tx.get(path + '/seats/' + seatId)]);
+    if (!org || org.status !== 'active' || !actor || actor.active !== true || !['owner','admin'].includes(actor.role)) throw new HttpError(403,'organization-access-denied');
+    const subscription = org.subscription;
+    if (subscription?.status !== 'active' || !Object.hasOwn(catalog,subscription.plan) || !Number.isInteger(subscription.seatCapacity) || Number(seatId) > subscription.seatCapacity || !Number.isFinite(Date.parse(subscription.validUntil)) || Date.parse(subscription.validUntil) <= Date.now()) throw new HttpError(403,'organization-subscription-required');
+    const workspaceId = personalWorkspaceId(uid), workspacePath = 'workspaces/' + workspaceId;
+    const previousUid = seat?.active ? seat.uid : null;
+    const [user, workspace, membership, grant, targetMember, previousMember, previousGrant] = await Promise.all([
+      tx.get('users/' + uid),tx.get(workspacePath),tx.get(workspacePath + '/members/' + uid),tx.get(workspacePath + '/entitlements/current'),tx.get(path + '/members/' + uid),
+      previousUid && previousUid !== uid ? tx.get(path + '/members/' + previousUid) : null,
+      previousUid && previousUid !== uid ? tx.get('workspaces/' + personalWorkspaceId(previousUid) + '/entitlements/current') : null
+    ]);
+    if (!user || user.personalWorkspaceId !== workspaceId || !workspace || workspace.status !== 'active' || workspace.ownerUid !== uid || !membership?.active || !grant) throw new HttpError(409,'member-account-required');
+    if (targetMember?.seatId && targetMember.seatId !== seatId) throw new HttpError(409,'member-already-seated');
+    if (grant.status === 'active' && !(grant.source === 'organization' && grant.organizationId === id && grant.seatId === seatId)) throw new HttpError(409,'existing-membership-conflict');
+    if (seat?.active && seat.uid === uid) return {organizationId:id,seatId,uid,changed:false};
+    const assignedSeats = org.assignedSeats + (previousUid ? 0 : 1);
+    if (!Number.isSafeInteger(assignedSeats) || assignedSeats < 1 || assignedSeats > subscription.seatCapacity) throw new HttpError(409,'seat-capacity-reached');
+    const now = timestamp();
+    if (previousUid && previousUid !== uid) {
+      if (previousMember) tx.set(path + '/members/' + previousUid,{...previousMember,active:['owner','admin'].includes(previousMember.role),seatId:null,updatedAt:now});
+      if (previousGrant?.source === 'organization' && previousGrant.organizationId === id && previousGrant.seatId === seatId) tx.set('workspaces/' + personalWorkspaceId(previousUid) + '/entitlements/current',{...previousGrant,status:'revoked',updatedAt:now});
+    }
+    tx.set(path,{...org,assignedSeats,updatedAt:now});
+    tx.set(path + '/seats/' + seatId,{uid,workspaceId,active:true,updatedAt:now});
+    tx.set(path + '/members/' + uid,{...(targetMember || {}),uid,role:targetMember?.active === true ? targetMember.role : 'member',active:true,seatId,updatedAt:now});
+    tx.set(workspacePath + '/entitlements/current',{status:'active',source:'organization',plan:subscription.plan,organizationId:id,seatId,validUntil:subscription.validUntil,schemaVersion:1,updatedAt:now});
+    tx.set(path + '/audit/' + randomUUID(),{action:'seat-assigned',actorUid,uid,previousUid,seatId,createdAt:now},true);
+    return {organizationId:id,seatId,uid,changed:true};
+  });
+}

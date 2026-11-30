@@ -1,10 +1,13 @@
 import {createHash, timingSafeEqual, randomUUID} from 'node:crypto';
 import {previewAccessToken, checkFirestore} from '../server/gcp-preview.js';
+import {checkProvisioning} from '../server/preview-checks.js';
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   if (process.env.VERCEL_ENV !== 'preview') return res.status(404).end();
   if (!['GET','POST'].includes(req.method)) return res.status(405).end();
   if (process.env.TPX_ENABLE_BACKEND_HEALTH !== 'true') return res.status(404).end();
+  const expires = Date.parse(process.env.TPX_DIAGNOSTIC_EXPIRES_AT || '');
+  if (!Number.isFinite(expires) || expires <= Date.now()) return res.status(404).end();
   const secret = process.env.TPX_DIAGNOSTIC_SECRET;
   const digest = value => createHash('sha256').update(value).digest();
   if (!secret || secret.length < 32 || !timingSafeEqual(digest(req.headers.authorization || ''), digest('Bearer ' + secret))) return res.status(401).json({ok:false});
@@ -24,7 +27,8 @@ export default async function handler(req,res) {
       const cleanup = await fetch(url, {method:'DELETE', headers, signal:AbortSignal.timeout(10000)});
       if (!cleanup.ok) throw new Error('firestore-cleanup:' + cleanup.status);
     }
-    return res.status(200).json({ok:true, federation:true, impersonation:true, firestoreRead:true, firestoreWrite:true, readback:true, cleanup:true});
+    const provisioning = await checkProvisioning(token);
+    return res.status(200).json({ok:true, federation:true, impersonation:true, firestoreRead:true, firestoreWrite:true, readback:true, provisioning, cleanup:true});
   } catch(error) {
     console.error('TPX backend health:', /^[a-z-]+(?::[0-9]{3})?$/.test(error.message) ? error.message : 'unexpected');
     return res.status(503).json({ok:false,stage:/^[a-z-]+(?::[0-9]{3})?$/.test(error.message) ? error.message : 'unexpected'});
