@@ -391,24 +391,18 @@ test('guided mission recognizes saved quizzes, connected website and publication
   state=await readMemberState(db,'alice');assert.equal(state.publications[quizDraft.id],false);
   const again=await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});assert.equal(again.url,quiz.url);
 });
-test('guided mission Launch eligibility, persisted completion and concurrent XP are idempotent',async()=>{
+test('guided mission Launch eligibility and navigation never award XP',async()=>{
   const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a,{plan:'launch'});
   const first=await journey(db,'alice');assert.deepEqual(first.eligible,['brief','script','record']);assert.equal(first.next,'brief');
-  const results=await Promise.all(Array.from({length:4},()=>journey(db,'alice',{step:'brief'})));
-  assert.ok(results.every(r=>r.xp===25));assert.equal((await journey(db,'alice')).next,'script');
-  await assert.rejects(()=>journey(db,'alice',{step:'publish'}),e=>e.status===400);
-  await denied(()=>journey(db,'eve'));
-  assert.equal((await journey(db,'alice')).xp,25);
+  const results=await Promise.all(Array.from({length:4},()=>journey(db,'alice')));assert.ok(results.every(r=>r.xp===0));
+  await assert.rejects(()=>journey(db,'alice',{step:'brief'}),e=>e.status===400);await denied(()=>journey(db,'eve'));
 });
-test('guided mission lessons resume and old checklist completion does not reward twice',async()=>{
+test('guided mission preserves observed achievements and archives unsupported self reports',async()=>{
   const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
-  await saveMemberState(db,'alice',{resource:'progress',data:{missions:[true,true,false]},revision:0});
-  let result=await journey(db,'alice');assert.ok(result.completed.script);assert.ok(result.completed.record);assert.equal(result.xp,0);
-  for(const lesson of ['a','e','r','record','list'])result=await journey(db,'alice',{lesson,track:'travel'});
-  assert.ok(result.completed.brief);assert.equal(result.xp,25);
-  result=await journey(db,'alice',{lesson:'a',track:'travel'});assert.equal(result.lessons.travel.length,5);assert.equal(result.xp,25);
-  await saveMemberState(db,'alice',{resource:'progress',data:{missions:[false,false,false]},revision:1});
-  assert.ok((await journey(db,'alice')).completed.record);
+  const at=new Date().toISOString();db.docs.set('workspaces/'+a+'/state/journey',{completed:{quiz:at,script:at,record:at},rewards:{quiz:25,script:25,record:25},lessons:{travel:['a'],business:[]}});
+  await saveMemberState(db,'alice',{resource:'progress',data:{missions:[true,true,true],xp:999999},revision:0});
+  const result=await journey(db,'alice');assert.ok(result.completed.quiz);assert.ok(!result.completed.script);assert.ok(!result.completed.record);assert.equal(result.xp,25);
+  assert.deepEqual(result.lessons.travel,[]);assert.equal((await journey(db,'alice')).xp,25);
 });
 test('guided mission publishing requires the live website to reference the connected quiz',async()=>{
   const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
@@ -419,4 +413,80 @@ test('guided mission publishing requires the live website to reference the conne
   await saveMemberState(db,'alice',{resource:'website',data:{...site,quiz:quizDraft.id},revision:1});
   assert.ok(!(await journey(db,'alice')).completed.publish);
   await publishAsset(db,'alice',{type:'site',publish:true});assert.ok((await journey(db,'alice')).completed.publish);
+});
+
+const promptFields={path:'travel',goal:'Educate my audience',audience:'Travel lovers',platform:'Instagram Reels',format:'Short video script',tone:'Conversational',length:'30 seconds / concise',topic:'A useful cruise packing checklist',cta:'Explore my quiz',details:''};
+test('earned XP prompts are server generated, content deduplicated and capped per day',async()=>{
+  const {activity}=await import('../server/activity.js');const {journey}=await import('../server/journey.js');const {db,a,b}=await fixture();grant(db,a);grant(db,b);
+  const start=Date.UTC(2026,10,30,12);
+  const run=(fields,now=start)=>activity(db,'alice',{operation:'generate',kind:'script',fields},{now});
+  let result=await run(promptFields);assert.match(result.prompt,/A.E.R. Method/);assert.equal(result.xp,25);
+  assert.equal((await run({...promptFields,topic:' A USEFUL  cruise packing checklist '})).xp,25);
+  for(let i=0;i<8;i++)await run({...promptFields,topic:'Useful packing advice number '+i});
+  assert.equal((await journey(db,'alice')).xp,35);assert.equal((await journey(db,'bob')).xp,0);
+  result=await run({...promptFields,topic:'A different genuine cruise topic'},start+86400000);assert.equal(result.xp,40);
+  assert.equal((await run(promptFields,start+86400000)).xp,40);
+  await assert.rejects(()=>run({...promptFields,xp:9000}),e=>e.status===400);
+});
+test('earned XP lessons require timed correct answers and do not reward repeated checks',async()=>{
+  const {activity,checks}=await import('../server/activity.js');const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
+  const start=Date.now();
+  for(const lesson of Object.keys(checks)){
+    const base={kind:'lesson',lesson,track:'travel'};
+    const session=await activity(db,'alice',{...base,operation:'begin'},{now:start});
+    await assert.rejects(()=>activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+1000}),e=>e.message==='activity-too-early');
+    await assert.rejects(()=>activity(db,'alice',{...base,operation:'finish',token:session.token,answer:99},{now:start+21000}),e=>e.status===400);
+    await activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+21000});
+    await activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+21000});
+  }
+  const result=await journey(db,'alice');assert.equal(result.lessons.travel.length,5);assert.equal(result.xp,25);assert.ok(result.completed.brief);
+});
+test('earned XP recording rejects short, premature, repaired and foreign-session claims',async()=>{
+  const {activity}=await import('../server/activity.js');const {journey}=await import('../server/journey.js');const {db,a,b}=await fixture();grant(db,a);grant(db,b);
+  const start=Date.now(),session=await activity(db,'alice',{kind:'record',operation:'begin'},{now:start});
+  const recording={id:crypto.randomUUID(),duration:30,bytes:600000,width:720,height:1280,verified:true,needsRepair:false};
+  const finish=(v=recording,now=start+31000,uid='alice')=>activity(db,uid,{kind:'record',operation:'finish',token:session.token,recording:v},{now});
+  await assert.rejects(()=>finish(recording,start+1000),e=>e.status===409);
+  for(const bad of [{duration:29.9},{verified:false},{needsRepair:true},{duration:4000},{bytes:0}])await assert.rejects(()=>finish({...recording,...bad}),e=>e.status===400);
+  await assert.rejects(()=>finish(recording,start+31000,'bob'),e=>e.status===409);
+  await Promise.all([finish(),finish()]);assert.equal((await journey(db,'alice')).xp,50);
+  const second=await activity(db,'alice',{kind:'record',operation:'begin'},{now:start+40000});
+  await activity(db,'alice',{kind:'record',operation:'finish',token:second.token,recording:{...recording,id:crypto.randomUUID()}},{now:start+71000});
+  assert.equal((await journey(db,'alice')).xp,50);
+  const nextDay=start+86400000,third=await activity(db,'alice',{kind:'record',operation:'begin'},{now:nextDay});
+  await activity(db,'alice',{kind:'record',operation:'finish',token:third.token,recording},{now:nextDay+31000});
+  assert.equal((await journey(db,'alice')).xp,50);
+});
+test('earned XP leads require verified matching independent identity with consent and deduplication',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});const {id}=await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
+  const baseline=(await journey(db,'alice')).xp;
+  const input={action:'submit',id,eventId:crypto.randomUUID(),source:'test',answers:[1],name:'Prospect',email:'prospect@example.com',contactConsent:true,marketingConsent:false};
+  await recordMarketing(db,input);assert.equal((await journey(db,'alice')).xp,baseline);
+  await recordMarketing(db,{...input,eventId:crypto.randomUUID()},{uid:'prospect',email:'different@example.com'});assert.equal((await journey(db,'alice')).xp,baseline);
+  await recordMarketing(db,{...input,eventId:crypto.randomUUID(),email:alice.email},alice);assert.equal((await journey(db,'alice')).xp,baseline);
+  for(let i=0;i<6;i++)await recordMarketing(db,{...input,eventId:crypto.randomUUID(),email:'prospect'+i+'@example.com'},{uid:'prospect'+i,email:'prospect'+i+'@example.com'});
+  assert.equal((await journey(db,'alice')).xp,baseline+35);
+  await recordMarketing(db,{...input,eventId:crypto.randomUUID(),email:'prospect0+alias@example.com'},{uid:'prospect0',email:'prospect0+alias@example.com'});assert.equal((await journey(db,'alice')).xp,baseline+35);
+});
+test('earned XP artifact rewards survive concurrent saves, repeated publishing and deletion farming',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});
+  await Promise.all([publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true}),publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true})]);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[],revision:1});await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:2});
+  assert.equal((await journey(db,'alice')).xp,50);
+});
+test('earned XP API rejects completion claims and arbitrary XP fields',async()=>{
+  const {createHandler}=await import('../api/member.js');const {db,a}=await fixture();grant(db,a);const handler=createHandler({identity:async()=>alice,connect:async()=>db});
+  const previous=process.env.VERCEL_ENV;process.env.VERCEL_ENV='preview';
+  try{for(const input of [{action:'journey',step:'record'},{action:'activity',kind:'record',operation:'finish',xp:500},{action:'journey',lesson:'a',track:'travel'}]){const res=response();await handler({method:'POST',headers:{},body:input},res);assert.equal(res.code,400);}}finally{process.env.VERCEL_ENV=previous;}
+});
+
+test('earned XP Smart Links require an owned live destination and reward only once',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
+  const link={id:'valid-campaign',name:'Video campaign',type:'quiz',quizId:quizDraft.id};
+  await saveMemberState(db,'alice',{resource:'links',data:[link],revision:0});assert.equal((await journey(db,'alice')).xp,0);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
+  await saveMemberState(db,'alice',{resource:'links',data:[link],revision:1});assert.equal((await journey(db,'alice')).xp,75);
+  await saveMemberState(db,'alice',{resource:'links',data:[{...link,id:'different-campaign'}],revision:2});assert.equal((await journey(db,'alice')).xp,75);
 });

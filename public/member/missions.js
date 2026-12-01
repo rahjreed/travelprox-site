@@ -1,29 +1,28 @@
 import {request} from './client.js';
 const info={
-  brief:['Marketing Brief','Complete the five lessons in the Marketing No-Crash Course. Already finished elsewhere? Confirm your previous completion.','studio/academy/'],
+  brief:['Marketing Brief','Complete the five Marketing Brief knowledge checks. Progress is recognized automatically.','studio/academy/'],
   quiz:['Quiz Builder','Create and save your first quiz. Any existing saved quiz counts automatically.','business/funnels/'],
   website:['Website Builder','Build your branded website, select your saved quiz, and save the website.','business/website/'],
   publish:['Publish','Publish your connected quiz and website. Both must be live with the quiz connected.','business/website/'],
-  script:['Prompt Studio','Prepare your first marketing video script. Generate a prompt, review your AI-written script, then confirm it is ready.','studio/prompts/'],
-  record:['Mr. Prompterson','Record your first marketing video. We cannot verify an external recording; confirm when yours is ready.','studio/prompterson/'],
+  script:['Prompt Studio','Generate a marketing prompt in Prompt Studio with a specific topic. Your account activity updates automatically.','studio/prompts/'],
+  record:['Mr. Prompterson','Record and successfully save a verified video of at least 30 seconds in the member recording studio.','studio/prompterson/'],
   links:['Smart Marketing Links','Save a trackable campaign link for sharing alongside your video.','business/links/']
 };
 export async function missionExperience(state){
   let journey=await request('/api/member',{action:'journey'}),selected=journey.next||journey.eligible.at(-1);
   const main=document.querySelector('main'),path=location.pathname;
-  const dailyXP=()=> (state.progress.data.missions||[]).reduce((sum,done,i)=>sum+(done&&!(journey.rewards[['script','record'][i]]>0)?([25,50,75][i]):0),0);
-  const refreshPassport=()=>{document.querySelectorAll('[data-xp]').forEach(el=>el.textContent=(dailyXP()+journey.xp)+' XP');};refreshPassport();
-  window.addEventListener('tpx:state-saved',event=>{if(event.detail==='progress')refreshPassport();});
+  const refreshPassport=()=>{document.querySelectorAll('[data-xp]').forEach(el=>el.textContent=journey.xp+' XP');document.querySelectorAll('[data-count]').forEach(el=>el.textContent=journey.eligible.filter(id=>journey.completed[id]).length+' of '+journey.eligible.length+' itinerary steps');};refreshPassport();
   if(!path.includes('/missions/')){
-    if(path==='/dashboard/'&&journey.next){const hero=main.querySelector('.hero');if(hero){hero.querySelector('h1').textContent='Prepare for Takeoff';hero.querySelector('p').textContent='Next: '+info[journey.next][0];const link=hero.querySelector('a');if(link){link.textContent='Continue Mission';link.href='/dashboard/missions/';}}}
+    if(path==='/dashboard/'&&journey.next){const hero=main.querySelector('.hero');if(hero){hero.querySelector('h1').textContent='Your Marketing Itinerary';hero.querySelector('p').textContent='Next: '+info[journey.next][0];const link=hero.querySelector('a');if(link){link.textContent='Continue Mission';link.href='/dashboard/missions/';}}}
     if(path.includes('/studio/academy/'))await academy(journey);
     return;
   }
   const daily=main.querySelector('.panel');const panel=document.createElement('section');panel.className='panel journey-card';main.insertBefore(panel,daily);
-  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Daily flight routine';daily.after(details);details.append(summary,daily);daily.querySelector('p:last-child').textContent='Your self-reported daily routine is saved to your private workspace.';
+  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Daily flight routine';daily.after(details);details.append(summary,daily);daily.replaceChildren();const dailyTitle=document.createElement('h2');dailyTitle.textContent='Earned flight activity';daily.append(dailyTitle);for(const [label,id,cap]of [['Marketing prompts','script',3],['30-second recordings','record',1],['Qualifying leads','lead',3]]){const p=document.createElement('p');p.dataset.dailyActivity=id;p.dataset.label=label;p.dataset.cap=cap;p.textContent=label+': '+(journey.today[id]||0)+' of '+cap+' rewards today';daily.append(p);}const rule=document.createElement('p');rule.textContent='XP is calculated by the server. Repeated content, self-submissions and unverified contacts do not earn points. Daily limits reset at midnight UTC.';daily.append(rule);
   function draw(message=''){
+    daily.querySelectorAll('[data-daily-activity]').forEach(el=>el.textContent=el.dataset.label+': '+(journey.today[el.dataset.dailyActivity]||0)+' of '+el.dataset.cap+' rewards today');
     panel.replaceChildren();const node=(tag,text,parent=panel)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
-    node('div','YOUR FIRST MISSION').className='eyebrow';node('h1','Prepare for Takeoff');
+    node('div','YOUR MARKETING JOURNEY').className='eyebrow';node('h1','Your Marketing Itinerary');node('h2','Prepare for Takeoff');
     const done=journey.eligible.filter(id=>journey.completed[id]).length;node('p',done+' of '+journey.eligible.length+' steps completed · '+journey.xp+' mission XP');
     const progress=node('progress');progress.max=journey.eligible.length;progress.value=done;progress.setAttribute('aria-label','Prepare for Takeoff progress');
     if(journey.eligible.length<7)node('p','Launch flight path: focus on your course, script, and recording. Website, quiz, publishing, and Smart Link steps are reserved for Economy and above.');
@@ -34,7 +33,6 @@ export async function missionExperience(state){
     if(selected==='publish'){const quiz=node('a','Open Quiz Publishing',actions);quiz.href='/dashboard/business/funnels/';quiz.className='button secondary';}
     const status=node('p',message);status.role='status';
     const button=(text,fn)=>{const b=node('button',text,actions);b.type='button';b.onclick=fn;return b;};
-    if(['brief','script','record'].includes(selected)&&!journey.completed[selected])button(selected==='brief'?'I completed the course':selected==='script'?'My script is ready':'I recorded my video',async()=>{await update({step:selected});});
     button('Back',()=>{selected=journey.eligible[index-1];draw();}).disabled=index===0;
     button('Next',()=>{selected=journey.eligible[index+1];draw();}).disabled=index===journey.eligible.length-1;
     button('Continue Mission',async()=>{await update({});});
@@ -46,10 +44,32 @@ export async function missionExperience(state){
   window.addEventListener('focus',()=>update({}));
 }
 async function academy(journey){
-  const ids=['a','e','r','record','list'],track=document.getElementById('track');let lessons=journey.lessons;
-  function draw(){const current=track.value;document.querySelectorAll('[data-example]').forEach(el=>el.hidden=el.dataset.example!==current);document.querySelectorAll('[data-complete]').forEach(el=>el.checked=lessons[current].includes(el.dataset.complete));document.querySelectorAll('[data-prompt]').forEach(el=>el.href='/dashboard/studio/prompts/?path='+current);document.getElementById('progressText').textContent=lessons[current].length+' of 5 lessons completed · saved to your workspace';document.getElementById('academyProgress').style.width=lessons[current].length*20+'%';document.getElementById('trackIntro').textContent=current==='business'?'Build your business development skills.':'Build your travel marketing skills.';}
-  track.onchange=draw;document.querySelectorAll('[data-complete]').forEach(el=>el.onchange=async()=>{if(!el.checked){el.checked=true;return;}el.disabled=true;try{const result=await request('/api/member',{action:'journey',lesson:el.dataset.complete,track:track.value});lessons=result.lessons;draw();}catch(error){el.checked=false;document.getElementById('progressText').textContent=error.message;}finally{el.disabled=false;}});
-  // Offer an explicit import, so a shared browser's local course is never silently attributed to this member.
-  try{const legacy=JSON.parse(localStorage.getItem('tpx-academy-v1'));if(legacy&&['travel','business'].some(t=>legacy[t]?.length)){const b=document.createElement('button');b.textContent='Import my previous course progress';b.onclick=async()=>{b.disabled=true;try{for(const t of ['travel','business'])for(const lesson of ids.filter(id=>legacy[t]?.includes(id))){const result=await request('/api/member',{action:'journey',lesson,track:t});lessons=result.lessons;}draw();b.remove();}catch(error){b.disabled=false;document.getElementById('progressText').textContent=error.message;}};document.getElementById('progressText').after(b);}}catch{}
-  document.querySelectorAll('p').forEach(p=>{if(p.textContent.includes('Lesson progress is saved in this browser'))p.textContent='Lesson progress is saved to your authenticated workspace.';});draw();
+  const track=document.getElementById('track');let lessons=journey.lessons;const pending=new Map();let observer;
+  document.querySelectorAll('[data-complete]').forEach(el=>el.closest('label').remove());
+  function draw(){
+    observer?.disconnect();
+    const current=track.value;
+    document.querySelectorAll('[data-example]').forEach(el=>el.hidden=el.dataset.example!==current);
+    document.querySelectorAll('[data-prompt]').forEach(el=>el.href='/dashboard/studio/prompts/?path='+current);
+    document.getElementById('progressText').textContent=lessons[current].length+' of 5 knowledge checks passed · saved to your workspace';
+    document.getElementById('academyProgress').style.width=lessons[current].length*20+'%';
+    for(const section of document.querySelectorAll('[data-lesson]')){
+      section.querySelector('[data-check]')?.remove();const id=section.dataset.lesson,form=document.createElement('form');form.dataset.check='true';
+      const status=document.createElement('p');status.role='status';
+      if(lessons[current].includes(id)){status.textContent='Knowledge check passed · progress saved';form.append(status);section.append(form);continue;}
+      const question=document.createElement('h3');question.textContent=journey.checks[id].question;const answers=document.createElement('select');answers.ariaLabel=question.textContent;
+      const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose your answer';answers.append(placeholder);answers.required=true;
+      journey.checks[id].options.forEach((text,i)=>{const option=document.createElement('option');option.value=i;option.textContent=text;answers.append(option);});
+      const submit=document.createElement('button');submit.textContent='Check answer';form.append(question,answers,submit,status);section.append(form);
+      form.onsubmit=async event=>{event.preventDefault();submit.disabled=true;try{
+        const session=await start(current,id);if(!session?.token)throw Error('Read the lesson before answering.');
+        await request('/api/member',{action:'activity',kind:'lesson',operation:'finish',lesson:id,track:current,token:session.token,answer:Number(answers.value)});
+        lessons[current].push(id);draw();
+      }catch(error){status.textContent=error.message==='activity-too-early'?'Keep reading this lesson for a few moments, then try again.':error.message==='try-another-answer'?'Review the lesson and try another answer.':error.message;submit.disabled=false;}};
+    }
+    observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting&&document.visibilityState==='visible')start(current,entry.target.dataset.lesson).catch(()=>{});},{threshold:0.5});
+    document.querySelectorAll('[data-lesson]').forEach(el=>observer.observe(el));
+  }
+  function start(current,id){const key=current+'-'+id;if(!pending.has(key))pending.set(key,request('/api/member',{action:'activity',kind:'lesson',operation:'begin',lesson:id,track:current}).catch(error=>{pending.delete(key);throw error;}));return pending.get(key);}
+  track.onchange=draw;document.querySelectorAll('p').forEach(p=>{if(p.textContent.includes('Lesson progress is saved in this browser'))p.textContent='Knowledge checks are scored by the server and saved to your authenticated workspace.';});draw();
 }

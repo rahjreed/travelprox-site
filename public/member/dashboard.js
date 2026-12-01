@@ -13,6 +13,8 @@ try {
   const header=document.querySelector('main>header');
   if(header&&account.superAdmin){const link=document.createElement('a');link.href='/super-admin/';link.className='textlink';link.textContent='Super Admin';header.append(link);}
   const path=location.pathname;
+  window.tpxGeneratePrompt=fields=>request('/api/member',{action:'activity',kind:'script',operation:'generate',fields});
+  if(path.includes('/studio/prompts/'))await import('/dashboard/studio/prompts/prompt.js');
   if(/\/business\//.test(path)&&account.entitlements.funnels===0){document.querySelector('main').replaceChildren(Object.assign(document.createElement('p'),{textContent:'This tool requires Economy or above. Your Launch creator tools remain available.'}));}
   else if(path.includes('/business/website/preview/'))await import('/dashboard/business/website/preview/preview.js');
   else if(path.includes('/business/website/'))await import('/dashboard/business/website/brand.js');
@@ -36,8 +38,6 @@ try {
     const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;main.append(exit);
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
-  const missions=[...document.querySelectorAll('[data-mission]')];missions.forEach((box,i)=>{box.checked=!!cache['tpx-dashboard-demo-v2'].missions[i];box.onchange=async()=>{try{const progress={...state.progress.data,missions:missions.map(el=>el.checked)};await window.tpxMemberStorage.setItem('tpx-dashboard-demo-v2',JSON.stringify(progress));}catch(error){box.checked=!box.checked;alert(error.message);}};});
-  const completed=(state.progress.data.missions||[]).filter(Boolean).length;document.querySelectorAll('[data-count]').forEach(n=>n.textContent=completed+' of 3 missions');document.querySelectorAll('[data-xp]').forEach(n=>n.textContent=(state.progress.data.missions||[]).reduce((sum,done,i)=>sum+(done?[25,50,75][i]:0),0)+' XP');
   const {missionExperience}=await import('./missions.js');await missionExperience(state);
   if(path.includes('/studio/')||path.includes('/business/')){const back=document.createElement('a');back.href='/dashboard/missions/';back.className='mission-return';back.textContent='Continue Mission';main?.append(back);}
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}

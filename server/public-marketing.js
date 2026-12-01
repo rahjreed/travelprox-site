@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 import {validId} from './admin.js';
 import {memberContext} from './member.js';
+import {rewardState,award,digest} from './rewards.js';
 
 export async function publicContext(tx,id) {
   if(!validId(id))throw new HttpError(400,'invalid-public-id');
@@ -19,7 +20,7 @@ export async function readPublication(db,id) {
   });
 }
 const validSource=v=>typeof v==='string'&&/^[a-zA-Z0-9 _.-]{0,80}$/.test(v);
-export async function recordMarketing(db,input) {
+export async function recordMarketing(db,input,visitor=null) {
   if(!['view','submit'].includes(input.action)||!validId(input.eventId)||!validSource(input.source||''))throw new HttpError(400,'invalid-event');
   return db.runTransaction(async tx=>{
     const context=await publicContext(tx,input.id),{asset,path}=context;
@@ -45,6 +46,16 @@ export async function recordMarketing(db,input) {
     if(Object.keys(stats.sources).length<100||stats.sources[sourceKey]){
       const row=stats.sources[sourceKey]||{name:source,views:0,submissions:0,leads:0};row[input.action==='view'?'views':'submissions']++;if(lead)row.leads++;stats.sources[sourceKey]=row;
     }
+    // A typed address alone is not evidence of a real prospect. Reward only a
+    // verified signed-in respondent whose email matches, once per identity/address.
+    let rewards=null,receiptPath=null;
+    const normalize=email=>email.trim().toLowerCase().replace(/\+[^@]*(?=@)/,'').replace(/^([^@]+)@(googlemail\.com)$/,'$1@gmail.com').replace(/^([^@]+)@gmail\.com$/,(_,local)=>local.replaceAll('.','')+'@gmail.com');
+    if(lead&&visitor&&visitor.uid!==asset.ownerUid&&normalize(visitor.email)===normalize(lead.email)&&normalize(lead.email)!==normalize(context.profile.email)){
+      receiptPath=path+'/activityReceipts/lead-'+digest(normalize(lead.email));
+      const [receipt,identityReceipt,ledger]=await Promise.all([tx.get(receiptPath),tx.get(path+'/activityReceipts/visitor-'+digest(visitor.uid)),rewardState(tx,path)]);
+      if(!receipt&&!identityReceipt&&award(ledger,'lead',now,{repeat:true}))rewards=ledger;
+    }
+    if(rewards){tx.set(receiptPath,{at:now,kind:'lead'});tx.set(path+'/activityReceipts/visitor-'+digest(visitor.uid),{at:now,kind:'lead'});tx.set(path+'/state/accomplishments',rewards);}
     if(lead)tx.set(path+'/members/'+asset.ownerUid+'/leads/'+input.eventId,lead,true);
     tx.set(path+'/state/analytics',{data:stats,updatedAt:now});
     tx.set(eventPath,{fingerprint,result,type:input.action,quiz:asset.type==='quiz'?asset.data.title:null,answers:input.action==='submit'?input.answers.map((answer,i)=>[asset.data.questions[i].text,asset.data.questions[i].options[answer].text]):[],source,createdAt:now},true);

@@ -1,6 +1,7 @@
 import {HttpError} from './http.js';
 import {effectiveEntitlements} from './accounts.js';
 import {validId} from './admin.js';
+import {rewardState,award} from './rewards.js';
 
 export async function memberContext(tx,uid,business=false) {
   const profile=await tx.get('users/'+uid);
@@ -40,14 +41,22 @@ export async function saveMemberState(db,uid,{resource,data,revision}) {
   return db.runTransaction(async tx=>{
     const context=await memberContext(tx,uid,resource!=='progress'),path=context.path+'/state/'+resource;
     const current=await tx.get(path);
+    const rewards=await rewardState(tx,context.path);
     if((current?.revision||0)!==revision)throw new HttpError(409,'save-conflict');
     if(resource==='quizzes')validateQuizzes(data,context.entitlements.funnels);
     if(resource==='website')validateWebsite(data,context.entitlements);
     if(resource==='links'&&(!Array.isArray(data)||data.length>50||data.some(link=>!validId(link.id)||typeof link.name!=='string'||!/^[A-Za-z0-9 _.-]{1,80}$/.test(link.name)||!['site','quiz'].includes(link.type)||(link.type==='quiz'&&!validId(link.quizId)))))throw new HttpError(400,'invalid-link');
     if(resource==='kit'&&(!data||!['off','travel','selected'].includes(data.scope)||!Array.isArray(data.quizIds)||data.quizIds.length>10||data.quizIds.some(id=>!validId(id))||typeof data.tags!=='boolean'||Object.keys(data).some(k=>!['scope','quizIds','tags'].includes(k))))throw new HttpError(400,'invalid-integration-preferences');
     if(resource==='progress'&&(!data||Buffer.byteLength(JSON.stringify(data))>12000))throw new HttpError(400,'invalid-progress');
+    const now=new Date().toISOString();
+    if(resource==='quizzes'&&data.length)award(rewards,'quiz',now);
+    if(resource==='website')award(rewards,'website',now);
+    if(resource==='links'&&data.length){
+      const targets=await Promise.all(data.map(link=>tx.get('published/'+context.workspaceId+'_'+(link.type==='site'?'site':link.quizId))));
+      if(targets.some(Boolean))award(rewards,'links',now);
+    }
     if(resource==='quizzes')for(const old of current?.data||[])if(!data.some(q=>q.id===old.id))tx.delete('published/'+context.workspaceId+'_'+old.id);
-    const result={data,revision:revision+1,updatedAt:new Date().toISOString()};tx.set(path,result);return result;
+    const result={data,revision:revision+1,updatedAt:now};tx.set(path,result);tx.set(context.path+'/state/accomplishments',rewards);return result;
   });
 }
 export async function updateProfile(db,uid,input) {
@@ -80,7 +89,10 @@ export async function publishAsset(db,uid,{type,quizId,publish}) {
     if(publish&&!data)throw new HttpError(404,'draft-required');
     if(publish&&type==='quiz')validateQuizzes(quizzes.data,context.entitlements.funnels);
     if(publish&&type==='site')validateWebsite(data,context.entitlements);
+    const rewards=await rewardState(tx,context.path);
+    if(publish)award(rewards,type==='site'?'sitePublished':'quizPublished',new Date().toISOString());
     if(publish)tx.set('published/'+id,{type,workspaceId:context.workspaceId,ownerUid:uid,data,revision:type==='site'?website.revision:quizzes.revision,updatedAt:new Date().toISOString()});else tx.delete('published/'+id);
+    tx.set(context.path+'/state/accomplishments',rewards);
     return {id,published:publish,url:publish?(type==='site'?'/p/?id=':'/q/?id=')+id:null};
   });
 }

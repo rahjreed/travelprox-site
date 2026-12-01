@@ -1,30 +1,35 @@
-import {memberContext} from './member.js';
+import {memberContext,validateQuizzes} from './member.js';
+import {rewardState,award} from './rewards.js';
+import {checks} from './activity.js';
 import {HttpError} from './http.js';
-
 export const journeySteps=['brief','quiz','website','publish','script','record','links'];
-const manual=new Set(['brief','script','record']);
-// Progress and the reward ledger live outside the generic client-writable progress document.
-export async function journey(db,uid,{step,lesson,track}={}) {
-  if(step!==undefined&&!manual.has(step))throw new HttpError(400,'invalid-mission-step');
-  if(lesson!==undefined&&(!['a','e','r','record','list'].includes(lesson)||!['travel','business'].includes(track)))throw new HttpError(400,'invalid-lesson');
+export async function journey(db,uid,input={}) {
+  if(Object.keys(input).some(k=>k!=='action'))throw new HttpError(400,'invalid-action');
   return db.runTransaction(async tx=>{
-    const context=await memberContext(tx,uid),path=context.path+'/state/journey';
-    const [stored,progress,quizzes,website,links]=await Promise.all(['journey','progress','quizzes','website','links'].map(key=>tx.get(context.path+'/state/'+key)));
-    const data=stored||{completed:{},rewards:{},lessons:{travel:[],business:[]}};
-    const before=JSON.stringify(stored);
-    const business=context.entitlements.funnels>0;
+    const {path,workspaceId,entitlements}=await memberContext(tx,uid);
+    const [old,quizzes,website,links,ledger]=await Promise.all([tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),tx.get(path+'/state/links'),rewardState(tx,path)]);
+    const before=JSON.stringify(ledger),now=new Date().toISOString(),business=entitlements.funnels>0;
     const eligible=journeySteps.filter(id=>business||!['quiz','website','publish','links'].includes(id));
-    const quizIds=(quizzes?.data||[]).map(q=>q.id),connected=quizIds.includes(website?.data?.quiz);
-    const [siteLive,quizLive]=await Promise.all([tx.get('published/'+context.workspaceId+'_site'),connected?tx.get('published/'+context.workspaceId+'_'+website.data.quiz):null]);
-    if(lesson&&!data.lessons[track].includes(lesson))data.lessons[track].push(lesson);
-    const detected={brief:Object.values(data.lessons).some(ids=>ids.length===5),quiz:quizIds.length>0,website:connected,publish:!!(siteLive&&quizLive&&siteLive.data?.quiz===website.data.quiz),script:progress?.data?.missions?.[0]===true,record:progress?.data?.missions?.[1]===true,links:(links?.data||[]).some(link=>link.type==='site'?!!siteLive:quizIds.includes(link.quizId))};
-    const now=new Date().toISOString();
-    for(const id of eligible)if(detected[id])data.completed[id] ||= now;
-    if(step){if(!eligible.includes(step))throw new HttpError(403,'plan-feature-required');data.completed[step] ||= now;}
-    // Each milestone contributes once, even across retries, devices, and plan changes.
-    for(const id of eligible)if(data.completed[id]&&!Object.hasOwn(data.rewards,id))data.rewards[id]=(['script','record'].includes(id)&&detected[id])?0:25;
-    const result={...data,eligible,next:eligible.find(id=>!data.completed[id])||null,xp:Object.values(data.rewards).reduce((sum,n)=>sum+n,0)};
-    if(JSON.stringify(data)!==before)tx.set(path,data);
-    return result;
+    const quizIds=(quizzes?.data||[]).map(q=>q.id);
+    const publications=await Promise.all(['site',...quizIds].map(id=>tx.get('published/'+workspaceId+'_'+id)));
+    const siteLive=publications[0],quizLive=publications.slice(1).some(Boolean),connected=quizIds.includes(website?.data?.quiz);
+    // Only the old server-observed milestones carry forward. Self-reported claims remain archived.
+    if(!ledger.migrated){
+      ledger.legacy=old||{};ledger.migrated=true;
+      for(const [previous,key]of [['quiz','quiz'],['website','website'],['publish','quizPublished'],['links','links']])if(old?.completed?.[previous]&&!ledger.achievements[key]){const xp=old.rewards?.[previous]||0;ledger.achievements[key]={at:old.completed[previous],xp};ledger.xp+=xp;}
+      if(old?.completed?.publish)ledger.achievements.sitePublished ||= {at:old.completed.publish,xp:0};
+    }
+    if(business){
+      try{if(quizIds.length){validateQuizzes(quizzes.data,entitlements.funnels);award(ledger,'quiz',now);}}catch{}
+      if(website?.data?.brandName?.trim())award(ledger,'website',now);
+      if(quizLive)award(ledger,'quizPublished',now);
+      if(siteLive)award(ledger,'sitePublished',now);
+      if((links?.data||[]).some(link=>link.type==='site'?!!siteLive:publications[quizIds.indexOf(link.quizId)+1]&&quizIds.includes(link.quizId)))award(ledger,'links',now);
+    }
+    const completed=Object.fromEntries(Object.entries(ledger.achievements).map(([id,data])=>[id,data.at]));
+    if(ledger.achievements.quizPublished&&ledger.achievements.sitePublished&&connected&&publications[quizIds.indexOf(website.data.quiz)+1]&&siteLive?.data?.quiz===website.data.quiz)completed.publish=ledger.achievements.sitePublished.at;
+    const today=ledger.days[now.slice(0,10)]||{};
+    if(JSON.stringify(ledger)!==before)tx.set(path+'/state/accomplishments',ledger);
+    return {completed,eligible,next:eligible.find(id=>!completed[id])||null,xp:ledger.xp,lessons:ledger.lessons||{travel:[],business:[]},today,checks:Object.fromEntries(Object.entries(checks).map(([id,{question,options}])=>[id,{question,options}]))};
   });
 }

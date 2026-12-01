@@ -1,0 +1,20 @@
+// Loaded on the TPX-hosted app only; ordinary standalone use never authenticates.
+if(new URLSearchParams(location.search).get('itinerary')==='1'){
+  const connection=import('./client.js').then(async client=>{await client.ready;return client;});
+  let pending=null,recording=false;
+  const note=document.createElement('p');note.role='status';note.style.cssText='margin:12px;padding:12px;color:#fbbf24;background:#0f172a';note.textContent='Marketing Itinerary: successful saved recordings of 30 seconds or longer qualify automatically.';
+  document.body.append(note);
+  const itinerary=document.createElement('a');itinerary.href='/dashboard/missions/';itinerary.textContent='Return to Your Marketing Itinerary';itinerary.style.cssText='display:block;margin:12px;color:#fbbf24';document.body.append(itinerary);
+  window.tpxRecordingActivity=async(type,value)=>{
+    try{
+      if(type==='state'&&value==='recording'&&!recording){recording=true;pending=connection.then(({request})=>request('/api/member',{action:'activity',kind:'record',operation:'begin'}));await pending;}
+      if(type==='state'&&['idle','ready','error'].includes(value))recording=false;
+      if(type==='complete'){
+        const session=await pending;pending=null;
+        if(!session?.token||value.duration<30||!value.verified||value.needsRepair){note.textContent='This take did not qualify: a saved, verified recording of at least 30 seconds is required.';return;}
+        const {request}=await connection;await request('/api/member',{action:'activity',kind:'record',operation:'finish',token:session.token,recording:value});note.textContent='Recording activity verified. Your Marketing Itinerary and earned XP are saved.';
+      }
+    }catch{note.textContent='Your recording is unaffected. Activity verification was unavailable; no recording XP was awarded.';}
+  };
+  connection.catch(()=>{});
+}

@@ -2,10 +2,10 @@ import {cp,readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 const source='public/dashboard-preview',target='dist/dashboard';
 await cp(source,target,{recursive:true});
-async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,item.name);if(item.isDirectory())await walk(file);else if(item.name.endsWith('.html')&&!file.replaceAll('\\','/').includes('/studio/prompterson/')){
+async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,item.name);if(item.isDirectory())await walk(file);else if(item.name.endsWith('.html')){
   let text=await readFile(file,'utf8');text=text.replaceAll('/dashboard-preview/','/dashboard/');
   text=text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,match=>{
-    if(/src=["'][^"']*(?:dashboard\.js|brand\.js|builder\.js|preview\.js|kit-settings\.js|academy\.js)[^"']*["']/.test(match))return '';
+    if(/src=["'][^"']*(?:dashboard\.js|brand\.js|builder\.js|preview\.js|kit-settings\.js|academy\.js|prompt\.js)[^"']*["']/.test(match))return '';
     if(!/\bsrc=/.test(match))return ''; // demo inline scripts never run in a private member workspace
     return match;
   });
@@ -15,6 +15,12 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
   await writeFile(file,text);
 }}}
 await walk(target);
+let recordingPage=await readFile('dist/prompterson/index.html','utf8');
+recordingPage=recordingPage.replace('</head>','<script type="module" src="/member/recording.js"></script></head>');
+await writeFile('dist/prompterson/index.html',recordingPage);
+let launcher=await readFile(target+'/studio/prompterson/index.html','utf8');
+launcher=launcher.replace('href="/prompterson/"','href="/prompterson/?itinerary=1"');
+await writeFile(target+'/studio/prompterson/index.html',launcher);
 await mkdir(target+'/business/links',{recursive:true});await cp(target+'/business/analytics/index.html',target+'/business/links/index.html');
 await mkdir(target+'/business/organization',{recursive:true});await cp(target+'/business/analytics/index.html',target+'/business/organization/index.html');
 const replace=(text,old,value)=>{if(!text.includes(old))throw Error('Member adapter needs review: '+old.slice(0,70));return text.replaceAll(old,value);};
@@ -47,3 +53,12 @@ let publicPage=await readFile(target+'/business/website/preview/index.html','utf
 publicPage=publicPage.replaceAll('href="../','href="/dashboard/business/website/').replaceAll('src="../','src="/dashboard/business/website/').replace('href="preview.css','href="/dashboard/business/website/preview/preview.css');
 await writeFile('dist/p/index.html',publicPage);await writeFile('dist/member/render-published.js',published);
 console.log('Built authenticated member pages from approved dashboard layouts.');
+
+let prompt=await readFile(source+'/studio/prompts/prompt.js','utf8');
+const promptStart=prompt.indexOf("const format=value('format'),business=value('path')==='business';const prompt=");
+const promptEnd=prompt.indexOf(';show(prompt)',promptStart);
+if(promptStart<0||promptEnd<0)throw Error('Prompt activity adapter needs review');
+prompt=prompt.slice(0,promptStart)+"const {prompt}=await window.tpxGeneratePrompt(Object.fromEntries(['path','goal','audience','platform','format','tone','length','topic','cta','details'].map(id=>[id,value(id)])))"+prompt.slice(promptEnd);
+prompt=prompt.replace("addEventListener('submit',e=>{e.preventDefault();","addEventListener('submit',async e=>{e.preventDefault();const submit=e.submitter||$('promptForm').querySelector('button[type=submit]');submit.disabled=true;try{");
+prompt=prompt.replace(";show(prompt)});",";show(prompt)}catch{document.getElementById('result').hidden=false;document.getElementById('status').textContent='Prompt generation unavailable. Please try again.';}finally{submit.disabled=false;}});");
+await writeFile(target+'/studio/prompts/prompt.js',prompt);
