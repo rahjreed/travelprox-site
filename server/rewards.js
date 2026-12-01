@@ -10,7 +10,7 @@ export function award(data,kind,now,{repeat=false}={}){
   if(dailyLimits[kind]&&(counts[kind]||0)>=dailyLimits[kind])return false;
   const first=!data.achievements[kind],xp=first?points[kind]:({script:5,record:10,lead:5})[kind];
   if(!xp)return false;
-  data.achievements[kind] ||= {at:now,xp};data.xp+=xp;counts[kind]=(counts[kind]||0)+1;data.days[day]=counts;
+ data.achievements[kind] ||= {at:now,xp};data.xp+=xp;data.latestAward={kind,at:now};counts[kind]=(counts[kind]||0)+1;data.days[day]=counts;
   for(const old of Object.keys(data.days).sort().slice(0,-14))delete data.days[old];
   return true;
 }

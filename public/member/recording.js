@@ -1,6 +1,7 @@
 // Loaded on the TPX-hosted app only; ordinary standalone use never authenticates.
 if(new URLSearchParams(location.search).get('itinerary')==='1'){
-  const connection=import('./client.js').then(async client=>{await client.ready;return client;});
+  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/member/itinerary.css';document.head.append(stylesheet);
+  const connection=import('./client.js').then(async client=>{await client.ready;const {itineraryExperience}=await import('./itinerary.js');await itineraryExperience({container:document.body});return client;});
   let pending=null,recording=false;
   const note=document.createElement('p');note.role='status';note.style.cssText='margin:12px;padding:12px;color:#fbbf24;background:#0f172a';note.textContent='Marketing Itinerary: successful saved recordings of 30 seconds or longer qualify automatically.';
   document.body.append(note);

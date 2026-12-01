@@ -397,6 +397,49 @@ test('guided mission Launch eligibility and navigation never award XP',async()=>
   const results=await Promise.all(Array.from({length:4},()=>journey(db,'alice')));assert.ok(results.every(r=>r.xp===0));
   await assert.rejects(()=>journey(db,'alice',{step:'brief'}),e=>e.status===400);await denied(()=>journey(db,'eve'));
 });
+test('itinerary celebration delivery is atomic, server-derived and never replays on refresh',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a,b}=await fixture();grant(db,a);grant(db,b);
+  const claim=()=>journey(db,'alice',{action:'journey',operation:'celebrate'});
+  assert.equal((await claim()).celebration,null);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});
+  const claims=await Promise.all([claim(),claim(),claim()]);
+  const earned=claims.filter(r=>r.celebration);assert.equal(earned.length,1);
+  assert.deepEqual(earned[0].celebration.achievements,['quiz']);assert.equal(earned[0].celebration.earnedXP,25);
+  assert.equal(earned[0].celebration.fromXP,0);assert.equal(earned[0].celebration.toXP,25);
+  assert.equal((await claim()).celebration,null);
+  assert.equal((await journey(db,'bob',{operation:'celebrate'})).xp,0);
+  await assert.rejects(()=>journey(db,'alice',{operation:'celebrate',xp:9999}),e=>e.status===400);
+  await denied(()=>journey(db,'eve',{operation:'celebrate'}));
+});
+test('itinerary baseline skips historic rewards and repeat daily XP uses the actual server delta',async()=>{
+  const {journey}=await import('../server/journey.js');const {activity}=await import('../server/activity.js');const {db,a}=await fixture();grant(db,a);
+  await activity(db,'alice',{kind:'script',operation:'generate',fields:promptFields});
+  let result=await journey(db,'alice',{operation:'celebrate'});assert.equal(result.celebration,null);assert.equal(result.xp,25);
+  await activity(db,'alice',{kind:'script',operation:'generate',fields:{...promptFields,topic:'How to pack a carry-on for a coastal trip'}});
+  result=await journey(db,'alice',{operation:'celebrate'});assert.equal(result.celebration.earnedXP,5);assert.equal(result.celebration.kind,'script');assert.equal(result.celebration.toXP,30);
+  await activity(db,'alice',{kind:'script',operation:'generate',fields:promptFields});
+  assert.equal((await journey(db,'alice',{operation:'celebrate'})).celebration,null);
+});
+test('itinerary resumes first unfinished eligible task and does not replay republished missions',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
+  const path='workspaces/'+a+'/state/accomplishments',at=new Date().toISOString();
+  db.docs.set(path,{version:2,migrated:true,achievements:{brief:{at,xp:25}},xp:25,days:{}});
+  const claim=()=>journey(db,'alice',{operation:'celebrate'});
+  assert.equal((await claim()).next,'quiz');
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});
+  let result=await claim();assert.equal(result.next,'website');
+  const site={template:'personal-brand',brandName:'Test',primary:'#112233',accent:'#aabbcc',quiz:''};
+  await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+  result=await claim();assert.equal(result.next,'website');assert.ok(!result.completed.website);
+  await saveMemberState(db,'alice',{resource:'website',data:{...site,quiz:quizDraft.id},revision:1});
+  result=await claim();assert.equal(result.next,'publish');assert.equal(result.publication.quizLive,false);
+  await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});await claim();
+  await publishAsset(db,'alice',{type:'site',publish:true});result=await claim();assert.equal(result.next,'script');assert.deepEqual(result.celebration.missions,['publish']);
+  const xp=result.xp;
+  await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:false});await claim();
+  await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});result=await claim();
+  assert.equal(result.xp,xp);assert.equal(result.celebration,null);
+});
 test('guided mission preserves observed achievements and archives unsupported self reports',async()=>{
   const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
   const at=new Date().toISOString();db.docs.set('workspaces/'+a+'/state/journey',{completed:{quiz:at,script:at,record:at},rewards:{quiz:25,script:25,record:25},lessons:{travel:['a'],business:[]}});

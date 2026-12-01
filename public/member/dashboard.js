@@ -39,6 +39,5 @@ try {
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
   const {missionExperience}=await import('./missions.js');await missionExperience(state);
-  if(path.includes('/studio/')||path.includes('/business/')){const back=document.createElement('a');back.href='/dashboard/missions/';back.className='mission-return';back.textContent='Continue Mission';main?.append(back);}
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
 finally{document.documentElement.style.visibility='visible';}
