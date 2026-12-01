@@ -19,8 +19,8 @@ export async function missionExperience(state){
     if(path.includes('/studio/academy/'))await academy(journey);
     return;
   }
-  const daily=main.querySelector('.panel');const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Daily flight routine';details.append(summary,daily);main.append(details);daily.querySelector('p:last-child').textContent='Your self-reported daily routine is saved to your private workspace.';
-  const panel=document.createElement('section');panel.className='panel journey-card';main.insertBefore(panel,details);
+  const daily=main.querySelector('.panel');const panel=document.createElement('section');panel.className='panel journey-card';main.insertBefore(panel,daily);
+  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Daily flight routine';daily.after(details);details.append(summary,daily);daily.querySelector('p:last-child').textContent='Your self-reported daily routine is saved to your private workspace.';
   function draw(message=''){
     panel.replaceChildren();const node=(tag,text,parent=panel)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
     node('div','YOUR FIRST MISSION').className='eyebrow';node('h1','Prepare for Takeoff');

@@ -1,6 +1,8 @@
 import {request} from './client.js';
 export function quizManagement(state){
   const library=document.getElementById('library');
+  document.querySelectorAll('p').forEach(p=>{if(p.textContent==='Local design preview only. No public publishing or real lead collection yet.')p.textContent='Manage your saved quizzes and their public availability. Saved edits stay private until you publish them.';});
+  const eyebrow=document.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='QUIZ MANAGEMENT · A.E.R. RECOMMEND';
   const draw=()=>{
     // Retain the existing builder's editor/delete handlers, replacing only its library presentation.
     for(const row of [...library.children]){
@@ -18,6 +20,11 @@ export function quizManagement(state){
         try{const result=await request('/api/member',{action:'publish',type:'quiz',quizId:q.id,publish:!on});state.publications[q.id]=result.published;render();}
         catch(error){status.textContent=error.message;actions.querySelectorAll('button').forEach(b=>b.disabled=false);}
       });
+      if(on)button('Publish saved changes',async()=>{
+        actions.querySelectorAll('button').forEach(b=>b.disabled=true);
+        try{await request('/api/member',{action:'publish',type:'quiz',quizId:q.id,publish:true});render();}
+        catch(error){status.textContent=error.message;actions.querySelectorAll('button').forEach(b=>b.disabled=false);}
+      }).className='secondary';
       if(on){button('Copy Quiz Link',async()=>{try{await navigator.clipboard.writeText(location.origin+url);status.textContent='Quiz link copied.';}catch{status.textContent='Clipboard unavailable. Open the published quiz and copy its address.';}}).className='secondary';const a=document.createElement('a');a.textContent='Open Published Quiz';a.href=url;a.target='_blank';a.rel='noopener';a.className='button secondary';actions.append(a);}
       edit.textContent='Edit Quiz';edit.className='secondary';actions.append(edit);
       // The original delete control remains available in a quiet secondary menu.
