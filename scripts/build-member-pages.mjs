@@ -5,13 +5,13 @@ await cp(source,target,{recursive:true});
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,item.name);if(item.isDirectory())await walk(file);else if(item.name.endsWith('.html')&&!file.replaceAll('\\','/').includes('/studio/prompterson/')){
   let text=await readFile(file,'utf8');text=text.replaceAll('/dashboard-preview/','/dashboard/');
   text=text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,match=>{
-    if(/src=["'][^"']*(?:dashboard\.js|brand\.js|builder\.js|preview\.js|kit-settings\.js)[^"']*["']/.test(match))return '';
+    if(/src=["'][^"']*(?:dashboard\.js|brand\.js|builder\.js|preview\.js|kit-settings\.js|academy\.js)[^"']*["']/.test(match))return '';
     if(!/\bsrc=/.test(match))return ''; // demo inline scripts never run in a private member workspace
     return match;
   });
   text=text.replace('Design preview · Sample account · No live subscriber data','Your private Travel Pro X workspace');
   text=text.replaceAll('Change your demo plan in Account.','Your membership is managed by Travel Pro X.');
-  text=text.replace('</head>','<style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
+  text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css"><style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
   await writeFile(file,text);
 }}}
 await walk(target);
@@ -35,6 +35,8 @@ quiz=replace(quiz,"button('Delete',row,()=>{","button('Delete',row,async()=>{");
 quiz=replace(quiz,"$('startQuiz').onclick=()=>{","$('startQuiz').onclick=async()=>{");quiz=replace(quiz,'if(!persist([...drafts,q]))','if(!await persist([...drafts,q]))');
 quiz=replace(quiz,"$('editor').onsubmit=e=>{","$('editor').onsubmit=async e=>{");quiz=replace(quiz,"textContent=persist(next)?","textContent=await persist(next)?");
 quiz=quiz.replaceAll('Draft saved on this browser.','Draft saved to your private workspace.').replaceAll('your demo membership','your membership').replaceAll('Change your demo plan in Account.','Your quiz limit follows your membership.');
+quiz=replace(quiz,"row.className='saved-row';","row.className='saved-row';row.dataset.quizId=q.id;");
+quiz=replace(quiz,"$('closePreview').onclick=()=>{$('player').hidden=true};library();","window.tpxRenderQuizLibrary=library;$('closePreview').onclick=()=>{$('player').hidden=true};library();");
 await writeFile(target+'/business/funnels/builder.js',quiz);
 let preview=await readFile(source+'/business/website/preview/preview.js','utf8');
 preview=preview.replaceAll('localStorage.getItem','window.tpxMemberStorage.getItem');

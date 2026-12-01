@@ -30,7 +30,9 @@ export async function readMemberState(db,uid) {
   return db.runTransaction(async tx=>{
     const context=await memberContext(tx,uid);
     const [website,quizzes,links,kit,progress]=await Promise.all(['website','quizzes','links','kit','progress'].map(key=>tx.get(context.path+'/state/'+key)));
-    return {website:website||{data:null,revision:0},quizzes:quizzes||{data:[],revision:0},links:links||{data:[],revision:0},kit:kit||{data:{scope:'off',quizIds:[],tags:false},revision:0},progress:progress||{data:{},revision:0}};
+    const ids=['site',...(quizzes?.data||[]).map(q=>q.id)];
+    const publications=Object.fromEntries(await Promise.all(ids.map(async id=>[id,!!await tx.get('published/'+context.workspaceId+'_'+id)])));
+    return {publications,website:website||{data:null,revision:0},quizzes:quizzes||{data:[],revision:0},links:links||{data:[],revision:0},kit:kit||{data:{scope:'off',quizIds:[],tags:false},revision:0},progress:progress||{data:{},revision:0}};
   });
 }
 export async function saveMemberState(db,uid,{resource,data,revision}) {

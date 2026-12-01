@@ -374,3 +374,49 @@ test('organization branding and shared templates require organization administra
   await denied(()=>organizationTools(db,'bob',id,{action:'branding',branding}));await organizationTools(db,'alice',id,{action:'branding',branding});
   await organizationTools(db,'alice',id,{action:'templates',templates:[quizDraft]});const result=await organizationTools(db,'alice',id);assert.equal(result.branding.brandName,'Agency');assert.equal(result.sharedTemplates.length,1);
 });
+
+
+test('guided mission recognizes saved quizzes, connected website and publication without changing URLs',async()=>{
+  const {journey}=await import('../server/journey.js');
+  const {db,a}=await fixture();grant(db,a);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});
+  const site={template:'personal-brand',brandName:'Test',primary:'#112233',accent:'#aabbcc',quiz:quizDraft.id};
+  await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+  let result=await journey(db,'alice');assert.ok(result.completed.quiz);assert.ok(result.completed.website);assert.ok(!result.completed.publish);
+  const quiz=await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
+  await publishAsset(db,'alice',{type:'site',publish:true});
+  result=await journey(db,'alice');assert.ok(result.completed.publish);
+  let state=await readMemberState(db,'alice');assert.equal(state.publications[quizDraft.id],true);
+  await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:false});
+  state=await readMemberState(db,'alice');assert.equal(state.publications[quizDraft.id],false);
+  const again=await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});assert.equal(again.url,quiz.url);
+});
+test('guided mission Launch eligibility, persisted completion and concurrent XP are idempotent',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a,{plan:'launch'});
+  const first=await journey(db,'alice');assert.deepEqual(first.eligible,['brief','script','record']);assert.equal(first.next,'brief');
+  const results=await Promise.all(Array.from({length:4},()=>journey(db,'alice',{step:'brief'})));
+  assert.ok(results.every(r=>r.xp===25));assert.equal((await journey(db,'alice')).next,'script');
+  await assert.rejects(()=>journey(db,'alice',{step:'publish'}),e=>e.status===400);
+  await denied(()=>journey(db,'eve'));
+  assert.equal((await journey(db,'alice')).xp,25);
+});
+test('guided mission lessons resume and old checklist completion does not reward twice',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
+  await saveMemberState(db,'alice',{resource:'progress',data:{missions:[true,true,false]},revision:0});
+  let result=await journey(db,'alice');assert.ok(result.completed.script);assert.ok(result.completed.record);assert.equal(result.xp,0);
+  for(const lesson of ['a','e','r','record','list'])result=await journey(db,'alice',{lesson,track:'travel'});
+  assert.ok(result.completed.brief);assert.equal(result.xp,25);
+  result=await journey(db,'alice',{lesson:'a',track:'travel'});assert.equal(result.lessons.travel.length,5);assert.equal(result.xp,25);
+  await saveMemberState(db,'alice',{resource:'progress',data:{missions:[false,false,false]},revision:1});
+  assert.ok((await journey(db,'alice')).completed.record);
+});
+test('guided mission publishing requires the live website to reference the connected quiz',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a}=await fixture();grant(db,a);
+  await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});
+  const site={template:'personal-brand',brandName:'Test',primary:'#112233',accent:'#aabbcc',quiz:''};
+  await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+  await publishAsset(db,'alice',{type:'site',publish:true});await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
+  await saveMemberState(db,'alice',{resource:'website',data:{...site,quiz:quizDraft.id},revision:1});
+  assert.ok(!(await journey(db,'alice')).completed.publish);
+  await publishAsset(db,'alice',{type:'site',publish:true});assert.ok((await journey(db,'alice')).completed.publish);
+});
