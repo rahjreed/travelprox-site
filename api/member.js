@@ -14,7 +14,7 @@ export const createHandler=({identity=authenticate,connect=database}={})=>endpoi
     throw new HttpError(400,'invalid-action');
   }
   const input=body(req,['action','resource','data','revision','name','company','objective','id','status','notes','follow','type','quizId','publish','operation','kind','lesson','track','token','answer','recording','fields'],750000);
-  const actions={activity:['action','operation','kind','lesson','track','token','answer','recording','fields'],journey:['action','operation'],save:['action','resource','data','revision'],profile:['action','name','company','objective'],lead:['action','id','status','notes','follow','revision'],publish:['action','type','quizId','publish']};
+  const actions={activity:['action','operation','kind','lesson','track','token','answer','recording','fields'],journey:['action','operation','lesson','answer'],save:['action','resource','data','revision'],profile:['action','name','company','objective'],lead:['action','id','status','notes','follow','revision'],publish:['action','type','quizId','publish']};
   if(!Object.hasOwn(actions,input.action)||Object.keys(input).some(key=>!actions[input.action].includes(key)))throw new HttpError(400,'invalid-action');
   return ({activity,journey,save:saveMemberState,profile:updateProfile,lead:updateLead,publish:publishAsset})[input.action](db,user.uid,input);
 });

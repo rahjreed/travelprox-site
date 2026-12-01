@@ -49,12 +49,40 @@ export async function itineraryExperience({container}={}){
       const isHere=path===destination(journey).split('?')[0];
       node('p',next?(isHere?objective():'Current objective: '+objective()):'Keep using your tools to build on your achievements.',banner);
       if(journey.completed[tool])node('p','✓ '+missions[tool].title+' task saved to your Passport.',banner);
+      if(next&&isHere&&journey.destinationChecks?.[next]&&!journey.destinationPassed?.includes(next))renderKnowledgeCheck(banner,next);
       const actions=node('div','',banner);actions.className='journey-actions';
       if(next&&!isHere)continueLink(actions);
       const overview=node('a','View itinerary',actions);overview.href='/dashboard/missions/';overview.className='textlink';
       const hide=node('button','Use tool without guide',actions);hide.type='button';hide.onclick=()=>{try{sessionStorage.setItem('tpx-itinerary-paused','1');}catch{}render();};
       status=node('p','',banner);status.role='status';
     }
+  }
+  function renderKnowledgeCheck(parent,id){
+    const check=journey.destinationChecks[id],box=node('section','',parent);box.dataset.check='true';
+    node('p','BEFORE YOU BEGIN · KNOWLEDGE CHECK',box).className='eyebrow';
+    node('p',check.tip,box);
+    const choices=node('fieldset','',box);choices.className='knowledge-choices';
+    node('legend',check.question,choices);
+    const feedback=node('p','Select an answer.',box);feedback.role='status';
+    let pending=false;
+    check.options.forEach((text,i)=>{
+      const button=node('button','',choices);button.type='button';button.className='knowledge-choice';
+      node('span',String.fromCharCode(65+i),button).className='knowledge-letter';
+      node('span',text,button).className='knowledge-answer';
+      button.onclick=async()=>{
+        if(pending)return;pending=true;choices.disabled=true;feedback.textContent='Checking your answer…';feedback.removeAttribute('data-result');
+        choices.querySelectorAll('[data-result]').forEach(el=>el.removeAttribute('data-result'));
+        try{
+          journey=await request('/api/member',{action:'journey',operation:'check',lesson:id,answer:i});
+          button.dataset.result='correct';feedback.dataset.result='correct';feedback.textContent='✓ Correct! You’re cleared to complete this task.';
+          if(journey.completed[id]){await refresh();return;}
+          const proceed=node('button','Continue to task ↓',box);proceed.type='button';proceed.onclick=()=>{render();const nextSection=banner.nextElementSibling;nextSection?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});};
+        }catch(error){
+          if(error.message==='try-another-answer'){button.dataset.result='incorrect';feedback.dataset.result='incorrect';feedback.textContent='✕ Not quite. Try another answer.';}else feedback.textContent=error.message;
+          pending=false;choices.disabled=false;
+        }
+      };
+    });
   }
   function objective(){
     if(journey.next==='publish')return !journey.publication.connected?'Select your saved quiz in Website Builder and save.':!journey.publication.quizLive?'Publish your connected quiz in Quiz Builder, then publish the saved website.':'Publish your saved website with the connected quiz selected.';

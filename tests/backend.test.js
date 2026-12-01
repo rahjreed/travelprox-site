@@ -385,7 +385,7 @@ test('guided mission recognizes saved quizzes, connected website and publication
   let result=await journey(db,'alice');assert.ok(result.completed.quiz);assert.ok(result.completed.website);assert.ok(!result.completed.publish);
   const quiz=await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
   await publishAsset(db,'alice',{type:'site',publish:true});
-  result=await journey(db,'alice');assert.ok(result.completed.publish);
+  await journey(db,'alice',{operation:'check',lesson:'publish',answer:0});result=await journey(db,'alice');assert.ok(result.completed.publish);
   let state=await readMemberState(db,'alice');assert.equal(state.publications[quizDraft.id],true);
   await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:false});
   state=await readMemberState(db,'alice');assert.equal(state.publications[quizDraft.id],false);
@@ -427,12 +427,14 @@ test('itinerary resumes first unfinished eligible task and does not replay repub
   const claim=()=>journey(db,'alice',{operation:'celebrate'});
   assert.equal((await claim()).next,'quiz');
   await saveMemberState(db,'alice',{resource:'quizzes',data:[quizDraft],revision:0});
-  let result=await claim();assert.equal(result.next,'website');
+  let result=await claim();assert.equal(result.next,'quiz');
+  await journey(db,'alice',{operation:'check',lesson:'quiz',answer:1});result=await claim();assert.equal(result.next,'website');
   const site={template:'personal-brand',brandName:'Test',primary:'#112233',accent:'#aabbcc',quiz:''};
   await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
   result=await claim();assert.equal(result.next,'website');assert.ok(!result.completed.website);
   await saveMemberState(db,'alice',{resource:'website',data:{...site,quiz:quizDraft.id},revision:1});
-  result=await claim();assert.equal(result.next,'publish');assert.equal(result.publication.quizLive,false);
+  await journey(db,'alice',{operation:'check',lesson:'website',answer:2});result=await claim();assert.equal(result.next,'publish');assert.equal(result.publication.quizLive,false);
+  await journey(db,'alice',{operation:'check',lesson:'publish',answer:0});
   await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});await claim();
   await publishAsset(db,'alice',{type:'site',publish:true});result=await claim();assert.equal(result.next,'script');assert.deepEqual(result.celebration.missions,['publish']);
   const xp=result.xp;
@@ -455,7 +457,7 @@ test('guided mission publishing requires the live website to reference the conne
   await publishAsset(db,'alice',{type:'site',publish:true});await publishAsset(db,'alice',{type:'quiz',quizId:quizDraft.id,publish:true});
   await saveMemberState(db,'alice',{resource:'website',data:{...site,quiz:quizDraft.id},revision:1});
   assert.ok(!(await journey(db,'alice')).completed.publish);
-  await publishAsset(db,'alice',{type:'site',publish:true});assert.ok((await journey(db,'alice')).completed.publish);
+  await publishAsset(db,'alice',{type:'site',publish:true});await journey(db,'alice',{operation:'check',lesson:'publish',answer:0});assert.ok((await journey(db,'alice')).completed.publish);
 });
 
 const promptFields={path:'travel',goal:'Educate my audience',audience:'Travel lovers',platform:'Instagram Reels',format:'Short video script',tone:'Conversational',length:'30 seconds / concise',topic:'A useful cruise packing checklist',cta:'Explore my quiz',details:''};
@@ -533,3 +535,5 @@ test('earned XP Smart Links require an owned live destination and reward only on
   await saveMemberState(db,'alice',{resource:'links',data:[link],revision:1});assert.equal((await journey(db,'alice')).xp,75);
   await saveMemberState(db,'alice',{resource:'links',data:[{...link,id:'different-campaign'}],revision:2});assert.equal((await journey(db,'alice')).xp,75);
 });
+
+test('destination knowledge checks are server scored, persistent, eligible and award no XP alone',async()=>{const {journey}=await import('../server/journey.js');const {db,a,b}=await fixture();grant(db,a);grant(db,b,{plan:'launch'});await journey(db,'alice');await assert.rejects(()=>journey(db,'alice',{operation:'check',lesson:'quiz',answer:0}),e=>e.message==='try-another-answer');const passed=await journey(db,'alice',{operation:'check',lesson:'quiz',answer:1});assert.ok(passed.destinationPassed.includes('quiz'));assert.equal(passed.xp,0);assert.ok(!passed.completed.quiz);assert.ok(!Object.hasOwn(passed.destinationChecks.quiz,'answer'));assert.ok((await journey(db,'alice')).destinationPassed.includes('quiz'));await assert.rejects(()=>journey(db,'bob',{operation:'check',lesson:'quiz',answer:1}),e=>e.status===400);});

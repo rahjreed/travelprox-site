@@ -2,9 +2,17 @@ import {memberContext,validateQuizzes} from './member.js';
 import {rewardState,award} from './rewards.js';
 import {checks} from './activity.js';
 import {HttpError} from './http.js';
+export const destinationChecks={
+ quiz:{tip:'A useful quiz helps visitors identify their interests and invites them to share contact information voluntarily.',question:'What is the primary purpose of a marketing quiz?',options:['Guarantee a sale','Identify prospects’ interests and invite relevant follow-up','Replace every customer conversation','Collect contact information without consent'],answer:1},
+ website:{tip:'Give visitors a clear reason to explore your brand, with a relevant quiz and a clear invitation to take it.',question:'What should your marketing website make easy for visitors?',options:['Find unrelated offers','Navigate as many pages as possible','Understand your offer and find the relevant quiz','Read a lengthy sales pitch before seeing any options'],answer:2},
+ publish:{tip:'Publishing makes your saved work accessible. Test the public website and connected quiz as a visitor before sharing.',question:'What should you do before promoting your published funnel?',options:['Open the public link and test the connected quiz','Assume saving a draft makes it public','Share only the dashboard editing link','Delete your quiz after publishing'],answer:0},
+ script:{tip:'A focused prompt should request truthful, useful travel content with a natural invitation to take your quiz. Review AI output before using it.',question:'Which prompt is most useful for your marketing?',options:['Write anything that goes viral','Promise everyone a guaranteed discount','Copy another creator’s claims','Explain a specific travel topic and invite viewers to a relevant quiz'],answer:3},
+ record:{tip:'Use your teleprompter to deliver a reviewed script naturally. Check sound, framing and clarity before saving your video.',question:'What should you do before sharing a recorded marketing video?',options:['Skip reviewing the recording','Review the recording for clear sound, accurate claims and a useful invitation','Add unverified promises to increase views','Remove the invitation to your quiz'],answer:1},
+ links:{tip:'Smart Marketing Links attribute visits to a campaign or platform and should lead to a published destination.',question:'Why create a separate Smart Marketing Link for a campaign?',options:['To guarantee followers','To change your membership level','To measure where visitors come from','To collect personal information without consent'],answer:2}
+};
 export const journeySteps=['brief','quiz','website','publish','script','record','links'];
 export async function journey(db,uid,input={}) {
-  if(Object.keys(input).some(k=>!['action','operation'].includes(k))||(input.operation!==undefined&&input.operation!=='celebrate'))throw new HttpError(400,'invalid-action');
+  if(Object.keys(input).some(k=>!['action','operation','lesson','answer'].includes(k))||(input.operation!==undefined&&!['celebrate','check'].includes(input.operation))||(input.operation!=='check'&&(input.lesson!==undefined||input.answer!==undefined)))throw new HttpError(400,'invalid-action');
   return db.runTransaction(async tx=>{
     const {path,workspaceId,entitlements}=await memberContext(tx,uid);
     const [old,quizzes,website,links,ledger]=await Promise.all([tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),tx.get(path+'/state/links'),rewardState(tx,path)]);
@@ -30,6 +38,16 @@ export async function journey(db,uid,input={}) {
     // The website mission includes connecting a saved quiz; XP remains governed by the existing award rules.
     if(!connected||!website?.data?.brandName?.trim())delete completed.website;
     if(ledger.achievements.quizPublished&&ledger.achievements.sitePublished&&connected&&publications[quizIds.indexOf(website.data.quiz)+1]&&siteLive?.data?.quiz===website.data.quiz)completed.publish=ledger.achievements.sitePublished.at;
+    // Existing confirmed milestones are grandfathered on migration. Future itinerary
+    // destinations require both the server-scored knowledge check and real activity.
+    if(!ledger.destinationChecks){ledger.destinationChecks={};for(const id of eligible)if(destinationChecks[id]&&completed[id])ledger.destinationChecks[id]=completed[id];}
+    if(input.operation==='check'){
+      const id=input.lesson,check=Object.hasOwn(destinationChecks,id)?destinationChecks[id]:null;
+      if(!check||!eligible.includes(id)||!Number.isInteger(input.answer)||input.answer<0||input.answer>=check.options.length)throw new HttpError(400,'invalid-knowledge-check');
+      if(input.answer!==check.answer)throw new HttpError(400,'try-another-answer');
+      ledger.destinationChecks[id] ||= now;
+    }
+    for(const id of eligible)if(destinationChecks[id]&&!ledger.destinationChecks[id])delete completed[id];
     const today=ledger.days[now.slice(0,10)]||{};
     let celebration=null;
     if(input.operation==='celebrate'){
@@ -46,6 +64,6 @@ export async function journey(db,uid,input={}) {
       ledger.presentation={xp:Math.max(previous?.xp||0,observed.xp),achievements:[...new Set([...(previous?.achievements||[]),...observed.achievements])],missions:[...new Set([...(previous?.missions||[]),...observed.missions])]};
     }
     if(JSON.stringify(ledger)!==before)tx.set(path+'/state/accomplishments',ledger);
-    return {completed,eligible,next:eligible.find(id=>!completed[id])||null,xp:ledger.xp,celebration,publication:{connected,quizLive:connected&&!!publications[quizIds.indexOf(website.data.quiz)+1],siteLive:!!siteLive&&connected&&siteLive.data?.quiz===website.data.quiz},lessons:ledger.lessons||{travel:[],business:[]},today,checks:Object.fromEntries(Object.entries(checks).map(([id,{question,options}])=>[id,{question,options}]))};
+    return {completed,eligible,next:eligible.find(id=>!completed[id])||null,xp:ledger.xp,celebration,destinationPassed:Object.keys(ledger.destinationChecks),destinationChecks:Object.fromEntries(Object.entries(destinationChecks).map(([id,{tip,question,options}])=>[id,{tip,question,options}])),publication:{connected,quizLive:connected&&!!publications[quizIds.indexOf(website.data.quiz)+1],siteLive:!!siteLive&&connected&&siteLive.data?.quiz===website.data.quiz},lessons:ledger.lessons||{travel:[],business:[]},today,checks:Object.fromEntries(Object.entries(checks).map(([id,{question,options}])=>[id,{question,options}]))};
   });
 }
