@@ -537,3 +537,15 @@ test('earned XP Smart Links require an owned live destination and reward only on
 });
 
 test('destination knowledge checks are server scored, persistent, eligible and award no XP alone',async()=>{const {journey}=await import('../server/journey.js');const {db,a,b}=await fixture();grant(db,a);grant(db,b,{plan:'launch'});await journey(db,'alice');await assert.rejects(()=>journey(db,'alice',{operation:'check',lesson:'quiz',answer:0}),e=>e.message==='try-another-answer');const passed=await journey(db,'alice',{operation:'check',lesson:'quiz',answer:1});assert.ok(passed.destinationPassed.includes('quiz'));assert.equal(passed.xp,0);assert.ok(!passed.completed.quiz);assert.ok(!Object.hasOwn(passed.destinationChecks.quiz,'answer'));assert.ok((await journey(db,'alice')).destinationPassed.includes('quiz'));await assert.rejects(()=>journey(db,'bob',{operation:'check',lesson:'quiz',answer:1}),e=>e.status===400);});
+
+test('manual recording confirmation advances itinerary without creating verified recording achievements or XP',async()=>{
+  const {journey}=await import('../server/journey.js');const {db,a,b}=await fixture();grant(db,a,{plan:'launch'});grant(db,b,{plan:'launch'});
+  await journey(db,'alice');
+  await assert.rejects(()=>journey(db,'alice',{operation:'confirm-recording'}),e=>e.status===409);
+  await journey(db,'alice',{operation:'check',lesson:'record',answer:1});
+  const result=await journey(db,'alice',{operation:'confirm-recording'});
+  assert.ok(result.completed.record);assert.equal(result.recordingConfirmed,true);assert.equal(result.recordingVerified,false);assert.equal(result.xp,0);
+  assert.equal((await journey(db,'alice',{operation:'confirm-recording'})).xp,0);
+  assert.ok(!(await journey(db,'bob')).completed.record);
+  const ledger=db.docs.get('workspaces/'+a+'/state/accomplishments');assert.ok(!ledger.achievements.record);
+});

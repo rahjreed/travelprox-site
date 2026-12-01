@@ -12,7 +12,7 @@ export const destinationChecks={
 };
 export const journeySteps=['brief','quiz','website','publish','script','record','links'];
 export async function journey(db,uid,input={}) {
-  if(Object.keys(input).some(k=>!['action','operation','lesson','answer'].includes(k))||(input.operation!==undefined&&!['celebrate','check'].includes(input.operation))||(input.operation!=='check'&&(input.lesson!==undefined||input.answer!==undefined)))throw new HttpError(400,'invalid-action');
+  if(Object.keys(input).some(k=>!['action','operation','lesson','answer'].includes(k))||(input.operation!==undefined&&!['celebrate','check','confirm-recording'].includes(input.operation))||(input.operation!=='check'&&(input.lesson!==undefined||input.answer!==undefined)))throw new HttpError(400,'invalid-action');
   return db.runTransaction(async tx=>{
     const {path,workspaceId,entitlements}=await memberContext(tx,uid);
     const [old,quizzes,website,links,ledger]=await Promise.all([tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),tx.get(path+'/state/links'),rewardState(tx,path)]);
@@ -47,12 +47,19 @@ export async function journey(db,uid,input={}) {
       if(input.answer!==check.answer)throw new HttpError(400,'try-another-answer');
       ledger.destinationChecks[id] ||= now;
     }
+    // Recording is the sole manual itinerary exception. Keep its confirmation separate
+    // from verified achievements, recording receipts, and XP.
+    if(input.operation==='confirm-recording'){
+      if(!eligible.includes('record')||!ledger.destinationChecks.record)throw new HttpError(409,'recording-knowledge-check-required');
+      ledger.recordingConfirmedAt ||= now;
+    }
+    if(ledger.recordingConfirmedAt&&!completed.record)completed.record=ledger.recordingConfirmedAt;
     for(const id of eligible)if(destinationChecks[id]&&!ledger.destinationChecks[id])delete completed[id];
     const today=ledger.days[now.slice(0,10)]||{};
     let celebration=null;
     if(input.operation==='celebrate'){
       const previous=ledger.presentation;
-      const observed={xp:ledger.xp,achievements:Object.keys(ledger.achievements),missions:eligible.filter(id=>completed[id])};
+      const observed={xp:ledger.xp,achievements:Object.keys(ledger.achievements),missions:eligible.filter(id=>completed[id]&&(id!=='record'||ledger.achievements.record))};
       // Establish a baseline on first use. Historic awards are never replayed.
       if(previous){
         const achievements=observed.achievements.filter(id=>!previous.achievements.includes(id));
@@ -64,6 +71,6 @@ export async function journey(db,uid,input={}) {
       ledger.presentation={xp:Math.max(previous?.xp||0,observed.xp),achievements:[...new Set([...(previous?.achievements||[]),...observed.achievements])],missions:[...new Set([...(previous?.missions||[]),...observed.missions])]};
     }
     if(JSON.stringify(ledger)!==before)tx.set(path+'/state/accomplishments',ledger);
-    return {completed,eligible,next:eligible.find(id=>!completed[id])||null,xp:ledger.xp,celebration,destinationPassed:Object.keys(ledger.destinationChecks),destinationChecks:Object.fromEntries(Object.entries(destinationChecks).map(([id,{tip,question,options}])=>[id,{tip,question,options}])),publication:{connected,quizLive:connected&&!!publications[quizIds.indexOf(website.data.quiz)+1],siteLive:!!siteLive&&connected&&siteLive.data?.quiz===website.data.quiz},lessons:ledger.lessons||{travel:[],business:[]},today,checks:Object.fromEntries(Object.entries(checks).map(([id,{question,options}])=>[id,{question,options}]))};
+    return {completed,eligible,next:eligible.find(id=>!completed[id])||null,xp:ledger.xp,celebration,recordingConfirmed:!!ledger.recordingConfirmedAt,recordingVerified:!!ledger.achievements.record,destinationPassed:Object.keys(ledger.destinationChecks),destinationChecks:Object.fromEntries(Object.entries(destinationChecks).map(([id,{tip,question,options}])=>[id,{tip,question,options}])),publication:{connected,quizLive:connected&&!!publications[quizIds.indexOf(website.data.quiz)+1],siteLive:!!siteLive&&connected&&siteLive.data?.quiz===website.data.quiz},lessons:ledger.lessons||{travel:[],business:[]},today,checks:Object.fromEntries(Object.entries(checks).map(([id,{question,options}])=>[id,{question,options}]))};
   });
 }

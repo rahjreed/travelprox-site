@@ -48,14 +48,26 @@ export async function itineraryExperience({container}={}){
       node('h2',next?missions[next].title:'Your itinerary is complete',banner);
       const isHere=path===destination(journey).split('?')[0];
       node('p',next?(isHere?objective():'Current objective: '+objective()):'Keep using your tools to build on your achievements.',banner);
-      if(journey.completed[tool])node('p','✓ '+missions[tool].title+' task saved to your Passport.',banner);
+      if(journey.completed[tool])node('p',tool==='record'&&journey.recordingConfirmed&&!journey.recordingVerified?'✓ Recording confirmed for itinerary progress. Recording XP requires verification.':'✓ '+missions[tool].title+' task saved to your Passport.',banner);
       if(next&&isHere&&journey.destinationChecks?.[next]&&!journey.destinationPassed?.includes(next))renderKnowledgeCheck(banner,next);
       const actions=node('div','',banner);actions.className='journey-actions';
+      if(next==='record'&&isHere&&journey.destinationPassed?.includes('record'))recordConfirmation(actions,banner);
       if(next&&!isHere)continueLink(actions);
       const overview=node('a','View itinerary',actions);overview.href='/dashboard/missions/';overview.className='textlink';
       const hide=node('button','Use tool without guide',actions);hide.type='button';hide.onclick=()=>{try{sessionStorage.setItem('tpx-itinerary-paused','1');}catch{}render();};
       status=node('p','',banner);status.role='status';
     }
+  }
+  function recordConfirmation(actions,parent){
+    const confirmation=node('button','I have created my recording — continue →',actions);confirmation.type='button';confirmation.className='button';
+    node('p','Already recorded your video? Confirm to continue. Verified recordings still earn XP; this confirmation does not.',parent);
+    confirmation.onclick=async()=>{
+      confirmation.disabled=true;
+      try{
+        journey=await request('/api/member',{action:'journey',operation:'confirm-recording'});
+        location.assign(destination(journey));
+      }catch(error){confirmation.disabled=false;if(status)status.textContent='Unable to save recording confirmation: '+error.message;}
+    };
   }
   function renderKnowledgeCheck(parent,id){
     const check=journey.destinationChecks[id],box=node('section','',parent);box.dataset.check='true';
