@@ -477,9 +477,9 @@ test('earned XP lessons require timed correct answers and do not reward repeated
   for(const lesson of Object.keys(checks)){
     const base={kind:'lesson',lesson,track:'travel'};
     const session=await activity(db,'alice',{...base,operation:'begin'},{now:start});
-    await assert.rejects(()=>activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+1000}),e=>e.message==='activity-too-early');
-    await assert.rejects(()=>activity(db,'alice',{...base,operation:'finish',token:session.token,answer:99},{now:start+21000}),e=>e.status===400);
-    await activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+21000});
+    assert.equal(session.notBefore,start);
+    await assert.rejects(()=>activity(db,'alice',{...base,operation:'finish',token:session.token,answer:99},{now:start+1000}),e=>e.status===400);
+    await activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+1000});
     await activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+21000});
   }
   const result=await journey(db,'alice');assert.equal(result.lessons.travel.length,5);assert.equal(result.xp,25);assert.ok(result.completed.brief);

@@ -28,16 +28,16 @@ export async function activity(db,uid,input,{now=Date.now()}={}){
     const sessionPath=path+'/activitySessions/'+(kind==='lesson'?input.track+'-'+input.lesson:'record'),session=await tx.get(sessionPath);
     if(operation==='begin'){
       if(kind==='lesson'&&ledger.lessons?.[input.track]?.includes(input.lesson))return {completed:true,check:{question:checks[input.lesson].question,options:checks[input.lesson].options}};
-      if(session&&!session.used&&now-session.startedAt<7200000)return {token:session.token,notBefore:session.startedAt+(kind==='record'?30000:20000)};
+      if(session&&!session.used&&now-session.startedAt<7200000)return {token:session.token,notBefore:session.startedAt+(kind==='record'?30000:0)};
       const attempts=ledger.attempts?.day===at.slice(0,10)?ledger.attempts:{day:at.slice(0,10),count:0};
       if(attempts.count>=30)throw new HttpError(429,'activity-limit');
       attempts.count++;ledger.attempts=attempts;
       const token=randomUUID();tx.set(sessionPath,{token,startedAt:now,used:false});tx.set(path+'/state/accomplishments',ledger);
-      return {token,notBefore:now+(kind==='record'?30000:20000)};
+      return {token,notBefore:now+(kind==='record'?30000:0)};
     }
     if(!session||session.token!==input.token||now-session.startedAt>7200000)throw new HttpError(409,'activity-session-expired');
     if(session.used)return {completed:true,xp:ledger.xp};
-    if(now-session.startedAt<(kind==='record'?30000:20000))throw new HttpError(409,'activity-too-early');
+    if(now-session.startedAt<(kind==='record'?30000:0))throw new HttpError(409,'activity-too-early');
     if(kind==='lesson'){
       if(input.answer!==checks[input.lesson].answer)throw new HttpError(400,'try-another-answer');
       ledger.lessons ||= {travel:[],business:[]};if(!ledger.lessons[input.track].includes(input.lesson))ledger.lessons[input.track].push(input.lesson);

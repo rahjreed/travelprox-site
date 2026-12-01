@@ -28,12 +28,36 @@ async function academy(journey){
         label.append(radio,letter,caption);choices.append(label);
       });
       const heading=document.createElement('p');heading.className='eyebrow';heading.textContent='KNOWLEDGE CHECK '+(Array.from(document.querySelectorAll('[data-lesson]')).indexOf(section)+1)+' OF 5';
-      const submit=document.createElement('button');submit.type='submit';submit.textContent='Check answer';form.append(heading,choices,submit,status);section.append(form);
-      form.onsubmit=async event=>{event.preventDefault();submit.disabled=true;try{
-        const session=await start(current,id);if(!session?.token)throw Error('Read the section before answering.');
-        await request('/api/member',{action:'activity',kind:'lesson',operation:'finish',lesson:id,track:current,token:session.token,answer:Number(new FormData(form).get('answer'))});
-        lessons[current].push(id);draw();
-      }catch(error){status.textContent=error.message==='activity-too-early'?'Keep reading this section for a few moments, then try again.':error.message==='try-another-answer'?'Review the section and try another answer.':error.message;submit.disabled=false;}};
+      form.append(heading,choices,status);section.append(form);
+      status.textContent='Select an answer.';
+      let busy=false,passed=false;
+      form.onsubmit=event=>event.preventDefault();
+      choices.addEventListener('change',async event=>{
+        const radio=event.target;if(!radio.matches('input[type=radio]')||busy||passed)return;
+        busy=true;choices.disabled=true;status.textContent='Checking your answer…';status.removeAttribute('data-result');
+        choices.querySelectorAll('.knowledge-choice').forEach(el=>el.removeAttribute('data-result'));
+        const label=radio.closest('.knowledge-choice');
+        try{
+          const session=await start(current,id);
+          if(!session?.completed){
+            if(!session?.token)throw Error('Unable to check your answer. Please try again.');
+            await request('/api/member',{action:'activity',kind:'lesson',operation:'finish',lesson:id,track:current,token:session.token,answer:Number(radio.value)});
+          }
+          if(!lessons[current].includes(id))lessons[current].push(id);
+          passed=true;
+          if(session.completed){status.textContent='Knowledge check already passed · progress saved';}
+          else{label.dataset.result='correct';status.textContent='✓ Correct! Knowledge check passed.';}
+          status.dataset.result='correct';
+          if(track.value===current){
+            document.getElementById('progressText').textContent=lessons[current].length+' of 5 knowledge checks passed · saved to your workspace';
+            document.getElementById('academyProgress').style.width=lessons[current].length*20+'%';
+          }
+        }catch(error){
+          if(error.message==='try-another-answer'){label.dataset.result='incorrect';status.dataset.result='incorrect';status.textContent='✕ Not quite. Try another answer.';}
+          else{if(error.message==='activity-session-expired')pending.delete(current+'-'+id);status.textContent=error.message;}
+          radio.checked=false;
+        }finally{busy=false;choices.disabled=passed;}
+      });
     }
     observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting&&document.visibilityState==='visible')start(current,entry.target.dataset.lesson).catch(()=>{});},{threshold:0.5});
     document.querySelectorAll('[data-lesson]').forEach(el=>observer.observe(el));
