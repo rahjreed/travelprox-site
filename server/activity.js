@@ -5,11 +5,11 @@ import {award,rewardState,digest} from './rewards.js';
 import {generatePrompt} from './prompt.js';
 
 export const checks={
-  a:{question:'Which opening earns attention responsibly?',options:['A truthful, specific question','A guaranteed savings promise','An invented testimonial'],answer:0},
-  e:{question:'How should you educate with curiosity?',options:['Hide essential costs','Teach a useful fact and invite exploration','Promise an effortless outcome'],answer:1},
-  r:{question:'What is a good recommendation?',options:['Pressure everyone to buy','Promise guaranteed earnings','Offer a relevant, voluntary quiz'],answer:2},
-  record:{question:'What should you do before recording a generated script?',options:['Publish it without reading','Verify the facts and make it your own','Add unverified prices'],answer:1},
-  list:{question:'What is required before marketing follow-up?',options:['Respect consent and opt-outs','Subscribe every visitor automatically','Ignore the prospect’s interests'],answer:0}
+  a:{question:'Which opening earns attention responsibly?',options:['A truthful, specific question','A guaranteed savings promise','An invented testimonial','A vague pitch with no useful information'],answer:0},
+  e:{question:'How should you educate with curiosity?',options:['Hide essential costs','Teach a useful fact and invite exploration','Promise an effortless outcome','Repeat a slogan without explaining anything'],answer:1},
+  r:{question:'What is a good recommendation?',options:['Pressure everyone to buy','Promise guaranteed earnings','Offer a relevant, voluntary quiz','Send an unrelated generic sales pitch'],answer:2},
+  record:{question:'What should you do before recording a generated script?',options:['Publish it without reading','Verify the facts and make it your own','Add unverified prices','Skip checking whether the advice is relevant'],answer:1},
+  list:{question:'What is required before marketing follow-up?',options:['Respect consent and opt-outs','Subscribe every visitor automatically','Ignore the prospect’s interests','Continue sending messages after an opt-out'],answer:0}
 };
 export async function activity(db,uid,input,{now=Date.now()}={}){
   const {operation,kind}=input;

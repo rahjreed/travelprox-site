@@ -18,15 +18,22 @@ async function academy(journey){
       section.querySelector('[data-check]')?.remove();const id=section.dataset.lesson,form=document.createElement('form');form.dataset.check='true';
       const status=document.createElement('p');status.role='status';
       if(lessons[current].includes(id)){status.textContent='Knowledge check passed · progress saved';form.append(status);section.append(form);continue;}
-      const question=document.createElement('h3');question.textContent=journey.checks[id].question;const answers=document.createElement('select');answers.ariaLabel=question.textContent;
-      const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose your answer';answers.append(placeholder);answers.required=true;
-      journey.checks[id].options.forEach((text,i)=>{const option=document.createElement('option');option.value=i;option.textContent=text;answers.append(option);});
-      const submit=document.createElement('button');submit.textContent='Check answer';form.append(question,answers,submit,status);section.append(form);
+      const choices=document.createElement('fieldset');choices.className='knowledge-choices';
+      const question=document.createElement('legend');question.textContent=journey.checks[id].question;choices.append(question);
+      journey.checks[id].options.forEach((text,i)=>{
+        const label=document.createElement('label');label.className='knowledge-choice';
+        const radio=document.createElement('input');radio.type='radio';radio.name='answer';radio.value=String(i);radio.required=true;
+        const letter=document.createElement('span');letter.className='knowledge-letter';letter.textContent=String.fromCharCode(65+i);
+        const caption=document.createElement('span');caption.className='knowledge-answer';caption.textContent=text;
+        label.append(radio,letter,caption);choices.append(label);
+      });
+      const heading=document.createElement('p');heading.className='eyebrow';heading.textContent='KNOWLEDGE CHECK '+(Array.from(document.querySelectorAll('[data-lesson]')).indexOf(section)+1)+' OF 5';
+      const submit=document.createElement('button');submit.type='submit';submit.textContent='Check answer';form.append(heading,choices,submit,status);section.append(form);
       form.onsubmit=async event=>{event.preventDefault();submit.disabled=true;try{
-        const session=await start(current,id);if(!session?.token)throw Error('Read the lesson before answering.');
-        await request('/api/member',{action:'activity',kind:'lesson',operation:'finish',lesson:id,track:current,token:session.token,answer:Number(answers.value)});
+        const session=await start(current,id);if(!session?.token)throw Error('Read the section before answering.');
+        await request('/api/member',{action:'activity',kind:'lesson',operation:'finish',lesson:id,track:current,token:session.token,answer:Number(new FormData(form).get('answer'))});
         lessons[current].push(id);draw();
-      }catch(error){status.textContent=error.message==='activity-too-early'?'Keep reading this lesson for a few moments, then try again.':error.message==='try-another-answer'?'Review the lesson and try another answer.':error.message;submit.disabled=false;}};
+      }catch(error){status.textContent=error.message==='activity-too-early'?'Keep reading this section for a few moments, then try again.':error.message==='try-another-answer'?'Review the section and try another answer.':error.message;submit.disabled=false;}};
     }
     observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting&&document.visibilityState==='visible')start(current,entry.target.dataset.lesson).catch(()=>{});},{threshold:0.5});
     document.querySelectorAll('[data-lesson]').forEach(el=>observer.observe(el));
