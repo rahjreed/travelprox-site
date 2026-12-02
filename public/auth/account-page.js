@@ -36,7 +36,7 @@ async function render(user) {
     if(account.entitlements.active){location.replace(account.dashboardUrl);return;}
     $('status').textContent = 'Your private workspace is ready. Membership access is awaiting verified billing confirmation.';
     await renderBilling(user,()=>generation===current);
-    if(generation===current){const check=document.createElement('button');check.type='button';check.textContent='Check membership status';check.onclick=()=>render(user);$('billing').append(check);}
+    if(generation===current){const check=document.createElement('button');check.type='button';check.textContent='Check membership status';check.onclick=()=>render(user);$('billing').append(check);const manage=document.createElement('a');manage.href='/dashboard/account/';manage.textContent='Manage account & billing';manage.className='cta';$('billing').append(manage);}
   } catch (error) {
     if (generation !== current) return;
     $('status').textContent = error.message === 'email-verification-required' ? 'Verify your email, then refresh your verification status.' : 'Your workspace could not be loaded. Please try refreshing your verification status.';

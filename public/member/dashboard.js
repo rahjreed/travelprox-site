@@ -3,6 +3,9 @@ document.documentElement.style.visibility='hidden';
 const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[plan];
 try {
   const account=await ready;window.tpxAccount=account;
+  if(location.pathname==='/dashboard/account/'){
+    await import('./profile.js');
+  }else{
   const state=await request();
   const cache={'tpx-dashboard-demo-v2':{plan:account.entitlements.plan,missions:state.progress.data.missions||[false,false,false]},'tpx-brand-demo-v1':state.website.data,'tpx-quiz-drafts-v1':state.quizzes.data};
   const resources={'tpx-brand-demo-v1':'website','tpx-quiz-drafts-v1':'quizzes','tpx-dashboard-demo-v2':'progress'};
@@ -39,5 +42,6 @@ try {
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
   const {missionExperience}=await import('./missions.js');await missionExperience(state);
+  }
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
 finally{document.documentElement.style.visibility='visible';}

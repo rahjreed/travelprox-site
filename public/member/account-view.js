@@ -1,0 +1,67 @@
+export const money=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0}).format(cents/100);
+export const dateLabel=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(undefined,{dateStyle:'long'}).format(new Date(value)):'Not scheduled';
+export function membershipPresentation(m){
+  if(m.lifetime&&m.source==='complimentary')return {status:'Complimentary lifetime',description:'Lifetime access · No payment or renewal required',tone:'gold'};
+  if(m.source==='subscription'){
+    if(m.subscriptionStatus==='trialing'&&m.active)return {status:'Free trial',description:'Your seven-day trial is active.',tone:'gold'};
+    if(m.subscriptionStatus==='active'&&m.active)return {status:'Paid active',description:'Your membership is active and billing is managed by Callista Digital.',tone:'green'};
+    return {status:({past_due:'Payment overdue',unpaid:'Payment required',canceled:'Cancelled',paused:'Paused',incomplete:'Payment incomplete',incomplete_expired:'Checkout expired'})[m.subscriptionStatus]||'Membership inactive',description:'Review your billing details below. Your saved work is retained.',tone:'muted'};
+  }
+  const status=({complimentary:'Complimentary membership',promotion:'Promotional membership',affiliate:'Partner membership',organization:'Organization membership'})[m.source];
+  return {status:status|| (m.active?'Active membership':'Membership pending'),description:m.source==='organization'?'Your organization manages this membership.':m.active?'Your membership access is confirmed.':'Your membership is awaiting confirmation.',tone:m.active?'green':'muted'};
+}
+export function renderAccount(main,{account,billing,saveProfile,openPortal,logout}){
+  const m=billing.membership,presentation=membershipPresentation(m),header=main.querySelector('header');main.replaceChildren();if(header)main.append(header);main.classList.add('account-page');
+  const el=(tag,text,parent)=>{const node=document.createElement(tag);if(text)node.textContent=text;parent?.append(node);return node;};
+  if(header){header.querySelectorAll('[data-plan]').forEach(n=>n.textContent=m.label);if(account.superAdmin){const admin=el('a','Super Admin',header);admin.href='/super-admin/';admin.className='textlink';}}
+  const heading=el('div','',main);heading.className='account-heading';el('p','YOUR PERSONAL FLIGHT DECK',heading).className='eyebrow';el('h1','Account & membership',heading);el('p','Your profile, flight class and billing — all in one place.',heading);
+  const card=el('section','',main);card.className='membership-card';card.setAttribute('aria-label','Your flight class membership');
+  const top=el('div','',card);top.className='membership-card-top';el('span','TRAVEL PRO X · FLIGHT CLASS',top).className='eyebrow';const badge=el('span',presentation.status,top);badge.className='membership-badge '+presentation.tone;
+  el('h2',m.label,card);el('p',presentation.description,card).className='membership-description';
+  if(m.monthlyCents!==null&&m.monthlyCents!==undefined)el('p',money(m.monthlyCents)+' / month'+(m.subscriptionStatus==='trialing'?' after your trial':''),card).className='membership-price';
+  const dates=el('dl','',card);dates.className='membership-dates';
+  const fact=(label,value)=>{const group=el('div','',dates);el('dt',label,group);el('dd',value,group);};
+  if(m.lifetime)fact('Membership duration','Lifetime');
+  if(m.subscriptionStatus==='trialing'&&m.trialEndsAt)fact('Trial ends',dateLabel(m.trialEndsAt));
+  if(m.nextBillingAt)fact('Next billing date',dateLabel(m.nextBillingAt));
+  if(m.cancellationAt)fact('Cancellation effective',dateLabel(m.cancellationAt));
+  if(!m.lifetime&&m.accessUntil)fact(m.active?'Access confirmed through':'Last access period ended',dateLabel(m.accessUntil));
+  if(m.scheduledChange)fact('Scheduled flight class',((billing.plans.find(p=>p.id===m.scheduledChange.plan)?.label)||m.scheduledChange.plan)+' · '+dateLabel(m.scheduledChange.effectiveAt));
+  if(m.paymentPending)el('p','A change is awaiting payment confirmation. Higher class limits unlock only after payment is confirmed.',card).className='account-notice';
+  if(m.cancellationAt)el('p','Your cancellation is scheduled. No further renewal is planned after the effective date.',card).className='account-notice';
+  const columns=el('div','',main);columns.className='account-columns';
+  const personal=el('section','',columns);personal.className='account-panel';el('h2','Personal profile',personal);el('p','Keep your details ready for your next destination.',personal);
+  const verified=el('div','',personal);verified.className='verified-email';el('span','✓ Email verified',verified);el('strong',account.profile.email,verified);
+  const form=el('form','',personal);form.className='account-profile-form';const fields={};
+  for(const [name,label,max]of[['name','Full name',100],['company','Travel company or agency',120],['objective','Marketing objective',200]]){const wrap=el('label',label,form),input=el(name==='objective'?'textarea':'input','',wrap);input.name=name;input.value=account.profile[name]||'';input.maxLength=max;input.required=name==='name';if(name==='name')input.autocomplete='name';if(name==='company')input.autocomplete='organization';if(name==='objective')input.rows=3;fields[name]=input;}
+  const save=el('button','Save profile',form);save.type='submit';save.className='account-primary';const feedback=el('p','',form);feedback.className='profile-feedback';feedback.role='status';feedback.setAttribute('aria-live','polite');
+  form.onsubmit=async event=>{event.preventDefault();save.disabled=true;save.textContent='Saving…';feedback.textContent='Saving your profile…';try{const result=await saveProfile(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])));if(result?.profile)account.profile=result.profile;feedback.textContent='Profile saved successfully.';feedback.dataset.tone='success';}catch(error){feedback.textContent=error.message;feedback.dataset.tone='error';}finally{save.disabled=false;save.textContent='Save profile';}};
+  const controls=el('section','',columns);controls.className='account-panel';el('h2','Membership & billing',controls);el('p','Billing identity: Callista Digital',controls).className='billing-identity';
+  const status=el('p','',controls);status.role='status';status.setAttribute('aria-live','polite');
+  async function portal(purpose,button){button.disabled=true;status.textContent='Opening secure Stripe billing…';try{await openPortal(purpose);}catch(error){status.textContent=({'stripe-read-permission-required':'Secure billing needs an account permission update. Contact support.','test-portal-not-configured':'Billing management is being prepared. Please try again later.'})[error.message]||'Secure billing could not be opened. Please try again.';}finally{button.disabled=false;}}
+  const button=(label,fn,parent=controls,style='account-secondary')=>{const b=el('button',label,parent);b.type='button';b.className=style;b.onclick=()=>fn(b);return b;};
+  let review;
+  function reviewPlans(){
+    review?.remove();review=el('section','',main);review.className='account-panel account-review';review.tabIndex=-1;el('h2','Review your flight class options',review);
+    const plans=el('div','',review);plans.className='account-plan-grid';
+    for(const p of billing.plans){const item=el('article','',plans);el('h3',p.label,item);el('strong',money(p.monthlyCents)+'/month',item);el('p',p.quizLimit?p.quizLimit+' quizzes · Website, Smart Links and private leads':'Creator tools · Marketing Brief, Prompt Studio and Mr. Prompterson',item);if(p.advancedBranding)el('p','Advanced branding included',item);}
+    el('p','Upgrades apply after payment confirmation. Stripe displays the exact prorated charge, any credit and the effective date before you confirm. Lower-priced plans start at the end of the current period. Your existing trial end date stays the same.',review).className='account-notice';
+    el('p','Your websites, quizzes and leads are kept when you downgrade. Tools outside the new class may be unavailable. New quiz creation follows the new class limit.',review);
+    if(m.scheduleUnavailable)el('p','A change may already be scheduled. Review its exact date in Stripe before making another change.',review);
+    button('Review and choose in Stripe',b=>portal('change',b),review,'account-primary');button('Keep my current membership',()=>{review.remove();review=null;},review);review.focus();review.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  function retention(){
+    const dialog=document.createElement('dialog');dialog.className='retention-dialog';dialog.setAttribute('aria-labelledby','retention-title');const close=el('button','Close',dialog);close.className='retention-close';close.type='button';close.onclick=()=>dialog.close();el('h2','Choose your next flight path',dialog).id='retention-title';
+    const alternative=billing.retention.alternatives.at(-1);
+    if(alternative){el('p','Prefer a lighter monthly commitment?',dialog);el('h3',alternative.label+' · '+money(alternative.monthlyCents)+'/month',dialog);el('p','Save '+money(m.monthlyCents-alternative.monthlyCents)+' per month. A lower-priced plan starts at the end of your current period. Review its tool and quiz limits before choosing.',dialog);button('Explore lower-priced memberships',()=>{dialog.close();reviewPlans();},dialog,'account-primary');}
+    else el('p','You are already on our lowest-priced individual membership. You can continue to cancellation below.',dialog);
+    el('p','Cancellation takes effect at the end of your applicable subscription period'+(m.nextBillingAt?' — '+dateLabel(m.nextBillingAt):'')+'. Stripe shows the effective date before final confirmation.',dialog);
+    button('Continue to Stripe cancellation',b=>portal('cancel',b),dialog,'account-secondary');dialog.addEventListener('close',()=>dialog.remove(),{once:true});main.append(dialog);dialog.showModal();
+  }
+  if(billing.portalAvailable){
+    const actions=el('div','',controls);actions.className='account-billing-actions';button('Update payment method',b=>portal('payment',b),actions);button('Billing history & invoices',b=>portal('history',b),actions);
+    if(['trialing','active','past_due'].includes(m.subscriptionStatus)){button('Change flight class',reviewPlans,actions,'account-primary');if(!m.cancellationAt)button('Cancel membership',retention,actions,'account-cancel');}
+    el('p','Payment details and final billing confirmations are handled securely by Stripe. Sandbox only.',controls).className='account-small';
+  }else el('p',m.lifetime?'No billing account is required for your complimentary lifetime membership.':billing.unavailable?'Billing confirmation is temporarily unavailable. Your saved work has not been changed.':'This membership is managed outside individual subscription billing.',controls);
+  const footer=el('div','',main);footer.className='account-footer';const home=el('a','← Return to dashboard',footer);home.href='/dashboard/';button('Sign out',()=>logout(),footer);
+}

@@ -8,7 +8,8 @@ const app='travel-pro-x',accountId='acct_1UeuTd8c4pFptBOL';
 export function billingConfig(env=process.env){
   const prices=Object.fromEntries(Object.keys(billingPlans).map(id=>[id,env['STRIPE_TEST_PRICE_'+id.toUpperCase()]]));
   const configured=env.VERCEL_ENV==='preview'&&env.TPX_STRIPE_TEST_CHECKOUT==='true'&&env.STRIPE_TEST_ACCOUNT_ID===accountId&&/^(sk|rk)_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY||'')&&Object.values(prices).every(id=>/^price_[A-Za-z0-9]+$/.test(id||''))&&new Set(Object.values(prices)).size===4;
-  return {configured,prices,accountId,key:env.STRIPE_TEST_SECRET_KEY,syncEnabled:configured&&env.TPX_STRIPE_TEST_SYNC==='true',webhookSecret:env.STRIPE_TEST_WEBHOOK_SECRET};
+  const syncEnabled=configured&&env.TPX_STRIPE_TEST_SYNC==='true',planChangesEnabled=syncEnabled&&env.TPX_STRIPE_TEST_PORTAL==='true';
+  return {configured,prices,accountId,key:env.STRIPE_TEST_SECRET_KEY,syncEnabled,webhookSecret:env.STRIPE_TEST_WEBHOOK_SECRET,planChangesEnabled,portalEnabled:planChangesEnabled&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_CONFIGURATION||'')&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION||''),portalConfiguration:env.STRIPE_TEST_PORTAL_CONFIGURATION,portalBillingConfiguration:env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION};
 }
 async function context(tx,uid){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');

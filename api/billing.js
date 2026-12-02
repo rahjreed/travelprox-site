@@ -6,6 +6,7 @@ import {stripeClient} from '../server/stripe.js';
 import {processStripeEvent,reconcileMembership,claimActivation} from '../server/billing-sync.js';
 import {rawRequest,verifiedStripeEvent} from '../server/stripe-webhook.js';
 import {accountSummary} from '../server/accounts.js';
+import {managementSummary,createPortalSession} from '../server/billing-portal.js';
 
 export const config={api:{bodyParser:false}};
 
@@ -20,8 +21,10 @@ export const createHandler=({identity=authenticate,connect=database,configuratio
   const user=await identity(req);
   if(req.method==='POST'&&req.headers.origin!==billingOrigin)throw new HttpError(403,'billing-origin-denied');
   const payload=req.method==='POST'&&typeof req[Symbol.asyncIterator]==='function'?{body:(await rawRequest(req,4096)).toString('utf8')}:req;
-  const input=req.method==='POST'?body(payload,['plan','action']):null;
+  const input=req.method==='POST'?body(payload,['plan','action','purpose']):null;
   const db=await connect(),stripe=client(config);
+  if(req.method==='GET'&&req.query?.view==='management')return managementSummary(db,user.uid,{config,stripe});
+  if(input?.action==='portal')return createPortalSession(db,user.uid,input,{config,stripe});
   if(input?.action==='reconcile'){
     if(Object.keys(input).length!==1)throw new HttpError(400,'unexpected-field');
     const sync=await reconcileMembership(db,user.uid,{config,stripe}),account=await accountSummary(db,user.uid),activation=await claimActivation(db,user.uid);

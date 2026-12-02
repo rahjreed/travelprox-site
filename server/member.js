@@ -1,5 +1,5 @@
 import {HttpError} from './http.js';
-import {effectiveEntitlements} from './accounts.js';
+import {effectiveEntitlements,requireWorkspace} from './accounts.js';
 import {validId} from './admin.js';
 import {rewardState,award} from './rewards.js';
 
@@ -61,7 +61,7 @@ export async function saveMemberState(db,uid,{resource,data,revision}) {
 }
 export async function updateProfile(db,uid,input) {
   if(!string(input.name,100)||!input.name.trim()||!string(input.company,120)||!string(input.objective,200))throw new HttpError(400,'invalid-profile');
-  return db.runTransaction(async tx=>{const {profile}=await memberContext(tx,uid);const result={...profile,name:input.name.trim(),company:input.company.trim(),objective:input.objective.trim()};tx.set('users/'+uid,result);return {profile:result};});
+  return db.runTransaction(async tx=>{const profile=await tx.get('users/'+uid);if(!profile)throw new HttpError(404,'account-not-provisioned');await requireWorkspace(tx,uid,profile.personalWorkspaceId);const result={...profile,name:input.name.trim(),company:input.company.trim(),objective:input.objective.trim()};tx.set('users/'+uid,result);return {profile:result};});
 }
 export async function listLeads(db,uid,after='') {
   if(after&&!validId(after))throw new HttpError(400,'invalid-cursor');

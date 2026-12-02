@@ -1,11 +1,11 @@
-import {request,ready} from './client.js';
+import {request,ready,logout} from './client.js';
+import {renderAccount} from './account-view.js';
 const account=await ready,main=document.querySelector('main');
-const section=document.createElement('section');section.className='panel';
-const title=document.createElement('h2');title.textContent='Your profile and membership';section.append(title);
-const member=document.createElement('p');member.textContent=account.entitlements.plan+' · '+(account.entitlements.lifetime?'Lifetime complimentary · No payment required':account.entitlements.source+' · '+account.entitlements.validUntil);section.append(member);
-const form=document.createElement('form'),fields={};
-for(const [name,label,max]of[['name','Name',100],['company','Travel company or agency',120],['objective','Marketing objective',200]]){const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.name=name;input.value=account.profile[name]||'';input.maxLength=max;input.required=name==='name';l.append(input);form.append(l);fields[name]=input;}
-const email=document.createElement('p');email.textContent='Verified sign-in email: '+account.profile.email;form.append(email);
-const button=document.createElement('button');button.textContent='Save profile';const status=document.createElement('p');status.role='status';form.append(button,status);
-form.onsubmit=async event=>{event.preventDefault();button.disabled=true;try{await request('/api/member',{action:'profile',...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value]))});status.textContent='Profile saved.';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
-section.append(form);main.replaceChildren(main.querySelector('header'),section);
+const css=document.createElement('link');css.rel='stylesheet';css.href='/member/account.css';document.head.append(css);
+let billing;
+try{billing=await request('/api/billing?view=management');}
+catch{billing={membership:{plan:account.entitlements.plan,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[account.entitlements.plan]||'Membership',source:account.entitlements.source,active:account.entitlements.active,lifetime:account.entitlements.lifetime,accessUntil:account.entitlements.validUntil},portalAvailable:false,unavailable:'billing-confirmation-unavailable',plans:[],retention:{alternatives:[]}};}
+renderAccount(main,{account,billing,saveProfile:fields=>request('/api/member',{action:'profile',...fields}),openPortal:async purpose=>{
+  const result=await request('/api/billing',{action:'portal',purpose}),url=new URL(result.url);
+  if(result.mode!=='test'||url.protocol!=='https:'||url.hostname!=='billing.stripe.com'||url.username||url.password)throw Error('Secure billing could not be opened.');location.assign(url.href);
+},logout});

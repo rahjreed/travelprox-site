@@ -5,26 +5,28 @@ import {sessionFor,validatePrice} from './billing.js';
 
 export const webhookEvents=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed'];
 const objectId=value=>typeof value==='string'?value:value?.id;
-const managed=(grant,record)=>grant?.source==='subscription'&&grant.billingMode==='test'&&grant.stripeSubscriptionId===record.subscriptionId&&grant.plan===record.attempt.plan;
+export const managed=(grant,record)=>!!record&&grant?.source==='subscription'&&grant.billingMode==='test'&&grant.stripeSubscriptionId===record.subscriptionId&&grant.plan===(record.currentPlan||record.attempt.plan);
 const protectedGrant=(grant,record)=>!(grant?.source==='none'&&grant.status==='pending')&&!managed(grant,record);
 const receiptPath=id=>'stripeTestEvents/'+id;
-async function lookup(tx,uid){
+export async function lookup(tx,uid){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');
   const {grant}=await requireWorkspace(tx,uid,user.personalWorkspaceId),path='workspaces/'+user.personalWorkspaceId;
   return {user,grant,workspaceId:user.personalWorkspaceId,path,record:await tx.get(path+'/billing/test')};
 }
 function requireSync(config,stripe){if(!config?.syncEnabled||!stripe)throw new HttpError(503,'test-billing-sync-not-configured');}
-function assertSubscription(subscription,session,ctx,config){
-  const {record}=ctx,plan=record.attempt.plan;
+export function assertSubscription(subscription,session,ctx,config){
+  const {record}=ctx;
   if(subscription.livemode!==false||objectId(subscription.customer)!==record.customerId||objectId(session.subscription)!==subscription.id||record.subscriptionId&&record.subscriptionId!==subscription.id||['tpx_app','tpx_workspace','tpx_plan','tpx_attempt'].some(key=>subscription.metadata?.[key]!==session.metadata?.[key]))throw new HttpError(409,'subscription-binding-mismatch');
-  if(subscription.items?.has_more||subscription.items?.data?.length!==1||subscription.items.data[0].quantity!==1||subscription.items.data[0].price?.id!==record.attempt.priceId||record.attempt.priceId!==config.prices[plan])throw new HttpError(409,'subscription-plan-change-blocked');
+  const price=subscription.items?.data?.[0]?.price,plan=config.planChangesEnabled?Object.keys(config.prices).find(id=>config.prices[id]===price?.id):record.attempt.plan;
+  if(!plan||subscription.items?.has_more||subscription.items?.data?.length!==1||subscription.items.data[0].quantity!==1||price?.id!==config.prices[plan]||!config.planChangesEnabled&&record.attempt.priceId!==price.id)throw new HttpError(409,'subscription-plan-change-blocked');
   validatePrice(subscription.items.data[0].price,plan,config.prices[plan]);
+  return plan;
 }
 export function subscriptionAccess(subscription,session,now=Date.now()){
   const item=subscription.items.data[0],periodEnd=item.current_period_end||subscription.current_period_end;
-  const invoice=subscription.latest_invoice,paid=invoice&&typeof invoice==='object'&&invoice.livemode===false&&invoice.status==='paid'&&invoice.currency==='usd'&&objectId(invoice.customer)===objectId(subscription.customer)&&objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription)===subscription.id;
+  const invoice=subscription.latest_invoice,paid=invoice&&typeof invoice==='object'&&invoice.livemode===false&&invoice.status==='paid'&&invoice.currency==='usd'&&objectId(invoice.customer)===objectId(subscription.customer)&&objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription)===subscription.id&&invoice.lines?.data?.some(line=>line.amount>=0&&objectId(line.pricing?.price_details?.price||line.price)===item.price.id);
   const trial=subscription.status==='trialing'&&Number.isSafeInteger(subscription.trial_start)&&subscription.trial_start*1000<=now+60000&&Number.isSafeInteger(subscription.trial_end)&&subscription.trial_end>subscription.trial_start&&subscription.trial_end-subscription.trial_start<=7*86400+60&&['paid','no_payment_required'].includes(session.payment_status);
-  const end=trial?Math.min(periodEnd,subscription.trial_end):periodEnd;
+  const periodLimit=trial?Math.min(periodEnd,subscription.trial_end):periodEnd,end=Number.isSafeInteger(subscription.cancel_at)&&subscription.cancel_at>0?Math.min(periodLimit,subscription.cancel_at):periodLimit;
   const active=!subscription.pause_collection&&(trial||subscription.status==='active'&&paid)&&Number.isSafeInteger(end)&&end*1000>now&&end*1000<=now+40*86400000;
   return {active,validUntil:active?new Date(end*1000).toISOString():null,trialEndsAt:Number.isSafeInteger(subscription.trial_end)?new Date(subscription.trial_end*1000).toISOString():null,subscriptionStatus:subscription.status};
 }
@@ -56,8 +58,8 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId}={
     // Fetch after acquiring the workspace lease. Event payloads and creation times never set access.
     const subscription=await stripe.subscriptions.retrieve(objectId(session.subscription),{expand:['items.data.price.product']});
     if(subscription.status==='active'&&typeof subscription.latest_invoice==='string')subscription.latest_invoice=await stripe.invoices.retrieve(subscription.latest_invoice);
-    let access,blocked=false;
-    try{assertSubscription(subscription,session,ctx,config);access=subscriptionAccess(subscription,session);}
+    let access,blocked=false,plan=record.currentPlan||record.attempt.plan;
+    try{plan=assertSubscription(subscription,session,ctx,config);access=subscriptionAccess(subscription,session);}
     catch(error){if(!['subscription-plan-change-blocked','billing-price-misconfigured'].includes(error.message))throw error;blocked=true;access={active:false,validUntil:null,trialEndsAt:null,subscriptionStatus:subscription.status};}
     return await db.runTransaction(async tx=>{
       const latest=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
@@ -65,16 +67,20 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId}={
       if(latest.record.attempt.id!==record.attempt.id||latest.record.customerId!==record.customerId||latest.record.sessionId&&latest.record.sessionId!==session.id)throw new HttpError(409,'subscription-binding-mismatch');
       if(receipt){tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null});return {outcome:'duplicate'};}
       const protectedNow=protectedGrant(latest.grant,latest.record),owned=managed(latest.grant,latest.record),at=new Date().toISOString();
-      let outcome=protectedNow?'protected':blocked?'plan-review-required':access.active?'active':'inactive';
-      if(!protectedNow&&(access.active||owned)){
-        const grant={status:access.active?'active':'inactive',source:'subscription',plan:record.attempt.plan,lifetime:false,billingMode:'test',stripeCustomerId:record.customerId,stripeSubscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,trialEndsAt:access.trialEndsAt,validUntil:access.active?access.validUntil:latest.grant.status==='inactive'?latest.grant.validUntil:at};
+      // A pending upgrade must never grant the higher limits before payment. Keep only the
+      // already-paid access window while Stripe still reports an active pending update.
+      const hold=owned&&!blocked&&!access.active&&subscription.status==='active'&&!!subscription.pending_update&&latest.grant.status==='active'&&Date.parse(latest.grant.validUntil)>Date.now();
+      let outcome=protectedNow?'protected':blocked?'plan-review-required':hold?'payment-pending':access.active?'active':'inactive';
+      if(!protectedNow&&!hold&&(access.active||owned)){
+        const grant={status:access.active?'active':'inactive',source:'subscription',plan:access.active?plan:latest.grant.plan||record.attempt.plan,lifetime:false,billingMode:'test',stripeCustomerId:record.customerId,stripeSubscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,trialEndsAt:access.trialEndsAt,validUntil:access.active?access.validUntil:latest.grant.status==='inactive'?latest.grant.validUntil:at};
         if(Object.entries(grant).some(([key,value])=>latest.grant[key]!==value)){
           const revision=(latest.grant.revision||0)+1;
           tx.set(latest.path+'/entitlements/current',{...grant,revision,schemaVersion:1,updatedAt:at});
           tx.set('billingAudit/'+randomUUID(),{workspaceId:ctx.workspaceId,subscriptionId:subscription.id,eventId:event?.id||null,operation:access.active?'activate':'deactivate',revision,mode:'test',at});
         }
       }
-      tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
+      const item=subscription.items?.data?.[0],periodEnd=item?.current_period_end||subscription.current_period_end;
+      tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
       if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
       return {outcome};
     });

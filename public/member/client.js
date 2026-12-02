@@ -10,6 +10,6 @@ export async function request(path='/api/member',data) {
 }
 export const ready=new Promise((resolve,reject)=>onAuthStateChanged(auth,async user=>{
   if(!user){location.replace('/login/');return;}
-  try{const account=await request('/api/account');if(!account.entitlements.active){location.replace('/auth/account/');return;}window.tpxAccount=account;resolve(account);}catch(error){reject(error);}
+  try{const account=await request('/api/account');if(!account.entitlements.active&&location.pathname!=='/dashboard/account/'){location.replace('/auth/account/');return;}window.tpxAccount=account;resolve(account);}catch(error){reject(error);}
 }));
 export async function logout(){await signOut(auth);location.assign('/login/');}
