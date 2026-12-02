@@ -5,14 +5,25 @@ import {uid} from './billing-fixture.js';
 import {previewNativeChange,confirmNativeChange,nativeInvoices,claimUpgrade,nativeOperationStatus,invoiceLink} from '../server/billing-native.js';
 import {reconcileMembership,processStripeEvent} from '../server/billing-sync.js';
 import {accountSummary} from '../server/accounts.js';
+import {createPortalSession,managementSummary} from '../server/billing-portal.js';
 const rejectCode=(fn,code)=>assert.rejects(fn,e=>e.message===code);
 async function nativeFixture(){
   const f=await portalFixture();f.config.nativeEnabled=true;const item=f.subscription.items.data[0];item.id='si_fixture';item.current_period_start=f.subscription.trial_start;
   const calls=[],keys=new Map(),schedules=new Map();let count=0;
-  f.stripe.invoices={createPreview:async params=>{const d=params.subscription_details;if(d.cancel_at_period_end)throw Object.assign(Error('No upcoming invoice'),{code:'invoice_upcoming_none'});const price=f.prices.find(p=>p.id===d.items[0].price),prorate=f.subscription.status==='active'&&d.proration_behavior==='always_invoice';const amounts=prorate?[-950,price.unit_amount/2+ (f.extraAmount||0)]:[price.unit_amount+(f.extraAmount||0)];const total=amounts.reduce((n,v)=>n+v,0);return {id:'upcoming_in_fixture',customer:'cus_fixture',livemode:false,currency:'usd',amount_due:total,total,lines:{data:amounts.map((amount,i)=>({amount,description:'Stripe calculation '+i,pricing:{price_details:{price:price.id}},parent:{subscription_item_details:{proration:prorate}},period:{start:prorate?params.subscription_details.proration_date:item.current_period_end,end:item.current_period_end+2592000}})),has_more:false}};},retrieve:async id=>structuredClone(f.invoiceData.find(i=>i.id===id)),list:async()=>({data:f.invoiceData.filter(i=>i.customer==='cus_fixture').map(i=>structuredClone(i)),has_more:false})};
+  f.stripe.invoices={createPreview:async params=>{const d=params.subscription_details;f.previewParams=d;f.previewMode=params.preview_mode;if(d.cancel_at_period_end)throw Object.assign(Error('No upcoming invoice'),{code:'invoice_upcoming_none'});const price=f.prices.find(p=>p.id===d.items[0].price),prorate=f.subscription.status==='active'&&d.proration_behavior==='always_invoice';const amounts=prorate?[-950,price.unit_amount/2+ (f.extraAmount||0)]:[price.unit_amount+(f.extraAmount||0)];const total=amounts.reduce((n,v)=>n+v,0);return {id:'upcoming_in_fixture',customer:'cus_fixture',livemode:false,currency:'usd',amount_due:total,total,lines:{data:amounts.map((amount,i)=>({amount,description:'Stripe calculation '+i,pricing:{price_details:{price:price.id}},parent:{subscription_item_details:{proration:prorate}},period:{start:prorate?params.subscription_details.proration_date:f.previewMode==='recurring'?f.subscription.trial_end:item.current_period_end,end:item.current_period_end+2592000}})),has_more:false}};},retrieve:async id=>structuredClone(f.invoiceData.find(i=>i.id===id)),list:async()=>({data:f.invoiceData.filter(i=>i.customer==='cus_fixture').map(i=>structuredClone(i)),has_more:false})};
   f.invoiceData=[{id:'in_owned',customer:'cus_fixture',livemode:false,number:'TPX-001',status:'paid',currency:'usd',created:Math.floor(Date.now()/1000),subtotal:1900,total:1900,amount_paid:1900,amount_due:0,invoice_pdf:'https://pay.stripe.com/invoice/test/pdf',hosted_invoice_url:'https://invoice.stripe.com/i/test',lines:{data:[{description:'Economy membership',amount:1900}],has_more:false}},{id:'in_foreign',customer:'cus_other',livemode:false,currency:'usd',total:5900}];
   async function once(kind,params,options,fn){const key=options.idempotencyKey;if(keys.has(key))return structuredClone(keys.get(key));calls.push({kind,params:structuredClone(params),key});const value=fn();keys.set(key,structuredClone(value));return structuredClone(value);}
-  f.stripe.subscriptions.update=(id,params,options)=>once('subscription',params,options,()=>{if(params.items){f.setPlan(params.items[0].price.replace('price_',''));f.subscription.pending_update=f.paymentPending?{expires_at:Math.floor(Date.now()/1000)+3600}:null;f.subscription.latest_invoice.status=f.paymentPending?'open':'paid';}if(params.cancel_at_period_end){f.subscription.cancel_at_period_end=true;f.subscription.cancel_at=item.current_period_end;}return {...structuredClone(f.subscription),latest_invoice:{...f.subscription.latest_invoice,hosted_invoice_url:'https://invoice.stripe.com/i/payment'}};});
+  f.stripe.subscriptions.update=(id,params,options)=>once('subscription',params,options,()=>{
+    if(params.items&&!f.ignoreUpdate){
+      const target=params.items[0].price;
+      if(f.paymentPending){
+        f.subscription.pending_update={expires_at:Math.floor(Date.now()/1000)+3600,subscription_items:[{id:item.id,price:{id:target}}]};
+        Object.assign(f.subscription.latest_invoice,{status:'open',hosted_invoice_url:'https://invoice.stripe.com/i/payment'});
+      }else f.setPlan(target.replace('price_',''));
+    }
+    if(params.cancel_at_period_end){f.subscription.cancel_at_period_end=true;f.subscription.cancel_at=item.current_period_end;}
+    return structuredClone(f.subscription);
+  });
   f.stripe.subscriptionSchedules={create:(params,options)=>once('schedule-create',params,options,()=>{const value={id:'sub_sched_'+(++count),customer:'cus_fixture',subscription:'sub_fixture',livemode:false,current_phase:{start_date:item.current_period_start,end_date:item.current_period_end},phases:[]};schedules.set(value.id,value);f.subscription.schedule=value.id;return value;}),update:(id,params,options)=>once('schedule-update',params,options,()=>{const value={...schedules.get(id),...params};schedules.set(id,value);return value;}),retrieve:async id=>structuredClone(schedules.get(id)),release:(id,params,options)=>once('schedule-release',params,options,()=>{const value=schedules.get(id);f.subscription.schedule=null;return {...value,status:'released'};})};
   return Object.assign(f,{calls,keys,schedules});
 }
@@ -21,8 +32,119 @@ const confirm=(f,q)=>confirmNativeChange(f.db,uid,{action:'native-confirm',quote
 test('native Stripe quote shows exact cents and does not make a financial change',async()=>{
   const f=await nativeFixture();f.subscription.status='active';const {quote}=await preview(f);assert.equal(quote.current.id,'economy');assert.equal(quote.proposed.id,'business');assert.equal(quote.prorationCharge,1950);assert.equal(quote.prorationCredit,950);assert.equal(quote.dueNow,1000);assert.equal(quote.proposed.monthlyCents,3900);assert.equal(f.calls.length,0);
 });
-test('native trial upgrade preserves the original trial and requires explicit confirmation',async()=>{
-  const f=await nativeFixture(),trial=f.subscription.trial_end,{quote}=await preview(f);assert.equal(quote.dueNow,0);assert.equal(quote.nextInvoiceAmount,3900);await rejectCode(()=>confirmNativeChange(f.db,uid,{action:'native-confirm',quoteId:quote.id,confirmed:false},f),'explicit-confirmation-required');assert.equal(f.calls.length,0);await confirm(f,quote);assert.equal(f.subscription.trial_end,trial);assert.equal(f.calls[0].params.trial_end,undefined);assert.equal(f.calls[0].params.payment_behavior,'pending_if_incomplete');assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'business');
+test('Business to First during the existing trial uses the exact selected price with no immediate charge',async()=>{
+  const f=await nativeFixture();
+  f.setPlan('business');
+  await reconcileMembership(f.db,uid,f);
+  const trial=f.subscription.trial_end, {quote}=await preview(f,'first');
+  assert.equal(quote.current.id,'business');
+  assert.equal(quote.proposed.id,'first');
+  assert.equal(quote.dueNow,0);
+  assert.equal(quote.nextInvoiceAmount,5900);
+  assert.equal(f.previewMode,'recurring');
+  assert.deepEqual(f.previewParams,{items:[{id:'si_fixture',price:'price_first',quantity:1}],proration_behavior:'none'});
+  await rejectCode(()=>confirmNativeChange(f.db,uid,{action:'native-confirm',quoteId:quote.id,confirmed:false},f),'explicit-confirmation-required');
+  assert.equal(f.calls.length,0);
+  const {operation}=await confirm(f,quote);
+  assert.equal(operation.status,'confirmed');
+  assert.equal(operation.paymentUrl,null);
+  assert.equal(f.subscription.trial_end,trial);
+  assert.equal(f.subscription.status,'trialing');
+  assert.deepEqual(f.calls[0].params,f.previewParams);
+  const account=await accountSummary(f.db,uid);
+  assert.equal(account.entitlements.plan,'first');
+  assert.equal(account.entitlements.validUntil,new Date(trial*1000).toISOString());
+  const receipt=await claimUpgrade(f.db,uid,f);
+  assert.equal(receipt.upgrade.label,'First Class');
+  assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);
+});
+
+test('trial confirmation refuses an invoice preview that omits the selected renewal',async()=>{
+  const f=await nativeFixture(),createPreview=f.stripe.invoices.createPreview;
+  f.stripe.invoices.createPreview=async params=>{
+    const invoice=await createPreview(params);
+    invoice.lines.data[0].pricing.price_details.price='price_economy';
+    return invoice;
+  };
+  await rejectCode(()=>preview(f),'invoice-preview-requires-portal');
+  assert.equal(f.calls.length,0);
+  assert.equal(f.portalRequests.length,0);
+});
+
+test('a response claiming the target price cannot override the fresh Stripe subscription',async()=>{
+  const f=await nativeFixture();
+  f.ignoreUpdate=true;
+  const update=f.stripe.subscriptions.update;
+  f.stripe.subscriptions.update=async(...args)=>{
+    const response=await update(...args);
+    response.items.data[0].price=f.prices.find(p=>p.id==='price_business');
+    return response;
+  };
+  const {quote}=await preview(f);
+  assert.equal((await confirm(f,quote)).operation.status,'failed');
+  assert.equal((await confirm(f,quote)).operation.status,'failed');
+  assert.equal((await nativeOperationStatus(f.db,uid,f)).operation.status,'failed');
+  assert.equal(f.calls.length,1);
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'economy');
+  assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);
+  assert.equal((await managementSummary(f.db,uid,f)).operationPending,false);
+});
+
+test('a changed trial end does not activate or celebrate the new plan',async()=>{
+  const f=await nativeFixture(),{quote}=await preview(f),update=f.stripe.subscriptions.update;
+  f.stripe.subscriptions.update=async(...args)=>{
+    const response=await update(...args);
+    f.subscription.trial_end-=3600;
+    return response;
+  };
+  assert.equal((await confirm(f,quote)).operation.status,'failed');
+  await reconcileMembership(f.db,uid,f);
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'economy');
+  assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);
+});
+
+test('an unavailable sync remains processing and can recover without another mutation',async()=>{
+  const f=await nativeFixture(),{quote}=await preview(f);
+  const update=f.stripe.subscriptions.update,retrieve=f.stripe.subscriptions.retrieve;
+  f.stripe.subscriptions.update=async(...args)=>{
+    const response=await update(...args);
+    f.stripe.subscriptions.retrieve=async()=>{throw Error('temporary-outage');};
+    return response;
+  };
+  assert.equal((await confirm(f,quote)).operation.status,'processing');
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'economy');
+  assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);
+  await rejectCode(()=>createPortalSession(f.db,uid,{action:'portal',purpose:'change'},f),'billing-operation-pending');
+  assert.equal(f.portalRequests.length,0);
+  f.stripe.subscriptions.retrieve=retrieve;
+  assert.equal((await nativeOperationStatus(f.db,uid,f)).operation.status,'confirmed');
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'business');
+  assert.equal(f.calls.length,1);
+});
+
+test('a restricted-key rejection is visible and the hosted fallback requires a separate request',async()=>{
+  const f=await nativeFixture(),{quote}=await preview(f);
+  f.stripe.subscriptions.update=async()=>{throw Object.assign(Error('Forbidden'),{statusCode:403});};
+  const {operation}=await confirm(f,quote);
+  assert.equal(operation.status,'failed');
+  assert.equal(operation.failure,'native-billing-permission-required');
+  assert.equal(f.portalRequests.length,0);
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'economy');
+  await createPortalSession(f.db,uid,{action:'portal',purpose:'change'},f);
+  assert.equal(f.portalRequests.length,1);
+});
+
+test('native availability is independent of portal availability and transient read failures',async()=>{
+  const f=await nativeFixture();
+  f.config.portalEnabled=false;
+  const initial=await managementSummary(f.db,uid,f);
+  assert.equal(initial.nativeAvailable,true);
+  assert.equal(initial.portalAvailable,false);
+  f.stripe.subscriptions.retrieve=async()=>{throw Error('temporary-outage');};
+  const outage=await managementSummary(f.db,uid,f);
+  assert.equal(outage.nativeAvailable,true);
+  assert.equal(outage.verified,false);
+  assert.equal(f.portalRequests.length,0);
 });
 test('concurrent confirmation and refresh cannot repeat a purchase',async()=>{
   const f=await nativeFixture(),{quote}=await preview(f);const results=await Promise.allSettled([confirm(f,quote),confirm(f,quote),confirm(f,quote)]);assert.ok(results.some(v=>v.status==='fulfilled'));assert.equal(f.calls.filter(c=>c.kind==='subscription').length,1);await confirm(f,quote);assert.equal(f.calls.length,1);
@@ -49,7 +171,7 @@ test('lifetime complimentary membership and platform roles block native financia
   const f=await nativeFixture(),{quote}=await preview(f),grant={source:'complimentary',plan:'first',status:'active',lifetime:true,validUntil:null};f.db.docs.set(f.path+'/entitlements/current',grant);f.db.docs.set('platformAdmins/'+uid,{active:true,role:'super-admin'});await rejectCode(()=>confirm(f,quote),'native-membership-protected');assert.equal(f.calls.length,0);assert.deepEqual(f.db.docs.get(f.path+'/entitlements/current'),grant);assert.equal((await accountSummary(f.db,uid)).superAdmin,true);
 });
 test('upgrade celebrations wait for verification, claim once and never award marketing XP',async()=>{
-  const f=await nativeFixture();f.subscription.status='active';await reconcileMembership(f.db,uid,f);f.db.docs.set(f.path+'/state/accomplishments',{xp:175,achievements:{}});f.paymentPending=true;await confirm(f,(await preview(f)).quote);assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'economy');f.subscription.latest_invoice.status='paid';f.subscription.pending_update=null;await processStripeEvent(f.db,f.makeEvent('evt_upgradepaid'),f);const claims=await Promise.all([claimUpgrade(f.db,uid,f),claimUpgrade(f.db,uid,f)]);assert.equal(claims.filter(c=>c.upgrade).length,1);assert.equal(claims.find(c=>c.upgrade).upgrade.label,'Business Class');assert.equal(f.db.docs.get(f.path+'/state/accomplishments').xp,175);
+  const f=await nativeFixture();f.subscription.status='active';await reconcileMembership(f.db,uid,f);f.db.docs.set(f.path+'/state/accomplishments',{xp:175,achievements:{}});f.paymentPending=true;const {operation}=await confirm(f,(await preview(f)).quote);assert.equal(operation.status,'pending-payment');assert.equal(operation.paymentUrl,'https://invoice.stripe.com/i/payment');assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'economy');f.setPlan('business');f.subscription.latest_invoice.status='paid';f.subscription.pending_update=null;await processStripeEvent(f.db,f.makeEvent('evt_upgradepaid'),f);assert.equal((await nativeOperationStatus(f.db,uid,f)).operation.status,'confirmed');const claims=await Promise.all([claimUpgrade(f.db,uid,f),claimUpgrade(f.db,uid,f)]);assert.equal(claims.filter(c=>c.upgrade).length,1);assert.equal(claims.find(c=>c.upgrade).upgrade.label,'Business Class');assert.equal(f.db.docs.get(f.path+'/state/accomplishments').xp,175);
 });
 test('native invoice lists, details and download URLs remain scoped to the owner',async()=>{
   const f=await nativeFixture();let data=await nativeInvoices(f.db,uid,f);assert.equal(data.invoices.length,1);assert.equal(data.invoices[0].pdf,'https://pay.stripe.com/invoice/test/pdf');data=await nativeInvoices(f.db,uid,{...f,invoiceId:'in_owned'});assert.equal(data.invoice.lines[0].description,'Economy membership');await rejectCode(()=>nativeInvoices(f.db,uid,{...f,invoiceId:'in_foreign'}),'invoice-not-found');await rejectCode(()=>nativeInvoices(f.db,uid,{...f,after:'in_foreign'}),'invoice-not-found');assert.equal(invoiceLink('javascript:alert(1)'),null);assert.equal(invoiceLink('https://attacker.invalid/pdf'),null);

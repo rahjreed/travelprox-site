@@ -31,7 +31,7 @@ export function subscriptionAccess(subscription,session,now=Date.now()){
   const active=!subscription.pause_collection&&(trial||subscription.status==='active'&&paid)&&Number.isSafeInteger(end)&&end*1000>now&&end*1000<=now+40*86400000;
   return {active,validUntil:active?new Date(end*1000).toISOString():null,trialEndsAt:Number.isSafeInteger(subscription.trial_end)?new Date(subscription.trial_end*1000).toISOString():null,subscriptionStatus:subscription.status};
 }
-async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId}={}){
+async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,expectedUpgrade}={}){
   requireSync(config,stripe);const token=randomUUID(),now=Date.now();
   const ctx=await db.runTransaction(async tx=>{
     const ctx=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
@@ -70,9 +70,12 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId}={
       const protectedNow=protectedGrant(latest.grant,latest.record),owned=managed(latest.grant,latest.record),at=new Date().toISOString();
       // A pending upgrade must never grant the higher limits before payment. Keep only the
       // already-paid access window while Stripe still reports an active pending update.
+      const item=subscription.items?.data?.[0],periodEnd=item?.current_period_end||subscription.current_period_end;
+      const native=latest.record.nativeOperation;
+      const trialChanged=native?.trialEnd*1000>now&&native.targetPrice===item?.price?.id&&(subscription.trial_end!==native.trialEnd||subscription.status!=='trialing');
       const hold=owned&&!blocked&&!access.active&&subscription.status==='active'&&!!subscription.pending_update&&latest.grant.status==='active'&&Date.parse(latest.grant.validUntil)>Date.now();
-      let outcome=protectedNow?'protected':blocked?'plan-review-required':hold?'payment-pending':access.active?'active':'inactive';
-      if(!protectedNow&&!hold&&(access.active||owned)){
+      let outcome=protectedNow?'protected':blocked||trialChanged?'plan-review-required':hold?'payment-pending':access.active?'active':'inactive';
+      if(!protectedNow&&!hold&&!trialChanged&&(access.active||owned)){
         const grant={status:access.active?'active':'inactive',source:'subscription',plan:access.active?plan:latest.grant.plan||record.attempt.plan,lifetime:false,billingMode:'test',stripeCustomerId:record.customerId,stripeSubscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,trialEndsAt:access.trialEndsAt,validUntil:access.active?access.validUntil:latest.grant.status==='inactive'?latest.grant.validUntil:at};
         if(Object.entries(grant).some(([key,value])=>latest.grant[key]!==value)){
           const revision=(latest.grant.revision||0)+1;
@@ -80,11 +83,20 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId}={
           tx.set('billingAudit/'+randomUUID(),{workspaceId:ctx.workspaceId,subscriptionId:subscription.id,eventId:event?.id||null,operation:access.active?'activate':'deactivate',revision,mode:'test',at});
         }
       }
-      const item=subscription.items?.data?.[0],periodEnd=item?.current_period_end||subscription.current_period_end;
-      const upgrade=config.nativeEnabled&&owned&&!protectedNow&&access.active&&catalog[plan].monthlyCents>catalog[latest.grant.plan].monthlyCents?{id:randomUUID(),from:latest.grant.plan,to:plan,at}:latest.record.upgradeReceipt||null;
-      tx.set(latest.path+'/billing/test',{...latest.record,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
+      const upgrade=config.nativeEnabled&&owned&&!protectedNow&&!hold&&!trialChanged&&access.active&&catalog[plan].monthlyCents>catalog[latest.grant.plan].monthlyCents?{id:randomUUID(),from:latest.grant.plan,to:plan,at}:latest.record.upgradeReceipt||null;
+      tx.set(latest.path+'/billing/test',{...latest.record,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
       if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
-      return {outcome};
+      if(!expectedUpgrade||!owned||protectedNow||subscription.id!==expectedUpgrade.subscriptionId)return {outcome};
+      const targetPrice=expectedUpgrade.targetPrice;
+      const paymentPending=subscription.pending_update?.subscription_items?.some(p=>p.id===expectedUpgrade.itemId&&objectId(p.price)===targetPrice);
+      const invoice=subscription.latest_invoice;
+      const payable=paymentPending&&invoice?.status==='open'&&invoice.livemode===false&&objectId(invoice.customer)===record.customerId&&objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription)===subscription.id;
+      const priceMatches=item?.id===expectedUpgrade.itemId&&item.price.id===targetPrice;
+      const trialMatches=!expectedUpgrade.trialEnd||subscription.trial_end===expectedUpgrade.trialEnd
+        &&(expectedUpgrade.trialEnd*1000<=now||subscription.status==='trialing');
+      const confirmed=priceMatches&&trialMatches&&outcome==='active'&&!subscription.pending_update;
+      const status=confirmed?'confirmed':paymentPending?'pending-payment':priceMatches&&trialMatches&&subscription.status==='active'&&!blocked?'processing':'failed';
+      return {outcome,upgrade:{status,paymentUrl:payable?invoice.hosted_invoice_url:null}};
     });
   }catch(error){
     if(error.statusCode===403)throw new HttpError(503,'stripe-read-permission-required');

@@ -10,7 +10,7 @@ export function membershipPresentation(m){
   const status=({complimentary:'Complimentary membership',promotion:'Promotional membership',affiliate:'Partner membership',organization:'Organization membership'})[m.source];
   return {status:status|| (m.active?'Active membership':'Membership pending'),description:m.source==='organization'?'Your organization manages this membership.':m.active?'Your membership access is confirmed.':'Your membership is awaiting confirmation.',tone:m.active?'green':'muted'};
 }
-export function renderAccount(main,{account,billing,saveProfile,openPortal,logout,native}){
+export function renderAccount(main,{account,billing,saveProfile,openPortal,logout,native,billingOperation}){
   const m=billing.membership,presentation=membershipPresentation(m),header=main.querySelector('header');main.replaceChildren();if(header)main.append(header);main.classList.add('account-page');
   const el=(tag,text,parent)=>{const node=document.createElement(tag);if(text)node.textContent=text;parent?.append(node);return node;};
   if(header){header.querySelectorAll('[data-plan]').forEach(n=>n.textContent=m.label);if(account.superAdmin&&!header.querySelector('[data-account-admin]')){const admin=el('a','Super Admin',header);admin.href='/super-admin/';admin.className='textlink';admin.dataset.accountAdmin='true';}}
@@ -38,31 +38,56 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
   form.onsubmit=async event=>{event.preventDefault();save.disabled=true;save.textContent='Saving…';feedback.textContent='Saving your profile…';try{const result=await saveProfile(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])));if(result?.profile)account.profile=result.profile;feedback.textContent='Profile saved successfully.';feedback.dataset.tone='success';}catch(error){feedback.textContent=error.message;feedback.dataset.tone='error';}finally{save.disabled=false;save.textContent='Save profile';}};
   const controls=el('section','',columns);controls.className='account-panel';el('h2','Membership & billing',controls);el('p','Billing identity: Callista Digital',controls).className='billing-identity';
   const status=el('p','',controls);status.role='status';status.setAttribute('aria-live','polite');
-  async function portal(purpose,button){button.disabled=true;status.textContent='Opening secure Stripe billing…';try{await openPortal(purpose);}catch(error){status.textContent=({'stripe-read-permission-required':'Secure billing needs an account permission update. Contact support.','test-portal-not-configured':'Billing management is being prepared. Please try again later.'})[error.message]||'Secure billing could not be opened. Please try again.';}finally{button.disabled=false;}}
+  async function portal(purpose,button){button.disabled=true;status.textContent='Opening secure Stripe billing…';try{await openPortal(purpose);}catch(error){status.textContent=({'stripe-read-permission-required':'Secure billing needs an account permission update. Contact support.','billing-operation-pending':'A membership change is still in progress. Refresh its status before making another change.','test-portal-not-configured':'Billing management is being prepared. Please try again later.'})[error.message]||'Secure billing could not be opened. Please try again.';}finally{button.disabled=false;}}
   const button=(label,fn,parent=controls,style='account-secondary')=>{const b=el('button',label,parent);b.type='button';b.className=style;b.onclick=()=>fn(b);return b;};
-  let review;
-  function reviewPlans(){
-    review?.remove();review=el('section','',main);review.className='account-panel account-review';review.tabIndex=-1;el('h2','Review your flight class options',review);
-    const plans=el('div','',review);plans.className='account-plan-grid';
-    for(const p of billing.plans){const item=el('article','',plans);el('h3',p.label,item);el('strong',money(p.monthlyCents)+'/month',item);el('p',p.quizLimit?p.quizLimit+' quizzes · Website, Smart Links and private leads':'Creator tools · Marketing Brief, Prompt Studio and Mr. Prompterson',item);if(p.advancedBranding)el('p','Advanced branding included',item);}
-    el('p','Upgrades apply after payment confirmation. Stripe displays the exact prorated charge, any credit and the effective date before you confirm. Lower-priced plans start at the end of the current period. Your existing trial end date stays the same.',review).className='account-notice';
-    el('p','Your websites, quizzes and leads are kept when you downgrade. Tools outside the new class may be unavailable. New quiz creation follows the new class limit.',review);
-    if(m.scheduleUnavailable)el('p','A change may already be scheduled. Review its exact date in Stripe before making another change.',review);
-    button('Review and choose in Stripe',b=>portal('change',b),review,'account-primary');button('Keep my current membership',()=>{review.remove();review=null;},review);review.focus();review.scrollIntoView({block:'nearest',behavior:'instant'});
-  }
   function retention(){
     const dialog=document.createElement('dialog');dialog.className='retention-dialog';dialog.setAttribute('aria-labelledby','retention-title');const close=el('button','Close',dialog);close.className='retention-close';close.type='button';close.onclick=()=>dialog.close();el('h2','Choose your next flight path',dialog).id='retention-title';
     const alternative=billing.retention.alternatives.at(-1);
-    if(alternative){el('p','Prefer a lighter monthly commitment?',dialog);el('h3',alternative.label+' · '+money(alternative.monthlyCents)+'/month',dialog);el('p','Save '+money(m.monthlyCents-alternative.monthlyCents)+' per month. A lower-priced plan starts at the end of your current period. Review its tool and quiz limits before choosing.',dialog);button('Explore lower-priced memberships',()=>{dialog.close();if(native)native.openPlans();else reviewPlans();},dialog,'account-primary');}
-    else el('p','You are already on our lowest-priced individual membership. You can continue to cancellation below.',dialog);
+    if(alternative&&native){el('p','Prefer a lighter monthly commitment?',dialog);el('h3',alternative.label+' · '+money(alternative.monthlyCents)+'/month',dialog);el('p','Save '+money(m.monthlyCents-alternative.monthlyCents)+' per month. A lower-priced plan starts at the end of your current period. Review its tool and quiz limits before choosing.',dialog);button('Explore lower-priced memberships',()=>{dialog.close();native.openPlans();},dialog,'account-primary');}
+    else if(!alternative)el('p','You are already on our lowest-priced individual membership. You can continue to cancellation below.',dialog);
     el('p','Cancellation takes effect at the end of your applicable subscription period'+(m.nextBillingAt?' — '+dateLabel(m.nextBillingAt):'')+'. Stripe shows the effective date before final confirmation.',dialog);
     button(native?'Review cancellation':'Continue to Stripe cancellation',b=>{if(native){dialog.close();native.openCancel();}else portal('cancel',b);},dialog,'account-secondary');dialog.addEventListener('close',()=>dialog.remove(),{once:true});main.append(dialog);dialog.showModal();
   }
-  if(billing.portalAvailable){
-    const actions=el('div','',controls);actions.className='account-billing-actions';button('Update payment method',b=>portal('payment',b),actions);button('Billing history & invoices',b=>native?native.openHistory():portal('history',b),actions);
-    if(['trialing','active','past_due'].includes(m.subscriptionStatus)){button('Change flight class',()=>native?native.openPlans():reviewPlans(),actions,'account-primary');if(!m.cancellationAt)button('Cancel membership',retention,actions,'account-cancel');}
-    if(native){button('Refresh membership status',()=>native.refresh(),actions);if(billing.operationPending)button('Resume billing change',()=>native.resume(),actions);const fallback=el('details','',controls);el('summary','Hosted Stripe fallback',fallback);button('Stripe billing & invoices',b=>portal('history',b),fallback);button('Stripe membership changes',b=>portal('change',b),fallback);if(!m.cancellationAt)button('Stripe cancellation',b=>portal('cancel',b),fallback);}
-    el('p',native?'Stripe calculates and processes your confirmed changes. Card details remain with Stripe. Sandbox only.':'Payment details and final billing confirmations are handled securely by Stripe. Sandbox only.',controls).className='account-small';
+  if(native||billing.portalAvailable){
+    const actions=el('div','',controls);actions.className='account-billing-actions';
+    const changeable=['trialing','active','past_due'].includes(m.subscriptionStatus);
+    if(billing.portalAvailable)button('Update payment method in Stripe',b=>portal('payment',b),actions);
+    if(native){
+      button('Billing history & invoices',()=>native.openHistory(),actions);
+      if(changeable&&!billing.operationPending&&!m.paymentPending){
+        button('Change flight class',()=>native.openPlans(),actions,'account-primary');
+        if(!m.cancellationAt)button('Cancel membership',retention,actions,'account-cancel');
+      }
+      button('Refresh membership status',()=>native.refresh(),actions);
+      if(billing.operationPending&&(!billingOperation||billingOperation.status==='retry-required'))button('Resume billing change',()=>native.resume(),actions);
+    }else el('p','Native billing is currently unavailable. You can choose a hosted Stripe option below.',controls);
+    if(billing.portalAvailable){
+      const fallback=el('details','',controls);el('summary','Hosted Stripe fallback',fallback);
+      el('p','These options open Stripe. Return to Account to check your verified membership.',fallback);
+      button('Stripe billing & invoices',b=>portal('history',b),fallback);
+      if(changeable&&!billing.operationPending&&!m.paymentPending){
+        button('Manage membership in Stripe',b=>portal('change',b),fallback);
+        if(!m.cancellationAt)button('Stripe cancellation',b=>portal('cancel',b),fallback);
+      }
+    }
+    if(billingOperation){
+      const {status:state,failure,paymentUrl}=billingOperation;
+      const statusText={
+        processing:'Checking Stripe for confirmation. This may take a moment.',
+        'pending-payment':'Stripe is waiting for payment. Your current flight class stays in effect until payment is verified.',
+        'retry-required':'The confirmed change needs to be resumed. Use the Resume billing change button to retry the same request.',
+        failed:failure==='native-billing-permission-required'?'Stripe rejected the change because native billing needs a permission update. You can use the hosted fallback.':'Stripe did not confirm the requested flight class. Check your current membership before requesting another change.',
+        confirmed:billing.verified&&m.active&&m.plan===billingOperation.plan?'Your verified membership is now '+m.label+'.':'Refresh to check your current verified membership.',
+        scheduled:'Your lower-priced flight class is scheduled.',
+        'cancellation-scheduled':'Your cancellation is scheduled.'
+      }[state];
+      if(statusText){
+        const note=el('p',statusText,controls);note.className='account-notice';note.role='status';
+        if(state==='pending-payment'&&paymentUrl){
+          const link=el('a','Open payment in Stripe',controls);link.href=paymentUrl;link.target='_blank';link.rel='noopener noreferrer';link.className='native-invoice-link';
+        }
+      }
+    }
   }else el('p',m.lifetime?'No billing account is required for your complimentary lifetime membership.':billing.unavailable?'Billing confirmation is temporarily unavailable. Your saved work has not been changed.':'This membership is managed outside individual subscription billing.',controls);
   const footer=el('div','',main);footer.className='account-footer';const home=el('a','← Return to dashboard',footer);home.href='/dashboard/';button('Sign out',()=>logout(),footer);
 }

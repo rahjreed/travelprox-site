@@ -37,21 +37,25 @@ export async function managementSummary(db,uid,{config,stripe}={}){
     }catch{scheduleUnavailable=true;}
   }
   const cancellationAt=subscription?(record.cancelAt|| (record.cancelAtPeriodEnd?record.currentPeriodEnd:null)):null;
-  return {membership:{plan,label:plan?billingPlans[plan].label:'Membership',source:grant?.source||'none',active,lifetime,status:grant?.status||'pending',subscriptionStatus:subscription?record.subscriptionStatus:null,trialEndsAt:subscription?grant.trialEndsAt:null,accessUntil:lifetime?null:grant?.validUntil||null,monthlyCents:subscription&&plan?catalog[plan].monthlyCents:null,nextBillingAt:subscription&&!cancellationAt&&['trialing','active'].includes(record.subscriptionStatus)?record.currentPeriodEnd:null,cancellationAt,paymentPending:subscription&&record.paymentPending===true,scheduledChange,scheduleUnavailable},operationPending:subscription&&record.nativeOperation?.status==='executing',nativeAvailable:subscription&&verified&&config.nativeEnabled===true,upgradePending:subscription&&record.upgradeReceipt?.to===plan&&record.upgradeReceipt.id!==record.upgradeCelebratedId,portalAvailable:subscription&&verified&&config.portalEnabled===true,verified,unavailable,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),retention:{...retentionPolicy,alternatives:plan?Object.values(billingPlans).filter(p=>p.monthlyCents<catalog[plan].monthlyCents):[]}};
+  return {membership:{plan,label:plan?billingPlans[plan].label:'Membership',source:grant?.source||'none',active,lifetime,status:grant?.status||'pending',subscriptionStatus:subscription?record.subscriptionStatus:null,trialEndsAt:subscription?grant.trialEndsAt:null,accessUntil:lifetime?null:grant?.validUntil||null,monthlyCents:subscription&&plan?catalog[plan].monthlyCents:null,nextBillingAt:subscription&&!cancellationAt&&['trialing','active'].includes(record.subscriptionStatus)?record.currentPeriodEnd:null,cancellationAt,paymentPending:subscription&&record.paymentPending===true,scheduledChange,scheduleUnavailable},operationPending:subscription&&['executing','submitted'].includes(record.nativeOperation?.status),nativeAvailable:subscription&&config?.nativeEnabled===true,upgradePending:subscription&&record.upgradeReceipt?.to===plan&&record.upgradeReceipt.id!==record.upgradeCelebratedId,portalAvailable:subscription&&verified&&config.portalEnabled===true,verified,unavailable,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),retention:{...retentionPolicy,alternatives:plan?Object.values(billingPlans).filter(p=>p.monthlyCents<catalog[plan].monthlyCents):[]}};
 }
 export async function createPortalSession(db,uid,input,{config,stripe}={}){
   if(!input||Object.keys(input).some(k=>!['action','purpose'].includes(k))||input.action!=='portal'||!['payment','history','change','cancel'].includes(input.purpose))throw new HttpError(400,'invalid-portal-action');
   let ctx=await owner(db,uid);requireManaged(ctx);
-  if(ctx.record.nativeOperation?.status==='executing'&&['change','cancel'].includes(input.purpose))throw new HttpError(409,'billing-operation-pending');
+  const membership=['change','cancel'].includes(input.purpose);
+  const checkPending=record=>{
+    if(membership&&(record.paymentPending||['executing','submitted'].includes(record.nativeOperation?.status)))throw new HttpError(409,'billing-operation-pending');
+  };
+  checkPending(ctx.record);
   if(!config?.portalEnabled||!stripe)throw new HttpError(503,'test-portal-not-configured');
   await reconcileMembership(db,uid,{config,stripe});ctx=await owner(db,uid);requireManaged(ctx);
-  const membership=['change','cancel'].includes(input.purpose);
+  checkPending(ctx.record);
   if(membership&&!['trialing','active','past_due'].includes(ctx.record.subscriptionStatus))throw new HttpError(409,'subscription-management-unavailable');
   const kind=membership?'membership':'billing',id=membership?config.portalConfiguration:config.portalBillingConfiguration;
   const configuration=await stripe.billingPortal.configurations.retrieve(id,membership?{expand:['features.subscription_update.products']}:{});
   const prices=membership?await Promise.all(Object.keys(billingPlans).map(async plan=>{const price=await stripe.prices.retrieve(config.prices[plan],{expand:['product']});validatePrice(price,plan,config.prices[plan]);return price;})):[];
   validatePortalConfiguration(configuration,kind,prices);
-  const latest=await owner(db,uid);requireManaged(latest);
+  const latest=await owner(db,uid);requireManaged(latest);checkPending(latest.record);
   if(latest.record.customerId!==ctx.record.customerId||latest.record.subscriptionId!==ctx.record.subscriptionId)throw new HttpError(409,'portal-state-conflict');
   const flowType={payment:'payment_method_update',change:'subscription_update',cancel:'subscription_cancel'}[input.purpose];
   const flow_data=flowType?{type:flowType,after_completion:{type:'redirect',redirect:{return_url:returnUrl}},...(membership?{[flowType]:{subscription:ctx.record.subscriptionId}}:{})}:null;

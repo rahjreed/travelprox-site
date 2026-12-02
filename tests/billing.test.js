@@ -103,3 +103,11 @@ test('billing missing credentials fails closed and summary never exposes keys or
   const f=await fixture(),disabled=billingConfig({...env,STRIPE_TEST_SECRET_KEY:''});const summary=await billingSummary(f.db,uid,{config:disabled});assert.equal(summary.configured,false);assert.equal(summary.mode,'test');assert.equal(JSON.stringify(summary).includes('SECRET'),false);
   await rejectCode(()=>createCheckout(f.db,uid,{plan:'launch'},{config:disabled}),'test-checkout-not-configured');assert.equal(f.stripe.customersData.size,0);assert.equal(f.db.docs.has(f.path),false);
 });
+
+test('native preview plan changes can run with the hosted portal disabled',()=>{
+  const config=billingConfig({...env,TPX_STRIPE_TEST_SYNC:'true',TPX_STRIPE_TEST_NATIVE:'true'});
+  assert.equal(config.nativeEnabled,true);
+  assert.equal(config.planChangesEnabled,true);
+  assert.equal(config.portalEnabled,false);
+  assert.equal(billingConfig({...env,TPX_STRIPE_TEST_NATIVE:'true'}).nativeEnabled,false);
+});
