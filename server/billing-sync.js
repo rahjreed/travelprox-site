@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
 import {requireWorkspace} from './accounts.js';
 import {sessionFor,validatePrice} from './billing.js';
+import {catalog} from './accounts.js';
 
 export const webhookEvents=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed'];
 const objectId=value=>typeof value==='string'?value:value?.id;
@@ -80,7 +81,8 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId}={
         }
       }
       const item=subscription.items?.data?.[0],periodEnd=item?.current_period_end||subscription.current_period_end;
-      tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
+      const upgrade=config.nativeEnabled&&owned&&!protectedNow&&access.active&&catalog[plan].monthlyCents>catalog[latest.grant.plan].monthlyCents?{id:randomUUID(),from:latest.grant.plan,to:plan,at}:latest.record.upgradeReceipt||null;
+      tx.set(latest.path+'/billing/test',{...latest.record,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
       if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
       return {outcome};
     });
