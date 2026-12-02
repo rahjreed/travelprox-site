@@ -1,0 +1,110 @@
+import {randomUUID} from 'node:crypto';
+import {HttpError} from './http.js';
+import {requireWorkspace} from './accounts.js';
+import {sessionFor,validatePrice} from './billing.js';
+
+export const webhookEvents=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed'];
+const objectId=value=>typeof value==='string'?value:value?.id;
+const managed=(grant,record)=>grant?.source==='subscription'&&grant.billingMode==='test'&&grant.stripeSubscriptionId===record.subscriptionId&&grant.plan===record.attempt.plan;
+const protectedGrant=(grant,record)=>!(grant?.source==='none'&&grant.status==='pending')&&!managed(grant,record);
+const receiptPath=id=>'stripeTestEvents/'+id;
+async function lookup(tx,uid){
+  const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');
+  const {grant}=await requireWorkspace(tx,uid,user.personalWorkspaceId),path='workspaces/'+user.personalWorkspaceId;
+  return {user,grant,workspaceId:user.personalWorkspaceId,path,record:await tx.get(path+'/billing/test')};
+}
+function requireSync(config,stripe){if(!config?.syncEnabled||!stripe)throw new HttpError(503,'test-billing-sync-not-configured');}
+function assertSubscription(subscription,session,ctx,config){
+  const {record}=ctx,plan=record.attempt.plan;
+  if(subscription.livemode!==false||objectId(subscription.customer)!==record.customerId||objectId(session.subscription)!==subscription.id||record.subscriptionId&&record.subscriptionId!==subscription.id||['tpx_app','tpx_workspace','tpx_plan','tpx_attempt'].some(key=>subscription.metadata?.[key]!==session.metadata?.[key]))throw new HttpError(409,'subscription-binding-mismatch');
+  if(subscription.items?.has_more||subscription.items?.data?.length!==1||subscription.items.data[0].quantity!==1||subscription.items.data[0].price?.id!==record.attempt.priceId||record.attempt.priceId!==config.prices[plan])throw new HttpError(409,'subscription-plan-change-blocked');
+  validatePrice(subscription.items.data[0].price,plan,config.prices[plan]);
+}
+export function subscriptionAccess(subscription,session,now=Date.now()){
+  const item=subscription.items.data[0],periodEnd=item.current_period_end||subscription.current_period_end;
+  const invoice=subscription.latest_invoice,paid=invoice&&typeof invoice==='object'&&invoice.livemode===false&&invoice.status==='paid'&&invoice.currency==='usd'&&objectId(invoice.customer)===objectId(subscription.customer)&&objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription)===subscription.id;
+  const trial=subscription.status==='trialing'&&Number.isSafeInteger(subscription.trial_start)&&subscription.trial_start*1000<=now+60000&&Number.isSafeInteger(subscription.trial_end)&&subscription.trial_end>subscription.trial_start&&subscription.trial_end-subscription.trial_start<=7*86400+60&&['paid','no_payment_required'].includes(session.payment_status);
+  const end=trial?Math.min(periodEnd,subscription.trial_end):periodEnd;
+  const active=!subscription.pause_collection&&(trial||subscription.status==='active'&&paid)&&Number.isSafeInteger(end)&&end*1000>now&&end*1000<=now+40*86400000;
+  return {active,validUntil:active?new Date(end*1000).toISOString():null,trialEndsAt:Number.isSafeInteger(subscription.trial_end)?new Date(subscription.trial_end*1000).toISOString():null,subscriptionStatus:subscription.status};
+}
+async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId}={}){
+  requireSync(config,stripe);const token=randomUUID(),now=Date.now();
+  const ctx=await db.runTransaction(async tx=>{
+    const ctx=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
+    if(receipt)return {...ctx,skip:'duplicate'};
+    if(!ctx.record||protectedGrant(ctx.grant,ctx.record))return {...ctx,skip:'protected'};
+    if(ctx.record.syncLease?.expiresAt>now)throw new HttpError(409,'billing-sync-busy');
+    tx.set(ctx.path+'/billing/test',{...ctx.record,syncLease:{token,expiresAt:now+90000}});return ctx;
+  });
+  if(ctx.skip)return {outcome:ctx.skip};
+  try{
+    const account=await stripe.accounts.retrieve();if(account.id!==config.accountId)throw new HttpError(503,'billing-account-mismatch');
+    const {record}=ctx;
+    let session;
+    if(record.sessionId)session=await stripe.checkout.sessions.retrieve(record.sessionId);
+    else{
+      const sessions=await stripe.checkout.sessions.list({customer:record.customerId,limit:100});
+      const matches=sessions.data.filter(s=>s.metadata?.tpx_attempt===record.attempt.id&&s.status==='complete');
+      if(sessions.has_more||matches.length!==1)throw new HttpError(409,'completed-checkout-required');session=matches[0];
+    }
+    sessionFor(session,ctx,record.attempt,record.customerId);
+    if(session.status!=='complete'||!/^sub_[A-Za-z0-9]+$/.test(objectId(session.subscription)||''))throw new HttpError(409,'completed-checkout-required');
+    if(expectedSubscriptionId&&objectId(session.subscription)!==expectedSubscriptionId)throw new HttpError(409,'subscription-binding-mismatch');
+    const customer=await stripe.customers.retrieve(record.customerId);
+    if(customer.deleted||customer.livemode!==false||customer.metadata?.tpx_app!=='travel-pro-x'||customer.metadata?.tpx_workspace!==ctx.workspaceId)throw new HttpError(409,'subscription-binding-mismatch');
+    // Fetch after acquiring the workspace lease. Event payloads and creation times never set access.
+    const subscription=await stripe.subscriptions.retrieve(objectId(session.subscription),{expand:['items.data.price.product']});
+    if(subscription.status==='active'&&typeof subscription.latest_invoice==='string')subscription.latest_invoice=await stripe.invoices.retrieve(subscription.latest_invoice);
+    let access,blocked=false;
+    try{assertSubscription(subscription,session,ctx,config);access=subscriptionAccess(subscription,session);}
+    catch(error){if(!['subscription-plan-change-blocked','billing-price-misconfigured'].includes(error.message))throw error;blocked=true;access={active:false,validUntil:null,trialEndsAt:null,subscriptionStatus:subscription.status};}
+    return await db.runTransaction(async tx=>{
+      const latest=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
+      if(latest.record?.syncLease?.token!==token||latest.record.syncLease.expiresAt<=Date.now())throw new HttpError(409,'billing-sync-conflict');
+      if(latest.record.attempt.id!==record.attempt.id||latest.record.customerId!==record.customerId||latest.record.sessionId&&latest.record.sessionId!==session.id)throw new HttpError(409,'subscription-binding-mismatch');
+      if(receipt){tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null});return {outcome:'duplicate'};}
+      const protectedNow=protectedGrant(latest.grant,latest.record),owned=managed(latest.grant,latest.record),at=new Date().toISOString();
+      let outcome=protectedNow?'protected':blocked?'plan-review-required':access.active?'active':'inactive';
+      if(!protectedNow&&(access.active||owned)){
+        const grant={status:access.active?'active':'inactive',source:'subscription',plan:record.attempt.plan,lifetime:false,billingMode:'test',stripeCustomerId:record.customerId,stripeSubscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,trialEndsAt:access.trialEndsAt,validUntil:access.active?access.validUntil:latest.grant.status==='inactive'?latest.grant.validUntil:at};
+        if(Object.entries(grant).some(([key,value])=>latest.grant[key]!==value)){
+          const revision=(latest.grant.revision||0)+1;
+          tx.set(latest.path+'/entitlements/current',{...grant,revision,schemaVersion:1,updatedAt:at});
+          tx.set('billingAudit/'+randomUUID(),{workspaceId:ctx.workspaceId,subscriptionId:subscription.id,eventId:event?.id||null,operation:access.active?'activate':'deactivate',revision,mode:'test',at});
+        }
+      }
+      tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
+      if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
+      return {outcome};
+    });
+  }catch(error){
+    if(error.statusCode===403)throw new HttpError(503,'stripe-read-permission-required');
+    throw error;
+  }finally{
+    // Also release on Stripe errors so a legitimate retry can recover immediately.
+    await db.runTransaction(async tx=>{const record=await tx.get(ctx.path+'/billing/test');if(record?.syncLease?.token===token)tx.set(ctx.path+'/billing/test',{...record,syncLease:null});});
+  }
+}
+export async function reconcileMembership(db,uid,options){return synchronize(db,uid,options);}
+export async function processStripeEvent(db,event,{config,stripe}={}){
+  requireSync(config,stripe);
+  if(event.livemode!==false||event.account&&event.account!==config.accountId||!/^evt_[A-Za-z0-9]+$/.test(event.id||''))throw new HttpError(400,'invalid-test-stripe-event');
+  if(!webhookEvents.includes(event.type))return {outcome:'ignored'};
+  const duplicate=await db.runTransaction(tx=>tx.get(receiptPath(event.id)));if(duplicate)return {outcome:'duplicate'};
+  const object=event.data?.object;
+  const subscriptionId=event.type.startsWith('customer.subscription.')?object?.id:objectId(object?.subscription)||objectId(object?.parent?.subscription_details?.subscription);
+  if(!/^sub_[A-Za-z0-9]+$/.test(subscriptionId||''))return {outcome:'ignored'};
+  const candidate=await stripe.subscriptions.retrieve(subscriptionId),workspaceId=candidate.metadata?.tpx_workspace;
+  if(candidate.livemode!==false||candidate.metadata?.tpx_app!=='travel-pro-x'||!/^individual-[a-f0-9]{64}$/.test(workspaceId||''))return {outcome:'ignored'};
+  const workspace=await db.runTransaction(tx=>tx.get('workspaces/'+workspaceId));if(!workspace?.ownerUid)return {outcome:'ignored'};
+  return synchronize(db,workspace.ownerUid,{config,stripe,event,expectedSubscriptionId:subscriptionId});
+}
+export async function claimActivation(db,uid){
+  return db.runTransaction(async tx=>{
+    const ctx=await lookup(tx,uid),record=ctx.record,grant=ctx.grant;
+    if(!record?.activatedAt||record.welcomeShownAt||!managed(grant,record)||grant.status!=='active'||!Number.isFinite(Date.parse(grant.validUntil))||Date.parse(grant.validUntil)<=Date.now())return null;
+    tx.set(ctx.path+'/billing/test',{...record,welcomeShownAt:new Date().toISOString()});
+    return {plan:grant.plan,subscriptionStatus:grant.subscriptionStatus,trialEndsAt:grant.trialEndsAt,validUntil:grant.validUntil};
+  });
+}

@@ -68,6 +68,7 @@ export async function accountSummary(db, uid) {
     const entitlements = await effectiveEntitlements(tx,uid,user.personalWorkspaceId);
     const admin = await tx.get('platformAdmins/' + uid);
     const ownerOrgId='org-'+createHash('sha256').update(uid).digest('hex'),ownerOrg=await tx.get('organizations/'+ownerOrgId);
-    return {workspaceId:user.personalWorkspaceId, organizationId:ownerOrg?.ownerUid===uid?ownerOrgId:entitlements.organizationId,profile:{uid:user.uid,name:user.name,email:user.email,company:user.company||'',objective:user.objective||''},superAdmin:admin?.active === true && admin.role === 'super-admin',entitlements,dashboardUrl:entitlements.active ? '/dashboard/' : '/auth/account/'};
+    const billing=await tx.get('workspaces/'+user.personalWorkspaceId+'/billing/test');
+    return {activationPending:entitlements.active&&entitlements.source==='subscription'&&!!billing?.activatedAt&&!billing.welcomeShownAt,workspaceId:user.personalWorkspaceId, organizationId:ownerOrg?.ownerUid===uid?ownerOrgId:entitlements.organizationId,profile:{uid:user.uid,name:user.name,email:user.email,company:user.company||'',objective:user.objective||''},superAdmin:admin?.active === true && admin.role === 'super-admin',entitlements,dashboardUrl:entitlements.active ? '/dashboard/' : '/auth/account/'};
   });
 }

@@ -8,7 +8,7 @@ const app='travel-pro-x',accountId='acct_1UeuTd8c4pFptBOL';
 export function billingConfig(env=process.env){
   const prices=Object.fromEntries(Object.keys(billingPlans).map(id=>[id,env['STRIPE_TEST_PRICE_'+id.toUpperCase()]]));
   const configured=env.VERCEL_ENV==='preview'&&env.TPX_STRIPE_TEST_CHECKOUT==='true'&&env.STRIPE_TEST_ACCOUNT_ID===accountId&&/^(sk|rk)_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY||'')&&Object.values(prices).every(id=>/^price_[A-Za-z0-9]+$/.test(id||''))&&new Set(Object.values(prices)).size===4;
-  return {configured,prices,accountId,key:env.STRIPE_TEST_SECRET_KEY};
+  return {configured,prices,accountId,key:env.STRIPE_TEST_SECRET_KEY,syncEnabled:configured&&env.TPX_STRIPE_TEST_SYNC==='true',webhookSecret:env.STRIPE_TEST_WEBHOOK_SECRET};
 }
 async function context(tx,uid){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');
@@ -21,7 +21,7 @@ export function validatePrice(price,plan,expectedId){
   if(!price||price.id!==expectedId||price.livemode!==false||price.active!==true||price.currency!=='usd'||price.unit_amount!==billingPlans[plan]?.monthlyCents||price.type!=='recurring'||price.billing_scheme!=='per_unit'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.recurring?.usage_type!=='licensed'||price.transform_quantity||price.custom_unit_amount||!price.product||typeof price.product==='string'||price.product.deleted||price.product.active!==true||price.product.livemode!==false||price.product.metadata?.tpx_app!==app||price.product.metadata?.tpx_plan!==plan)throw new HttpError(503,'billing-price-misconfigured');
 }
 const metadata=(ctx,attempt)=>({tpx_app:app,tpx_workspace:ctx.workspaceId,tpx_plan:attempt.plan,tpx_attempt:attempt.id});
-function sessionFor(session,ctx,attempt,customerId){
+export function sessionFor(session,ctx,attempt,customerId){
   if(!session||session.livemode!==false||!/^cs_test_/.test(session.id)||session.mode!=='subscription'||session.customer!==customerId||session.client_reference_id!==ctx.user.uid||Object.entries(metadata(ctx,attempt)).some(([key,value])=>session.metadata?.[key]!==value))throw new HttpError(409,'billing-record-requires-review');
   return session;
 }
@@ -44,7 +44,7 @@ export async function billingSummary(db,uid,{config=billingConfig(),stripe}={}){
     const session=sessionFor(await stripe.checkout.sessions.retrieve(record.sessionId),ctx,record.attempt,record.customerId);
     await remember(db,uid,record.attempt,record.customerId,session);record={...record,status:session.status};
   }
-  return {mode:'test',configured:config.configured,eligible:!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),plans:Object.values(billingPlans),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:false};
+  return {mode:'test',configured:config.configured,eligible:!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),plans:Object.values(billingPlans),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
 }
 export async function createCheckout(db,uid,input,{config=billingConfig(),stripe,now=Date.now()}={}){
   if(!input||Object.keys(input).some(key=>key!=='plan')||!Object.hasOwn(billingPlans,input.plan))throw new HttpError(400,'invalid-billing-plan');

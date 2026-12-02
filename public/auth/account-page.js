@@ -2,6 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase
 import {getAuth,onAuthStateChanged,sendEmailVerification,signOut,reload} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {provisionAndRead} from './account-client.js';
 import {renderBilling} from './billing.js';
+import {showActivation} from './activation.js';
 
 const auth = getAuth(initializeApp({apiKey:'AIzaSyCX68pQOuiP6vzYlkZmzVONFPobDLo7W1U',authDomain:'travel-pro-x-dev.firebaseapp.com',projectId:'travel-pro-x-dev',appId:'1:52799505075:web:fb93763f6399285bcfe6c6'}));
 const $ = id => document.getElementById(id);
@@ -11,6 +12,8 @@ async function render(user) {
   $('identity').textContent = user ? 'Welcome, ' + (user.displayName || user.email) : 'Not signed in.';
   $('verification').textContent = user ? (user.emailVerified ? 'Email verified.' : 'Email verification required.') : '';
   $('resend').disabled = !user || user.emailVerified;
+  $('resend').hidden=user?.emailVerified===true;
+  $('refresh').hidden=user?.emailVerified===true;
   $('refresh').disabled = !user;
   $('logout').disabled = !user;
   $('status').textContent = '';
@@ -20,9 +23,20 @@ async function render(user) {
   try {
     const account = await provisionAndRead(user);
     if (generation !== current) return;
-    if (account.entitlements.active) { location.replace(account.dashboardUrl); return; }
-    $('status').textContent = account.entitlements.active ? 'Your private workspace is ready. Membership: ' + account.entitlements.plan + '.' : 'Your private workspace is ready. Membership activation is pending; no payment has been collected.';
+    if (account.entitlements.active&&!account.activationPending) { location.replace(account.dashboardUrl); return; }
+    try{
+      for(let attempt=0;attempt<3;attempt++){
+        const response=await fetch('/api/billing',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({action:'reconcile'})});
+        const result=await response.json();if(generation!==current)return;
+        if(response.ok&&result.account.entitlements.active){if(result.activation)showActivation(result.activation);else location.replace(result.account.dashboardUrl);return;}
+        if(result.error!=='billing-sync-busy'||attempt===2)break;
+        await new Promise(resolve=>setTimeout(resolve,2000));
+      }
+    }catch{/* Keep the checkpoint available while verified billing confirmation retries. */}
+    if(account.entitlements.active){location.replace(account.dashboardUrl);return;}
+    $('status').textContent = 'Your private workspace is ready. Membership access is awaiting verified billing confirmation.';
     await renderBilling(user,()=>generation===current);
+    if(generation===current){const check=document.createElement('button');check.type='button';check.textContent='Check membership status';check.onclick=()=>render(user);$('billing').append(check);}
   } catch (error) {
     if (generation !== current) return;
     $('status').textContent = error.message === 'email-verification-required' ? 'Verify your email, then refresh your verification status.' : 'Your workspace could not be loaded. Please try refreshing your verification status.';

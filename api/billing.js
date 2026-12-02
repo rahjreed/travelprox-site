@@ -3,12 +3,30 @@ import {authenticate} from '../server/identity.js';
 import {database} from '../server/firestore.js';
 import {billingConfig,billingSummary,createCheckout,billingOrigin} from '../server/billing.js';
 import {stripeClient} from '../server/stripe.js';
+import {processStripeEvent,reconcileMembership,claimActivation} from '../server/billing-sync.js';
+import {rawRequest,verifiedStripeEvent} from '../server/stripe-webhook.js';
+import {accountSummary} from '../server/accounts.js';
+
+export const config={api:{bodyParser:false}};
 
 export const createHandler=({identity=authenticate,connect=database,configuration=billingConfig,client=stripeClient}={})=>endpoint(['GET','POST'],async req=>{
-  const user=await identity(req),config=configuration();
+  const config=configuration();
+  if(req.query?.webhook==='1'){
+    if(req.method!=='POST')throw new HttpError(405,'method-not-allowed');
+    const stripe=client(config),event=verifiedStripeEvent(await rawRequest(req),req.headers['stripe-signature'],config,stripe);
+    const result=await processStripeEvent(await connect(),event,{config,stripe});
+    console.info('TPX sandbox webhook',event.id,result.outcome);return {received:true,...result};
+  }
+  const user=await identity(req);
   if(req.method==='POST'&&req.headers.origin!==billingOrigin)throw new HttpError(403,'billing-origin-denied');
-  const input=req.method==='POST'?body(req,['plan']):null;
+  const payload=req.method==='POST'&&typeof req[Symbol.asyncIterator]==='function'?{body:(await rawRequest(req,4096)).toString('utf8')}:req;
+  const input=req.method==='POST'?body(payload,['plan','action']):null;
   const db=await connect(),stripe=client(config);
+  if(input?.action==='reconcile'){
+    if(Object.keys(input).length!==1)throw new HttpError(400,'unexpected-field');
+    const sync=await reconcileMembership(db,user.uid,{config,stripe}),account=await accountSummary(db,user.uid),activation=await claimActivation(db,user.uid);
+    return {sync:sync.outcome,account,activation};
+  }
   return req.method==='GET'?billingSummary(db,user.uid,{config,stripe}):createCheckout(db,user.uid,input,{config,stripe});
 });
 export default createHandler();
