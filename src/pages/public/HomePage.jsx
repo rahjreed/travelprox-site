@@ -150,7 +150,7 @@ const HomeView = ({ openWaitlist, setView }) => {
               </div>
             </div>)}
           </div>
-          <div className="text-center mt-12"><h3 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter text-slate-950">Stop chasing. <span className="text-amber-600">Start attracting.</span></h3><p className="text-slate-600 font-medium mt-4 max-w-2xl mx-auto">Attract travel customers, develop your business and build lasting relationships with the same simple method. Build your audience with personalized quiz funnels, a private lead dashboard and optional email marketing integration with Kit.</p></div>
+          <div className="text-center mt-12"><h3 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter text-slate-950">Stop chasing. <span className="text-amber-600">Start attracting.</span></h3><p className="text-slate-600 font-medium mt-4 max-w-2xl mx-auto">Attract travel customers, develop your business and build lasting relationships with the same simple method. Build your audience with personalized quiz funnels, a private lead dashboard and optional CSV export for your preferred email marketing provider.</p></div>
         </div>
       </section>
 

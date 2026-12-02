@@ -4,8 +4,8 @@ const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',
 try {
   const account=await ready;window.tpxAccount=account;
   const state=await request();
-  const cache={'tpx-dashboard-demo-v2':{plan:account.entitlements.plan,missions:state.progress.data.missions||[false,false,false]},'tpx-brand-demo-v1':state.website.data,'tpx-quiz-drafts-v1':state.quizzes.data,'tpx-kit-preferences-demo-v1':state.kit.data};
-  const resources={'tpx-brand-demo-v1':'website','tpx-quiz-drafts-v1':'quizzes','tpx-kit-preferences-demo-v1':'kit','tpx-dashboard-demo-v2':'progress'};
+  const cache={'tpx-dashboard-demo-v2':{plan:account.entitlements.plan,missions:state.progress.data.missions||[false,false,false]},'tpx-brand-demo-v1':state.website.data,'tpx-quiz-drafts-v1':state.quizzes.data};
+  const resources={'tpx-brand-demo-v1':'website','tpx-quiz-drafts-v1':'quizzes','tpx-dashboard-demo-v2':'progress'};
   window.tpxMemberStorage={getItem:key=>cache[key]===undefined?null:JSON.stringify(cache[key]),setItem:async(key,value)=>{const resource=resources[key];if(!resource)throw Error('Unsupported member state.');const data=JSON.parse(value);if(resource==='progress')delete data.plan;const saved=await request('/api/member',{action:'save',resource,data,revision:state[resource].revision});state[resource]=saved;cache[key]=JSON.parse(value);window.dispatchEvent(new CustomEvent('tpx:state-saved',{detail:resource}));return saved;}};
   document.querySelectorAll('[data-plan]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · '+(account.entitlements.lifetime?'Lifetime complimentary':'Active'));
   document.querySelectorAll('[data-plan-heading]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · Business Tools');

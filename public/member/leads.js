@@ -1,4 +1,5 @@
 import {request,ready} from './client.js';
+import {leadCsv} from './lead-export.js';
 const $=id=>document.getElementById(id),account=await ready;let rows=[],next='';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const statuses=['New','Contacted','Interested','Follow-up','Converted','Not interested'];
@@ -20,13 +21,5 @@ function render(){
 async function load(){const data=await request('/api/member?action=leads'+(next?'&after='+encodeURIComponent(next):''));rows.push(...data.leads);next=data.next;render();more.hidden=!next;}
 const more=el('button','Load more leads');$('leads').after(more);more.onclick=()=>load().catch(error=>$('message').textContent=error.message);
 for(const id of['search','type','filter'])$(id).oninput=render;
-$('export').onclick=()=>{const keys=['name','email','quiz','result','source','marketingConsent','consentAt','createdAt'],cell=value=>'"'+String(value??'').replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"';const data=[keys.join(','),...rows.filter(row=>row.contactConsent||row.consent?.includes('Email')).map(row=>keys.map(key=>cell(row[key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([data],{type:'text/csv'})),link=el('a');link.href=url;link.download='travelprox-consented-leads.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('export').onclick=()=>{const data=leadCsv(rows);const url=URL.createObjectURL(new Blob([data],{type:'text/csv'})),link=el('a');link.href=url;link.download='travelprox-consented-leads.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 await load();
-const kit=window.tpxMemberStorage.getItem('tpx-kit-preferences-demo-v1');if(kit){const data=JSON.parse(kit);$('kitScope').value=data.scope;$('kitTags').checked=data.tags;}
-$('kitQuizzes').replaceChildren();for(const quiz of JSON.parse(window.tpxMemberStorage.getItem('tpx-quiz-drafts-v1')||'[]')){const option=el('option',quiz.title);option.value=quiz.id;$('kitQuizzes').append(option);}
-$('kitSave').onclick=async()=>{try{const scope=$('kitScope').value;await window.tpxMemberStorage.setItem('tpx-kit-preferences-demo-v1',JSON.stringify({scope,quizIds:scope==='selected'?[...$('kitQuizzes').selectedOptions].map(o=>o.value):[],tags:$('kitTags').checked}));$('kitStatus').textContent='Preferences saved securely. No contacts have been sent to Kit.';}catch(error){$('kitStatus').textContent=error.message;}};
-$('kitStatus').textContent='Kit is optional and separately priced. Account authorization is disabled until the Travel Pro X OAuth app is approved and configured. No contacts are transferred.';
-const connection=await request('/api/kit');
-const connectButton=document.querySelector('#kitSettings button[disabled]');
-if(connectButton){connectButton.disabled=!connection.configured;connectButton.textContent=connection.connected?'Disconnect Kit':connection.configured?'Connect your Kit account':'Kit authorization awaits app configuration';connectButton.onclick=async()=>{try{const result=await request('/api/kit',{action:connection.connected?'disconnect':'connect'});if(result.url){const url=new URL(result.url);if(url.origin!=='https://api.kit.com')throw Error('Invalid authorization destination.');location.assign(result.url);}else location.reload();}catch(error){$('kitStatus').textContent=error.message;}};}
-if(connection.connected)$('kitStatus').textContent='Kit account connected securely. Synchronization remains disabled; no contacts have been transferred.';
