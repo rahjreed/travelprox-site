@@ -15,9 +15,10 @@ export function createNativeBilling({main,billing,call,refresh}){
     el('p',q.current.label+' → '+(q.proposed?.label||'Cancel at period end'),d).className='native-change-title';
     const facts=el('dl','',d);facts.className='native-quote-facts';
     const fact=(label,value)=>{const wrap=el('div','',facts);el('dt',label,wrap);el('dd',value,wrap);};
-    fact('Current monthly price',exactMoney(q.current.monthlyCents)+' / month');fact('Effective date',dateLabel(q.effectiveAt));fact('Prorated charges',exactMoney(q.prorationCharge));fact('Prorated credits',exactMoney(q.prorationCredit));fact('Due now',exactMoney(q.dueNow));fact('New monthly price',q.proposed?exactMoney(q.proposed.monthlyCents)+' / month':'No renewals after cancellation');
+    fact('Current monthly price',exactMoney(q.current.monthlyCents)+' / month');fact('Effective date',dateLabel(q.effectiveAt));fact('Prorated charges',exactMoney(q.prorationCharge));fact('Prorated credits',exactMoney(q.prorationCredit));fact('Due now',exactMoney(q.dueNow));fact(q.retentionOffer?'New regular monthly price':'New monthly price',q.proposed?exactMoney(q.proposed.monthlyCents)+' / month':'No renewals after cancellation');
     if(q.nextInvoiceAmount!==null)fact('Stripe preview of next invoice',exactMoney(q.nextInvoiceAmount));
     if(q.trialEndsAt)fact('Existing trial ends',dateLabel(q.trialEndsAt));
+    if(q.retentionOffer){fact('Preferred monthly fare',exactMoney(q.retentionOffer.discountedMonthlyCents));el('p','Your existing 50% offer runs from '+dateLabel(q.retentionOffer.startsAt)+' until '+dateLabel(q.retentionOffer.endsAt)+'. Regular pricing then resumes. Changing class does not restart the offer.',d).className='account-notice';}
     const current=q.features.current,next=q.features.proposed;
     el('h3','Features and limits',d);
     el('p',next?'Quiz capacity: '+current.funnels+' → '+next.funnels+'. '+(next.funnels?'Website, Smart Marketing Links and private leads are included.':'Launch includes Marketing Brief, Prompt Studio and Mr. Prompterson; business tools are unavailable.')+' '+(next.whiteLabel?'Advanced branding is included.':'Advanced branding is not included.'):'Paid tools become unavailable after your access period ends.',d);
