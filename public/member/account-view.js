@@ -1,4 +1,4 @@
-export const money=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0}).format(cents/100);
+export const money=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2}).format(cents/100);
 export const dateLabel=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(undefined,{dateStyle:'long'}).format(new Date(value)):'Not scheduled';
 export function membershipPresentation(m){
   if(m.lifetime&&m.source==='complimentary')return {status:'Complimentary lifetime',description:'Lifetime access · No payment or renewal required',tone:'gold'};
@@ -19,6 +19,7 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
   const top=el('div','',card);top.className='membership-card-top';el('span','TRAVEL PRO X · FLIGHT CLASS',top).className='eyebrow';const badge=el('span',presentation.status,top);badge.className='membership-badge '+presentation.tone;
   el('h2',m.label,card);el('p',presentation.description,card).className='membership-description';
   if(m.monthlyCents!==null&&m.monthlyCents!==undefined)el('p',money(m.monthlyCents)+' / month'+(m.subscriptionStatus==='trialing'?' after your trial':''),card).className='membership-price';
+  if(billing.retention?.active){const r=billing.retention.active;el('p','Preferred fare: '+money(m.monthlyCents/2)+'/month from '+dateLabel(r.startsAt)+' through '+dateLabel(r.endsAt)+', then '+money(m.monthlyCents)+'/month. Three discounted paid monthly cycles; all flight class features retained.',card).className='account-notice';}
   const dates=el('dl','',card);dates.className='membership-dates';
   const fact=(label,value)=>{const group=el('div','',dates);el('dt',label,group);el('dd',value,group);};
   if(m.lifetime)fact('Membership duration','Lifetime');
@@ -43,6 +44,7 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
   function retention(){
     const dialog=document.createElement('dialog');dialog.className='retention-dialog';dialog.setAttribute('aria-labelledby','retention-title');const close=el('button','Close',dialog);close.className='retention-close';close.type='button';close.onclick=()=>dialog.close();el('h2','Choose your next flight path',dialog).id='retention-title';
     const alternative=billing.retention.alternatives.at(-1);
+    if(native&&billing.retention.offerAvailable){el('h3','Keep your seat at 50% off',dialog);el('p',money(m.monthlyCents/2)+'/month for your next three paid monthly billing cycles, then '+money(m.monthlyCents)+'/month. Keep every current feature. Your free trial stays unchanged. One offer per subscriber.',dialog);button('Review my preferred fare',()=>{dialog.close();native.openRetention();},dialog,'account-primary');}
     if(alternative&&native){el('p','Prefer a lighter monthly commitment?',dialog);el('h3',alternative.label+' · '+money(alternative.monthlyCents)+'/month',dialog);el('p','Save '+money(m.monthlyCents-alternative.monthlyCents)+' per month. A lower-priced plan starts at the end of your current period. Review its tool and quiz limits before choosing.',dialog);button('Explore lower-priced memberships',()=>{dialog.close();native.openPlans();},dialog,'account-primary');}
     else if(!alternative)el('p','You are already on our lowest-priced individual membership. You can continue to cancellation below.',dialog);
     el('p','Cancellation takes effect at the end of your applicable subscription period'+(m.nextBillingAt?' — '+dateLabel(m.nextBillingAt):'')+'. Stripe shows the effective date before final confirmation.',dialog);
@@ -80,6 +82,7 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
         confirmed:billing.verified&&m.active&&m.plan===billingOperation.plan?'Your verified membership is now '+m.label+'.':'Refresh to check your current verified membership.',
         scheduled:'Your lower-priced flight class is scheduled.',
         'cancellation-scheduled':'Your cancellation is scheduled.'
+        ,'retention-confirmed':'Stripe verified your preferred fare: 50% off your next three paid monthly renewals, then regular pricing. Your flight class stays the same.'
       }[state];
       if(statusText){
         const note=el('p',statusText,controls);note.className='account-notice';note.role='status';

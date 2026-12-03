@@ -2,6 +2,7 @@ import {HttpError} from './http.js';
 import {catalog} from './accounts.js';
 import {billingPlans,billingOrigin,validatePrice} from './billing.js';
 import {lookup,managed,reconcileMembership} from './billing-sync.js';
+import {retentionPath} from './billing-retention.js';
 
 const returnUrl=billingOrigin+'/dashboard/account/';
 export const retentionPolicy=Object.freeze({promotionsEnabled:false,automaticDiscounts:false});
@@ -25,6 +26,7 @@ export async function managementSummary(db,uid,{config,stripe}={}){
     catch(error){unavailable=error.message==='stripe-read-permission-required'?'stripe-read-permission-required':'billing-confirmation-unavailable';}
   }
   const {grant,record}=ctx,plan=Object.hasOwn(catalog,grant?.plan)?grant.plan:null,lifetime=grant?.source==='complimentary'&&grant.lifetime===true&&grant.validUntil===null;
+  const redemption=await db.runTransaction(tx=>tx.get(retentionPath(uid)));
   const subscription=managed(grant,record),active=grant?.status==='active'&&(lifetime||Date.parse(grant.validUntil)>Date.now());
   let scheduledChange=null,scheduleUnavailable=false;
   if(subscription&&verified&&record.scheduleId){
@@ -33,11 +35,11 @@ export async function managementSummary(db,uid,{config,stripe}={}){
       if(schedule.livemode!==false||((typeof schedule.subscription==='string'?schedule.subscription:schedule.subscription?.id)!==record.subscriptionId))throw Error('schedule-binding');
       const future=schedule.phases?.filter(p=>p.start_date*1000>=Date.parse(record.currentPeriodEnd)).sort((a,b)=>a.start_date-b.start_date)[0];
       const target=future?.items?.length===1&&future.items[0].quantity===1?Object.keys(config.prices).find(id=>config.prices[id]===(typeof future.items[0].price==='string'?future.items[0].price:future.items[0].price?.id)):null;
-      if(target)scheduledChange={plan:target,effectiveAt:new Date(future.start_date*1000).toISOString()};
+      if(target&&target!==plan)scheduledChange={plan:target,effectiveAt:new Date(future.start_date*1000).toISOString()};
     }catch{scheduleUnavailable=true;}
   }
   const cancellationAt=subscription?(record.cancelAt|| (record.cancelAtPeriodEnd?record.currentPeriodEnd:null)):null;
-  return {membership:{plan,label:plan?billingPlans[plan].label:'Membership',source:grant?.source||'none',active,lifetime,status:grant?.status||'pending',subscriptionStatus:subscription?record.subscriptionStatus:null,trialEndsAt:subscription?grant.trialEndsAt:null,accessUntil:lifetime?null:grant?.validUntil||null,monthlyCents:subscription&&plan?catalog[plan].monthlyCents:null,nextBillingAt:subscription&&!cancellationAt&&['trialing','active'].includes(record.subscriptionStatus)?record.currentPeriodEnd:null,cancellationAt,paymentPending:subscription&&record.paymentPending===true,scheduledChange,scheduleUnavailable},operationPending:subscription&&['executing','submitted'].includes(record.nativeOperation?.status),nativeAvailable:subscription&&config?.nativeEnabled===true,upgradePending:subscription&&record.upgradeReceipt?.to===plan&&record.upgradeReceipt.id!==record.upgradeCelebratedId,portalAvailable:subscription&&verified&&config.portalEnabled===true,verified,unavailable,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),retention:{...retentionPolicy,alternatives:plan?Object.values(billingPlans).filter(p=>p.monthlyCents<catalog[plan].monthlyCents):[]}};
+  return {membership:{plan,label:plan?billingPlans[plan].label:'Membership',source:grant?.source||'none',active,lifetime,status:grant?.status||'pending',subscriptionStatus:subscription?record.subscriptionStatus:null,trialEndsAt:subscription?grant.trialEndsAt:null,accessUntil:lifetime?null:grant?.validUntil||null,monthlyCents:subscription&&plan?catalog[plan].monthlyCents:null,nextBillingAt:subscription&&!cancellationAt&&['trialing','active'].includes(record.subscriptionStatus)?record.currentPeriodEnd:null,cancellationAt,paymentPending:subscription&&record.paymentPending===true,scheduledChange,scheduleUnavailable},operationPending:subscription&&['executing','submitted'].includes(record.nativeOperation?.status),nativeAvailable:subscription&&config?.nativeEnabled===true,upgradePending:subscription&&record.upgradeReceipt?.to===plan&&record.upgradeReceipt.id!==record.upgradeCelebratedId,portalAvailable:subscription&&verified&&config.portalEnabled===true,verified,unavailable,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),retention:{...retentionPolicy,offerAvailable:subscription&&verified&&config.nativeEnabled===true&&!redemption&&['trialing','active'].includes(record.subscriptionStatus)&&!record.scheduleId&&!record.cancelAtPeriodEnd&&!record.paymentPending,redeemed:!!redemption,active:redemption?.status==='redeemed'&&redemption.subscriptionId===record.subscriptionId&&redemption.endsAt*1000>Date.now()?{startsAt:new Date(redemption.startsAt*1000).toISOString(),endsAt:new Date(redemption.endsAt*1000).toISOString(),percentOff:50,cycles:3}:null,alternatives:plan?Object.values(billingPlans).filter(p=>p.monthlyCents<catalog[plan].monthlyCents):[]}};
 }
 export async function createPortalSession(db,uid,input,{config,stripe}={}){
   if(!input||Object.keys(input).some(k=>!['action','purpose'].includes(k))||input.action!=='portal'||!['payment','history','change','cancel'].includes(input.purpose))throw new HttpError(400,'invalid-portal-action');

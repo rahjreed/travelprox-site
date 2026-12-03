@@ -3,12 +3,14 @@ export const exactMoney=(value,currency='usd')=>{const format=new Intl.NumberFor
 export function createNativeBilling({main,billing,call,refresh}){
   const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;parent?.append(n);return n;};
   const messages={'billing-quote-changed':'Your billing details changed. Close this review and request a new quote.','billing-quote-expired':'This quote expired. Close this review and request a fresh Stripe quote.','billing-operation-pending':'An earlier confirmed change is still processing. Use Resume billing change below.','native-billing-permission-required':'Native billing needs a Stripe permission update. The hosted Stripe fallback remains available.','subscription-change-requires-portal':'This subscription needs the hosted Stripe fallback for this change.','invoice-preview-requires-portal':'Stripe needs its hosted fallback to review this invoice.','native-billing-not-configured':'Native billing is being prepared. The hosted fallback remains available.', 'billing-confirmation-unavailable':'Stripe could not verify this subscription right now. Refresh your membership status and try again.'};
+  Object.assign(messages,{'retention-already-redeemed':'This subscriber has already used or accepted the preferred-fare offer. Cancellation and lower-priced classes remain available.','retention-not-configured':'The preferred fare needs a Stripe configuration or Coupons Read permission update. You can still cancel.','retention-unavailable':'A membership change is already scheduled. You can keep that change or continue to cancellation.','retention-verification-pending':'Stripe has not verified the complete offer yet. Resume the same accepted request to check it safely.'});
   const say=error=>messages[error.message]||'Billing could not finish. Retry the same confirmation to avoid creating another operation, or use the hosted fallback after it is resolved.';
   let sequence=0;
   function modal(title){const d=el('dialog','',main);d.className='native-billing-dialog';const h=el('h2',title,d);h.id='native-billing-title-'+(++sequence);d.setAttribute('aria-labelledby',h.id);const close=el('button','Close',d);close.className='native-close account-secondary';close.type='button';close.onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return d;}
   function button(label,fn,parent,style='account-primary'){const b=el('button',label,parent);b.type='button';b.className=style;b.onclick=()=>fn(b);return b;}
   async function loadQuote(kind,plan,b){b.disabled=true;let status=b.parentElement.querySelector('[data-quote-status]');if(!status){status=el('p','',b.parentElement);status.dataset.quoteStatus='true';status.role='status';}status.textContent='Calculating your exact Stripe quote…';try{const result=await call('/api/billing',{action:'native-preview',kind,...(plan?{plan}:{})});b.closest('dialog')?.close();showQuote(result.quote);}catch(error){status.textContent=say(error);}finally{b.disabled=false;}}
   function showQuote(q,resume=false){
+    if(q.kind==='retention'){showRetention(q,resume);return;}
     const d=modal(resume?'Resume your confirmed membership change':'Review membership change');
     el('p',q.current.label+' → '+(q.proposed?.label||'Cancel at period end'),d).className='native-change-title';
     const facts=el('dl','',d);facts.className='native-quote-facts';
@@ -38,6 +40,18 @@ export function createNativeBilling({main,billing,call,refresh}){
       }
     },d);confirm.disabled=true;check.onchange=()=>confirm.disabled=!check.checked;
   }
+  function showRetention(q,resume){
+    const d=modal('Keep your seat · preferred fare');
+    el('h3','50% off '+q.current.label+' for three paid monthly cycles',d);
+    el('p',exactMoney(q.retention.discountedCents)+' / month instead of '+exactMoney(q.current.monthlyCents)+' / month. Your flight class, features and quiz limits stay the same.',d);
+    el('p','Starts '+dateLabel(q.retention.startsAt)+'. Regular '+exactMoney(q.current.monthlyCents)+' / month resumes '+dateLabel(q.retention.endsAt)+'. No charge or credit is created today. One offer per subscriber, including future plan changes or reactivation.',d).className='account-notice';
+    if(q.trialEndsAt)el('p','Your free trial still ends '+dateLabel(q.trialEndsAt)+'. Trial days do not use any discounted billing cycles.',d);
+    el('p','If you change class, the remaining offer stays 50% off that class’s regular monthly price without restarting the three-cycle window. Cancellation remains available.',d);
+    const label=el('label','',d);label.className='native-consent';const check=el('input','',label);check.type='checkbox';check.setAttribute('aria-label','I accept the three-cycle retention offer');el('span','I accept this preferred fare and the return to regular monthly pricing shown above.',label);
+    const status=el('p','',d);status.role='status';
+    const accept=button(resume?'Resume accepted offer':'Accept preferred fare',async b=>{if(!check.checked)return;b.disabled=true;check.disabled=true;status.textContent='Verifying your preferred fare with Stripe…';try{const result=await call('/api/billing',{action:'native-confirm',quoteId:q.id,confirmed:true});d.close();await refresh(result.operation);}catch(error){status.textContent=say(error);check.disabled=false;b.disabled=false;if(['billing-quote-changed','billing-quote-expired'].includes(error.message)){check.checked=false;check.disabled=true;b.disabled=true;button('Refresh offer',fresh=>loadQuote('retention',null,fresh),d,'account-secondary');}}},d);accept.disabled=true;check.onchange=()=>accept.disabled=!check.checked;
+    button('Continue to cancellation',()=>{d.close();openCancel();},d,'account-secondary');
+  }
   function openPlans(){
     const d=modal('Choose your flight class');el('p','Select a class to calculate a Stripe quote. Upgrades apply after verification; lower-priced plans start at period end.',d);
     const grid=el('div','',d);grid.className='account-plan-grid';
@@ -52,5 +66,6 @@ export function createNativeBilling({main,billing,call,refresh}){
     await page();
   }
   async function resume(){try{const result=await call('/api/billing?view=operation');if(result.quote)showQuote(result.quote,true);else await refresh(result.operation);}catch(error){const d=modal('Billing change status');el('p',say(error),d);}}
-  return {openPlans,openCancel,openHistory,resume,refresh:()=>refresh()};
+  const openRetention=()=>{const d=modal('Review your preferred fare');el('p','Keep your flight class at 50% off for your next three paid monthly renewals. Review the exact dates and pricing before accepting.',d);button('Review preferred fare',b=>loadQuote('retention',null,b),d);button('Continue to cancellation',()=>{d.close();openCancel();},d,'account-secondary');};
+  return {openPlans,openCancel,openHistory,openRetention,resume,refresh:()=>refresh()};
 }

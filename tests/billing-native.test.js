@@ -9,10 +9,12 @@ import {accountSummary} from '../server/accounts.js';
 import {createPortalSession,managementSummary} from '../server/billing-portal.js';
 import {createHandler} from '../api/billing.js';
 import {HttpError} from '../server/http.js';
+import {retentionCoupon,retentionPath,retentionWindow,retentionPhases} from '../server/billing-retention.js';
 const rejectCode=(fn,code)=>assert.rejects(fn,e=>e.message===code);
 async function nativeFixture(){
   const f=await portalFixture();f.config.nativeEnabled=true;const item=f.subscription.items.data[0];item.id='si_fixture';item.current_period_start=f.subscription.trial_start;
   const calls=[],keys=new Map(),schedules=new Map();let count=0;
+  f.stripe.coupons={retrieve:async()=>({id:retentionCoupon,livemode:false,valid:true,percent_off:50,duration:'repeating',duration_in_months:3,metadata:{tpx_app:'travel-pro-x',tpx_purpose:'retention-50-three-paid-cycles-v1'}})};
   f.stripe.invoices={createPreview:async params=>{const d=params.subscription_details;f.previewParams=d;f.previewMode=params.preview_mode;if(d.cancel_at_period_end)throw Object.assign(Error('No upcoming invoice'),{code:'invoice_upcoming_none'});const price=f.prices.find(p=>p.id===d.items[0].price),prorate=f.subscription.status==='active'&&d.proration_behavior==='always_invoice';const amounts=prorate?[-950,price.unit_amount/2+ (f.extraAmount||0)]:[price.unit_amount+(f.extraAmount||0)];const total=amounts.reduce((n,v)=>n+v,0);return {id:'upcoming_in_fixture',customer:'cus_fixture',livemode:false,currency:'usd',amount_due:total,total,lines:{data:amounts.map((amount,i)=>({amount,description:'Stripe calculation '+i,pricing:{price_details:{price:price.id}},parent:{subscription_item_details:{proration:prorate}},period:{start:prorate?params.subscription_details.proration_date:f.previewMode==='recurring'?f.subscription.trial_end:item.current_period_end,end:item.current_period_end+2592000}})),has_more:false}};},retrieve:async id=>structuredClone(f.invoiceData.find(i=>i.id===id)),list:async()=>({data:f.invoiceData.filter(i=>i.customer==='cus_fixture').map(i=>structuredClone(i)),has_more:false})};
   f.invoiceData=[{id:'in_owned',customer:'cus_fixture',livemode:false,number:'TPX-001',status:'paid',currency:'usd',created:Math.floor(Date.now()/1000),subtotal:1900,total:1900,amount_paid:1900,amount_due:0,invoice_pdf:'https://pay.stripe.com/invoice/test/pdf',hosted_invoice_url:'https://invoice.stripe.com/i/test',lines:{data:[{description:'Economy membership',amount:1900}],has_more:false}},{id:'in_foreign',customer:'cus_other',livemode:false,currency:'usd',total:5900}];
   async function once(kind,params,options,fn){const key=options.idempotencyKey;if(keys.has(key))return structuredClone(keys.get(key));calls.push({kind,params:structuredClone(params),key});const value=fn();keys.set(key,structuredClone(value));return structuredClone(value);}
@@ -32,6 +34,78 @@ async function nativeFixture(){
 }
 const preview=(f,plan='business')=>previewNativeChange(f.db,uid,{action:'native-preview',kind:'change',plan},f);
 const confirm=(f,q)=>confirmNativeChange(f.db,uid,{action:'native-confirm',quoteId:q.id,confirmed:true},f);
+const retentionPreview=f=>previewNativeChange(f.db,uid,{action:'native-preview',kind:'retention'},f);
+
+for(const plan of ['launch','economy','business','first'])test(plan+' retention needs explicit consent and verifies three future half-price cycles without changing class or trial',async()=>{
+  const f=await nativeFixture();firestoreRoundTrips(f.db);f.setPlan(plan);await reconcileMembership(f.db,uid,f);await claimUpgrade(f.db,uid,f);const trial=f.subscription.trial_end;
+  f.db.docs.set('platformAdmins/'+uid,{active:true,role:'super-admin'});f.db.docs.set(f.path+'/state/accomplishments',{xp:175});
+  const {quote}=await retentionPreview(f);assert.equal(quote.retention.discountedCents,{launch:350,economy:950,business:1950,first:2950}[plan]);assert.equal(quote.retention.cycles,3);assert.equal(quote.retention.startsAt,new Date(trial*1000).toISOString());
+  assert.equal(f.calls.length,0);await rejectCode(()=>confirmNativeChange(f.db,uid,{action:'native-confirm',quoteId:quote.id,confirmed:false},f),'explicit-confirmation-required');
+  assert.equal((await confirm(f,quote)).operation.status,'retention-confirmed');
+  const phases=f.calls.find(c=>c.kind==='schedule-update').params.phases;assert.equal(phases.length,3);assert.deepEqual(phases[0].discounts,[]);assert.equal(phases[0].trial_end,trial);assert.deepEqual(phases[1].discounts,[{coupon:retentionCoupon}]);assert.deepEqual(phases[2].discounts,[]);assert.equal(phases[1].start_date,trial);
+  assert.equal(f.subscription.trial_end,trial);const account=await accountSummary(f.db,uid);assert.equal(account.entitlements.plan,plan);assert.equal(account.superAdmin,true);assert.equal(f.db.docs.get(f.path+'/state/accomplishments').xp,175);assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);
+  await confirm(f,quote);assert.equal(f.calls.filter(c=>c.kind==='schedule-create').length,1);assert.equal(f.db.docs.get(retentionPath(uid)).status,'redeemed');
+});
+
+test('paid retention starts next renewal and restores standard pricing after three monthly cycles including month-end anchors',async()=>{
+  const f=await nativeFixture();f.subscription.status='active';const {quote}=await retentionPreview(f);assert.equal(Date.parse(quote.retention.startsAt)/1000,f.subscription.items.data[0].current_period_end);
+  const sub={billing_cycle_anchor:Date.UTC(2027,0,31)/1000,items:{data:[{current_period_end:Date.UTC(2027,1,28)/1000}]}};
+  const r=retentionWindow(sub);assert.equal(r.endsAt,Date.UTC(2027,4,31)/1000); // Feb/Mar/Apr renewals; regular May renewal.
+  const phases=retentionPhases({kind:'retention',currentPrice:'price_first',targetPrice:'price_first',retention:r},Date.UTC(2027,0,31)/1000);
+  assert.deepEqual(phases.map(p=>p.discounts.length),[0,1,0]);assert.equal(phases[2].start_date,r.endsAt);
+});
+
+test('retention refuses arbitrary discounts, foreign owners, existing promotions and lifetime grants',async()=>{
+  const f=await nativeFixture();for(const extra of [{coupon:'free'},{percentOff:100},{plan:'first'}])await rejectCode(()=>previewNativeChange(f.db,uid,{action:'native-preview',kind:'retention',...extra},f),'invalid-native-change');
+  await rejectCode(()=>previewNativeChange(f.db,'foreign',{action:'native-preview',kind:'retention'},f),'account-not-provisioned');
+  f.subscription.discounts=['di_other'];await rejectCode(()=>retentionPreview(f),'subscription-change-requires-portal');f.subscription.discounts=[];
+  f.stripe.coupons.retrieve=async()=>({id:retentionCoupon,livemode:true,valid:true,percent_off:100});await rejectCode(()=>retentionPreview(f),'retention-not-configured');
+  f.db.docs.set(f.path+'/entitlements/current',{source:'complimentary',plan:'first',status:'active',lifetime:true,validUntil:null});await rejectCode(()=>retentionPreview(f),'native-membership-protected');assert.equal(f.calls.length,0);
+});
+
+test('retention is once per subscriber across changed plans and reactivation, with concurrent redemption protection',async()=>{
+  const f=await nativeFixture(),a=(await retentionPreview(f)).quote,b=(await retentionPreview(f)).quote;
+  await Promise.allSettled([confirm(f,a),confirm(f,b)]);assert.equal(f.calls.filter(c=>c.kind==='schedule-create').length,1);
+  f.setPlan('first');await reconcileMembership(f.db,uid,f);await rejectCode(()=>retentionPreview(f),'retention-already-redeemed');
+  f.db.docs.get(retentionPath(uid)).subscriptionId='sub_previous';f.subscription.schedule=null;
+  await rejectCode(()=>retentionPreview(f),'retention-already-redeemed');
+});
+
+test('unverified schedule never reports retention success and lost responses replay the original operation',async()=>{
+  const f=await nativeFixture(),{quote}=await retentionPreview(f),retrieve=f.stripe.subscriptionSchedules.retrieve;let broken=true;
+  f.stripe.subscriptionSchedules.retrieve=async id=>{const s=await retrieve(id);if(broken&&s.phases.length)s.phases[1].discounts=[];return s;};
+  await rejectCode(()=>confirm(f,quote),'retention-verification-pending');assert.equal(f.db.docs.get(retentionPath(uid)).status,'executing');
+  broken=false;assert.equal((await confirm(f,quote)).operation.status,'retention-confirmed');assert.equal(f.calls.filter(c=>c.kind==='schedule-create').length,1);
+});
+
+test('retention preserves scheduled downgrade options and direct cancellation without a second offer',async()=>{
+  const f=await nativeFixture();f.setPlan('first');await reconcileMembership(f.db,uid,f);await confirm(f,(await retentionPreview(f)).quote);
+  const original=structuredClone(f.db.docs.get(retentionPath(uid)));const {quote}=await preview(f,'economy');assert.equal(quote.kind,'downgrade');await confirm(f,quote);
+  const phases=f.calls.filter(c=>c.kind==='schedule-update').at(-1).params.phases;
+  assert.equal(phases[1].items[0].price,'price_economy');assert.equal(phases[1].start_date,original.startsAt);assert.equal(phases[1].end_date,original.endsAt);assert.deepEqual(phases.at(-1).discounts,[]);
+  const cancel=await previewNativeChange(f.db,uid,{action:'native-preview',kind:'cancel'},f);await confirm(f,cancel.quote);assert.equal(f.subscription.cancel_at_period_end,true);
+});
+
+test('retention survives a verified upgrade without restarting its window or bypassing payment verification',async()=>{
+  const f=await nativeFixture();await confirm(f,(await retentionPreview(f)).quote);const original=f.db.docs.get(retentionPath(uid)),{quote}=await preview(f,'first');
+  assert.equal((await confirm(f,quote)).operation.status,'confirmed');assert.equal(f.db.docs.get(retentionPath(uid)).endsAt,original.endsAt);assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'first');
+});
+test('paid upgrade with retention cannot use a schedule to unlock an unpaid higher class',async()=>{
+  const f=await nativeFixture();f.subscription.status='active';await reconcileMembership(f.db,uid,f);await confirm(f,(await retentionPreview(f)).quote);
+  const before=f.calls.filter(c=>c.kind==='schedule-create').length;f.paymentPending=true;
+  const {quote}=await preview(f,'first');assert.equal((await confirm(f,quote)).operation.status,'pending-payment');
+  assert.equal(f.calls.filter(c=>c.kind==='schedule-create').length,before);assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'economy');
+  f.setPlan('first');f.subscription.pending_update=null;f.subscription.latest_invoice.status='paid';
+  assert.equal((await nativeOperationStatus(f.db,uid,f)).operation.status,'confirmed');assert.equal(f.calls.filter(c=>c.kind==='schedule-create').length,before+1);
+});
+test('ongoing retention reuses the same Stripe discount on downgrade without extending its expiry',async()=>{
+  const f=await nativeFixture();f.setPlan('first');await reconcileMembership(f.db,uid,f);await confirm(f,(await retentionPreview(f)).quote);
+  const ledger=f.db.docs.get(retentionPath(uid));ledger.startsAt=Math.floor(Date.now()/1000)-60;
+  f.subscription.discounts=[{id:'di_retention',source:{coupon:retentionCoupon},end:ledger.endsAt}];
+  const {quote}=await preview(f,'business');await confirm(f,quote);
+  const phases=f.calls.filter(c=>c.kind==='schedule-update').at(-1).params.phases;
+  assert.deepEqual(phases[0].discounts,[{discount:'di_retention'}]);assert.deepEqual(phases[1].discounts,[{discount:'di_retention'}]);assert.equal(phases[1].end_date,ledger.endsAt);assert.deepEqual(phases.at(-1).discounts,[]);
+});
 
 // Firestore map field order is not JavaScript insertion order. Exercise the
 // production codec and a reordered wire response rather than only structuredClone.
