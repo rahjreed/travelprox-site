@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {encode,decode} from '../server/firestore.js';
 import assert from 'node:assert/strict';
 import {portalFixture} from './portal-fixture.js';
 import {uid} from './billing-fixture.js';
@@ -6,6 +7,8 @@ import {previewNativeChange,confirmNativeChange,nativeInvoices,claimUpgrade,nati
 import {reconcileMembership,processStripeEvent} from '../server/billing-sync.js';
 import {accountSummary} from '../server/accounts.js';
 import {createPortalSession,managementSummary} from '../server/billing-portal.js';
+import {createHandler} from '../api/billing.js';
+import {HttpError} from '../server/http.js';
 const rejectCode=(fn,code)=>assert.rejects(fn,e=>e.message===code);
 async function nativeFixture(){
   const f=await portalFixture();f.config.nativeEnabled=true;const item=f.subscription.items.data[0];item.id='si_fixture';item.current_period_start=f.subscription.trial_start;
@@ -29,6 +32,72 @@ async function nativeFixture(){
 }
 const preview=(f,plan='business')=>previewNativeChange(f.db,uid,{action:'native-preview',kind:'change',plan},f);
 const confirm=(f,q)=>confirmNativeChange(f.db,uid,{action:'native-confirm',quoteId:q.id,confirmed:true},f);
+
+// Firestore map field order is not JavaScript insertion order. Exercise the
+// production codec and a reordered wire response rather than only structuredClone.
+function firestoreRoundTrips(db){
+  const sorted=value=>Array.isArray(value)?value.map(sorted):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,sorted(value[k])])):value;
+  const transaction=db.runTransaction.bind(db);
+  db.runTransaction=fn=>transaction(tx=>fn({...tx,get:async path=>{const value=await tx.get(path);return value===null?null:decode(sorted(encode(value)));}}));
+}
+test('Firestore map serialization alone must not invalidate an unchanged trial upgrade quote',async()=>{
+  const f=await nativeFixture();firestoreRoundTrips(f.db);f.setPlan('business');await reconcileMembership(f.db,uid,f);
+  const {quote}=await preview(f,'first');
+  assert.equal((await confirm(f,quote)).operation.status,'confirmed');
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'first');
+});
+
+for(const status of ['trialing','active'])test(status+' upgrade tolerates realistic incidental Stripe changes and Firestore ordering',async()=>{
+  const f=await nativeFixture();firestoreRoundTrips(f.db);f.setPlan('business');f.subscription.status=status;await reconcileMembership(f.db,uid,f);
+  f.db.docs.set(f.path+'/state/accomplishments',{xp:175,achievements:{}});
+  const trial=f.subscription.trial_end,original=f.stripe.invoices.createPreview;let version=0;
+  f.stripe.invoices.createPreview=async params=>{
+    const invoice=await original(params);version++;
+    invoice.id='upcoming_in_generated'+version;invoice.created=1796215000+version;invoice.metadata={request:String(version)};
+    invoice.lines.data.forEach((line,i)=>{line.id='il_generated'+version+i;line.description='First Class '+version;line.metadata={};line.quantity=1;});
+    // Stripe may include zero-cost informational/trial lines with a moving period.
+    invoice.lines.data.push({id:'il_trial'+version,amount:0,description:'Trial period',period:{start:1796215000+version,end:trial},pricing:{price_details:{price:'price_first'}},parent:{subscription_item_details:{proration:false}},quantity:1});
+    if(version%2===0)invoice.lines.data.reverse();
+    return invoice;
+  };
+  const {quote}=await preview(f,'first');
+  f.subscription.latest_invoice.id='in_new_unrelated';f.subscription.default_payment_method={id:'pm_refreshed'};
+  f.subscription.automatic_tax={enabled:false,status:'unrecognized_location',liability:null};
+  const result=await confirm(f,quote);assert.equal(result.operation.status,'confirmed');
+  assert.equal(f.subscription.trial_end,trial);assert.equal(f.calls.length,1);
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'first');
+  assert.equal((await claimUpgrade(f.db,uid,f)).upgrade.label,'First Class');
+  assert.equal((await claimUpgrade(f.db,uid,f)).upgrade,null);
+  assert.equal(f.db.docs.get(f.path+'/state/accomplishments').xp,175);
+  await confirm(f,quote);assert.equal(f.calls.length,1);
+});
+
+for(const field of ['amount','price','period','quantity','tax','trial','collection','schedule'])test('material '+field+' changes still reject the original quote without a mutation',async()=>{
+  const f=await nativeFixture();firestoreRoundTrips(f.db);f.subscription.status='active';const {quote}=await preview(f),original=f.stripe.invoices.createPreview;
+  f.stripe.invoices.createPreview=async params=>{const invoice=await original(params),line=invoice.lines.data[0];if(field==='amount')line.amount++;if(field==='price')line.pricing.price_details.price='price_first';if(field==='period')line.period.end++;if(field==='quantity')line.quantity=2;return invoice;};
+  if(field==='tax')f.subscription.automatic_tax={enabled:true};if(field==='trial')f.subscription.trial_end++;if(field==='collection')f.subscription.collection_method='send_invoice';if(field==='schedule')f.subscription.schedule='sub_sched_external';
+  await rejectCode(()=>confirm(f,quote),'billing-quote-changed');assert.equal(f.calls.length,0);
+});
+
+test('reservation detects a competing operation after validation without submitting to Stripe',async()=>{
+  const f=await nativeFixture(),{quote}=await preview(f),original=f.stripe.invoices.createPreview;
+  f.stripe.invoices.createPreview=async params=>{const invoice=await original(params);f.db.docs.get(f.path+'/billing/test').nativeOperation={quoteId:'other',status:'applied'};return invoice;};
+  await rejectCode(()=>confirm(f,quote),'billing-quote-changed');assert.equal(f.calls.length,0);
+});
+
+test('authenticated billing handler completes quote, confirmation, sync and single celebration through Firestore serialization',async t=>{
+  const f=await nativeFixture();firestoreRoundTrips(f.db);f.setPlan('business');await reconcileMembership(f.db,uid,f);
+  const previous=process.env.VERCEL_ENV;process.env.VERCEL_ENV='preview';t.after(()=>{if(previous===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=previous;});
+  const handler=createHandler({identity:async req=>{if(req.headers.authorization!=='Bearer fixture-verified')throw new HttpError(401,'authentication-required');return {uid};},connect:async()=>f.db,configuration:()=>f.config,client:()=>f.stripe});
+  async function call(body,authorization='Bearer fixture-verified'){const res={setHeader(){},status(code){this.code=code;return this;},json(data){this.data=data;}};await handler({method:'POST',headers:{authorization,origin:'https://preview.travelprox.com'},body},res);return res;}
+  assert.equal((await call({action:'native-preview',kind:'change',plan:'first'},'')).code,401);
+  const reviewed=await call({action:'native-preview',kind:'change',plan:'first'});assert.equal(reviewed.code,200);
+  assert.equal((await call({action:'native-confirm',quoteId:reviewed.data.quote.id,confirmed:false})).code,400);
+  const confirmed=await call({action:'native-confirm',quoteId:reviewed.data.quote.id,confirmed:true});assert.equal(confirmed.code,200);assert.equal(confirmed.data.operation.status,'confirmed');
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'first');
+  assert.equal((await call({action:'claim-upgrade'})).data.upgrade.label,'First Class');
+  assert.equal((await call({action:'claim-upgrade'})).data.upgrade,null);assert.equal(f.calls.length,1);
+});
 test('native Stripe quote shows exact cents and does not make a financial change',async()=>{
   const f=await nativeFixture();f.subscription.status='active';const {quote}=await preview(f);assert.equal(quote.current.id,'economy');assert.equal(quote.proposed.id,'business');assert.equal(quote.prorationCharge,1950);assert.equal(quote.prorationCredit,950);assert.equal(quote.dueNow,1000);assert.equal(quote.proposed.monthlyCents,3900);assert.equal(f.calls.length,0);
 });

@@ -29,7 +29,13 @@ export function createNativeBilling({main,billing,call,refresh}){
     const confirm=button(resume?'Resume confirmed change':'Confirm membership change',async b=>{
       if(!check.checked)return;b.disabled=true;check.disabled=true;status.textContent='Submitting your confirmed change securely…';
       try{const result=await call('/api/billing',{action:'native-confirm',quoteId:q.id,confirmed:true});d.close();await refresh(result.operation);}
-      catch(error){status.textContent=say(error);b.disabled=false;check.disabled=false;}
+      catch(error){
+        const stale=['billing-quote-changed','billing-quote-expired'].includes(error.message);
+        status.textContent=stale?'This quote needs to be refreshed. Review the updated terms and confirm again.':say(error);
+        if(stale){check.checked=false;check.disabled=true;b.disabled=true;
+          const update=button('Refresh quote',async fresh=>{fresh.disabled=true;status.textContent='Refreshing your Stripe quote…';try{const result=await call('/api/billing',{action:'native-preview',kind:q.kind==='cancel'?'cancel':'change',...(q.proposed?{plan:q.proposed.id}:{})});d.close();showQuote(result.quote);}catch(error){status.textContent=say(error);fresh.disabled=false;}},d,'account-secondary');update.focus();
+        }else{b.disabled=false;check.disabled=false;}
+      }
     },d);confirm.disabled=true;check.onchange=()=>confirm.disabled=!check.checked;
   }
   function openPlans(){

@@ -5,7 +5,8 @@ import {billingPlans,sessionFor,validatePrice} from './billing.js';
 import {lookup,managed,assertSubscription,reconcileMembership} from './billing-sync.js';
 
 const id=value=>typeof value==='string'?value:value?.id;
-const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
+const hash=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 const owner=(db,uid)=>db.runTransaction(tx=>lookup(tx,uid));
 const quotePath=(ctx,quoteId)=>ctx.path+'/billingQuotes/'+quoteId;
 const inFlight=operation=>['executing','submitted'].includes(operation?.status);
@@ -14,9 +15,21 @@ function eligible(ctx,config,stripe){
   if(!managed(ctx.grant,ctx.record))throw new HttpError(409,'native-membership-protected');
   if(!config?.nativeEnabled||!stripe)throw new HttpError(503,'native-billing-not-configured');
 }
-export function financialFingerprint(sub){
+function subscriptionTerms(sub){
   const item=sub.items.data[0];
-  return hash({subscription:sub.id,customer:id(sub.customer),status:sub.status,item:item.id,price:item.price.id,quantity:item.quantity,start:item.current_period_start||sub.current_period_start||null,end:item.current_period_end||sub.current_period_end,trialEnd:sub.trial_end||null,cancel:sub.cancel_at_period_end===true,cancelAt:sub.cancel_at||null,schedule:id(sub.schedule)||null,pending:sub.pending_update||null,invoice:id(sub.latest_invoice)||null,paymentMethod:id(sub.default_payment_method)||null,discounts:sub.discounts||[],tax:sub.automatic_tax||null,pause:sub.pause_collection||null});
+  return {subscription:sub.id,customer:id(sub.customer),status:sub.status,item:item.id,price:item.price.id,quantity:item.quantity,start:item.current_period_start||sub.current_period_start||null,end:item.current_period_end||sub.current_period_end,trialEnd:sub.trial_end||null,cancel:sub.cancel_at_period_end===true,cancelAt:sub.cancel_at||null,schedule:id(sub.schedule)||null,pending:!!sub.pending_update,discounts:(sub.discounts||[]).map(id).sort(),taxEnabled:sub.automatic_tax?.enabled===true,taxRates:(sub.default_tax_rates||[]).map(id).sort(),collection:sub.collection_method||'charge_automatically',pause:sub.pause_collection?{behavior:sub.pause_collection.behavior,resumesAt:sub.pause_collection.resumes_at||null}:null};
+}
+export const financialFingerprint=sub=>hash(subscriptionTerms(sub));
+// Compare financial lines as a multiset, not display descriptions, generated
+// preview IDs, map key order or zero-value informational line timestamps.
+export function financialTerms(money){
+  return {amountDue:money.amountDue,total:money.total,currency:money.currency,prorationCharge:money.prorationCharge,prorationCredit:money.prorationCredit,lines:money.lines.filter(l=>l.amount!==0).map(l=>({amount:l.amount,price:l.price,quantity:l.quantity,proration:l.proration,start:l.start,end:l.end})).sort((a,b)=>JSON.stringify(canonical(a)).localeCompare(JSON.stringify(canonical(b))))};
+}
+function changedQuote(check,previous,current){
+  const fields=previous&&current?Object.keys({...previous,...current}).filter(k=>hash(previous[k]??null)!==hash(current[k]??null)):[];
+  // Field names only: never invoice/customer IDs, descriptions, tokens or values.
+  console.warn('TPX native quote rejected',{check,fields});
+  throw new HttpError(409,'billing-quote-changed');
 }
 async function verifiedSubscription(db,uid,config,stripe){
   const ctx=await owner(db,uid);eligible(ctx,config,stripe);
@@ -34,7 +47,7 @@ export function invoiceLink(value){
 function invoiceMoney(invoice){
   if(!invoice)return {amountDue:0,total:0,currency:'usd',prorationCharge:0,prorationCredit:0,lines:[]};
   if(invoice.livemode!==false||invoice.currency!=='usd'||!Number.isSafeInteger(invoice.amount_due)||!Number.isSafeInteger(invoice.total)||invoice.lines?.has_more)throw new HttpError(409,'invoice-preview-requires-portal');
-  const lines=(invoice.lines?.data||[]).map(l=>({amount:l.amount,description:(l.description||'Membership billing').slice(0,250),start:l.period?.start||0,end:l.period?.end||0,price:id(l.pricing?.price_details?.price||l.price)||null,proration:l.parent?.subscription_item_details?.proration===true||l.proration===true}));
+  const lines=(invoice.lines?.data||[]).map(l=>({amount:l.amount,quantity:l.quantity??1,description:(l.description||'Membership billing').slice(0,250),start:l.period?.start||0,end:l.period?.end||0,price:id(l.pricing?.price_details?.price||l.price)||null,proration:l.parent?.subscription_item_details?.proration===true||l.proration===true}));
   if(lines.some(l=>!Number.isSafeInteger(l.amount)))throw new HttpError(409,'invoice-preview-requires-portal');
   return {amountDue:invoice.amount_due,total:invoice.total,currency:invoice.currency,prorationCharge:lines.filter(l=>l.proration&&l.amount>0).reduce((n,l)=>n+l.amount,0),prorationCredit:-lines.filter(l=>l.proration&&l.amount<0).reduce((n,l)=>n+l.amount,0),lines};
 }
@@ -71,6 +84,7 @@ export async function previewNativeChange(db,uid,input,{config,stripe,now=Date.n
   if(!item.id||!Number.isSafeInteger(q.effectiveAt)||q.effectiveAt*1000<now-1000)throw new HttpError(409,'subscription-change-requires-portal');
   if(q.originalScheduleId){const schedule=await stripe.subscriptionSchedules.retrieve(q.originalScheduleId);if(schedule.livemode!==false||id(schedule.subscription)!==sub.id||id(schedule.customer)!==q.customerId)throw new HttpError(409,'subscription-binding-mismatch');}
   try{q.money=await previewMoney(stripe,q);}catch(error){if(error.statusCode===403)throw new HttpError(503,'native-billing-permission-required');throw error;}
+  q.validationVersion=1;q.subscriptionTerms=subscriptionTerms(sub);
   await db.runTransaction(async tx=>{const current=await lookup(tx,uid);eligible(current,config,stripe);if(inFlight(current.record.nativeOperation))throw new HttpError(409,'billing-operation-pending');tx.set(quotePath(current,q.id),q);});
   return {quote:publicQuote(q)};
 }
@@ -126,10 +140,13 @@ export async function confirmNativeChange(db,uid,input,{config,stripe,now=Date.n
   if(q.customerId!==ctx.record.customerId||q.subscriptionId!==ctx.record.subscriptionId)throw new HttpError(409,'subscription-binding-mismatch');
   if(q.result)return recordedOperation(db,uid,q,{config,stripe});
   if(q.status==='quoted'){
-    if(q.kind==='upgrade'&&q.trialEnd&&q.mutationVersion!==2)throw new HttpError(409,'billing-quote-changed');
+    if(q.validationVersion!==1||q.kind==='upgrade'&&q.trialEnd&&q.mutationVersion!==2)changedQuote('quote-version');
     if(q.expiresAt<=now||q.kind==='upgrade'&&q.trialEnd&&q.trialEnd*1000<=now)throw new HttpError(409,'billing-quote-expired');
     const current=await verifiedSubscription(db,uid,config,stripe);ctx=current.ctx;
-    if(financialFingerprint(current.sub)!==q.fingerprint||hash(await previewMoney(stripe,q))!==hash(q.money))throw new HttpError(409,'billing-quote-changed');
+    const terms=subscriptionTerms(current.sub);
+    if(financialFingerprint(current.sub)!==q.fingerprint)changedQuote('subscription',q.subscriptionTerms,terms);
+    const before=financialTerms(q.money),after=financialTerms(await previewMoney(stripe,q));
+    if(hash(before)!==hash(after))changedQuote('invoice-financial-terms',before,after);
   }else if(now-q.startedAt>20*3600000)throw new HttpError(409,'billing-operation-requires-review');
   const token=randomUUID();
   const reserved=await db.runTransaction(async tx=>{
@@ -138,7 +155,7 @@ export async function confirmNativeChange(db,uid,input,{config,stripe,now=Date.n
     const running=current.record.nativeOperation;
     if(inFlight(running)&&running.quoteId!==q.id)throw new HttpError(409,'billing-operation-pending');
     if(running?.status==='executing'&&running.lease?.expiresAt>now)return {pending:true};
-    if(quote.status==='quoted'&&current.record.nativeOperation?.quoteId!==ctx.record.nativeOperation?.quoteId)throw new HttpError(409,'billing-quote-changed');
+    if(quote.status==='quoted'&&current.record.nativeOperation?.quoteId!==ctx.record.nativeOperation?.quoteId)changedQuote('operation-reservation');
     const next={...quote,status:'executing',startedAt:quote.startedAt||now,lease:{token,expiresAt:now+90000}};
     tx.set(quotePath(current,q.id),next);tx.set(current.path+'/billing/test',{...current.record,nativeOperation:{quoteId:q.id,status:'executing',startedAt:next.startedAt,lease:next.lease,...(q.kind==='upgrade'?{targetPrice:q.targetPrice,trialEnd:q.trialEnd||null}:{})}});return {quote:next};
   });
