@@ -3,7 +3,7 @@ import {HttpError} from './http.js';
 import {catalog} from './accounts.js';
 import {billingPlans,sessionFor,validatePrice} from './billing.js';
 import {lookup,managed,assertSubscription,reconcileMembership} from './billing-sync.js';
-import {retentionPath,validateRetentionCoupon,retentionWindow,ownedRetention,applyRetentionSchedule} from './billing-retention.js';
+import {retentionPath,validateRetentionCoupon,retentionWindow,ownedRetention,applyRetentionSchedule,retentionEligible} from './billing-retention.js';
 
 const id=value=>typeof value==='string'?value:value?.id;
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
@@ -83,6 +83,7 @@ export async function previewNativeChange(db,uid,input,{config,stripe,now=Date.n
   if(input.kind==='retention'){
     if(ledger)throw new HttpError(409,'retention-already-redeemed');
     if(sub.schedule||sub.discounts?.length)throw new HttpError(409,'retention-unavailable');
+    if(!await retentionEligible(stripe,config,{customerId:ctx.record.customerId,subscriptionId:sub.id,status:sub.status},now))throw new HttpError(409,'retention-not-eligible');
     await validateRetentionCoupon(stripe);
   }
   const target=input.kind==='cancel'?null:input.kind==='retention'?plan:input.plan;if(input.kind==='change'&&target===plan)throw new HttpError(400,'membership-already-selected');
@@ -163,7 +164,10 @@ export async function confirmNativeChange(db,uid,input,{config,stripe,now=Date.n
     const current=await verifiedSubscription(db,uid,config,stripe);ctx=current.ctx;
     const terms=subscriptionTerms(current.sub);
     if(financialFingerprint(current.sub)!==q.fingerprint)changedQuote('subscription',q.subscriptionTerms,terms);
-    if(q.kind==='retention')await validateRetentionCoupon(stripe);
+    if(q.kind==='retention'){
+      if(!await retentionEligible(stripe,config,{customerId:q.customerId,subscriptionId:q.subscriptionId,status:current.sub.status},now))throw new HttpError(409,'retention-not-eligible');
+      await validateRetentionCoupon(stripe);
+    }
     else {const before=financialTerms(q.money),after=financialTerms(await previewMoney(stripe,q));if(hash(before)!==hash(after))changedQuote('invoice-financial-terms',before,after);}
   }else if(now-q.startedAt>20*3600000)throw new HttpError(409,'billing-operation-requires-review');
   const token=randomUUID();

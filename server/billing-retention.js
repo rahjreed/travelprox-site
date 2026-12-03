@@ -1,7 +1,41 @@
 import {HttpError} from './http.js';
+import {billingPlans,validatePrice} from './billing.js';
 export const retentionCoupon='tpx_retention_50_3_cycles_test_v1';
 export const retentionPath=uid=>'billingRetention/'+uid;
 const id=v=>typeof v==='string'?v:v?.id;
+// Eligibility is evidence from Stripe, never subscription age, a local grant,
+// or an invoice's paid label alone (which can include credits/out-of-band marks).
+export async function retentionEligible(stripe,config,{customerId,subscriptionId,status},now=Date.now()){
+  if(status!=='active'||!stripe?.invoices?.list||!stripe?.invoicePayments?.list)return false;
+  const timestamp=Math.floor(now/1000),prices=new Map();let after;
+  for(let page=0;page<10;page++){
+    const list=await stripe.invoices.list({customer:customerId,subscription:subscriptionId,status:'paid',limit:100,...(after?{starting_after:after}:{})});
+    for(const invoice of list.data){
+      if(invoice.livemode!==false||id(invoice.customer)!==customerId||id(invoice.parent?.subscription_details?.subscription||invoice.subscription)!==subscriptionId||invoice.status!=='paid'||invoice.currency!=='usd'||!['subscription_create','subscription_cycle'].includes(invoice.billing_reason))continue;
+      if(invoice.lines?.has_more!==false||invoice.lines.data.length!==1||invoice.discounts?.length||invoice.total_discount_amounts?.some(d=>d.amount>0)||invoice.starting_balance||invoice.pre_payment_credit_notes_amount||invoice.post_payment_credit_notes_amount||invoice.amount_paid_off_stripe||invoice.paid_out_of_band)continue;
+      const line=invoice.lines.data[0],details=line.parent?.subscription_item_details,period=line.period;
+      const seconds=period?.end-period?.start;
+      if(!Number.isSafeInteger(period?.start)||!Number.isSafeInteger(period?.end)||period.end>timestamp||seconds<28*86400||seconds>31*86400||details?.proration!==false||id(details.subscription)!==subscriptionId||line.proration===true||line.quantity!==1||line.discounts?.length||line.discount_amounts?.some(d=>d.amount>0)||line.pretax_credit_amounts?.length)continue;
+      const priceId=id(line.pricing?.price_details?.price||line.price),plan=Object.keys(config.prices).find(plan=>config.prices[plan]===priceId);
+      if(!plan||line.amount!==billingPlans[plan].monthlyCents||invoice.subtotal!==line.amount||!Number.isSafeInteger(invoice.total)||invoice.total<line.amount||invoice.amount_paid!==invoice.total||invoice.amount_due!==invoice.total||invoice.amount_remaining!==0||!Number.isSafeInteger(invoice.status_transitions?.paid_at)||invoice.status_transitions.paid_at>timestamp)continue;
+      if(!prices.has(priceId)){const price=await stripe.prices.retrieve(priceId,{expand:['product']});validatePrice(price,plan,priceId);prices.set(priceId,price);}
+      const payments=await stripe.invoicePayments.list({invoice:invoice.id,status:'paid',limit:100,expand:['data.payment.payment_intent.latest_charge']});
+      // Unusual multi-page payment histories require review, not assumed payment.
+      if(payments.has_more)continue;
+      let paid=0;const seen=new Set();
+      for(const payment of payments.data){
+        const intent=payment.payment?.payment_intent,charge=intent?.latest_charge;
+        if(payment.status!=='paid'||payment.livemode!==false||payment.currency!=='usd'||id(payment.invoice)!==invoice.id||payment.payment?.type!=='payment_intent'||!Number.isSafeInteger(payment.amount_paid)||payment.amount_paid<=0||typeof intent!=='object'||!intent?.id||seen.has(intent.id))continue;
+        if(intent.status!=='succeeded'||intent.livemode!==false||id(intent.customer)!==customerId||intent.currency!=='usd'||!Number.isSafeInteger(intent.amount_received)||intent.amount_received<payment.amount_paid||typeof charge!=='object'||!charge||charge.livemode!==false||id(charge.customer)!==customerId||id(charge.payment_intent)!==intent.id||charge.currency!=='usd'||charge.status!=='succeeded'||charge.paid!==true||charge.captured!==true||!Number.isSafeInteger(charge.amount_captured)||charge.amount_captured<payment.amount_paid||charge.refunded||charge.amount_refunded!==0||charge.disputed)continue;
+        seen.add(intent.id);paid+=payment.amount_paid;
+      }
+      if(paid===invoice.total)return true;
+    }
+    if(!list.has_more||!list.data.length)return false;
+    const last=list.data.at(-1).id;if(!last||last===after)return false;after=last;
+  }
+  return false;
+}
 export async function validateRetentionCoupon(stripe){
   const c=await stripe.coupons.retrieve(retentionCoupon);
   if(c.id!==retentionCoupon||c.livemode!==false||c.valid!==true||c.percent_off!==50||c.amount_off||c.duration!=='repeating'||c.duration_in_months!==3||c.metadata?.tpx_app!=='travel-pro-x'||c.metadata?.tpx_purpose!=='retention-50-three-paid-cycles-v1')throw new HttpError(503,'retention-not-configured');
