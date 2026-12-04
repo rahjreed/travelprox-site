@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,sendEmailVerification,signOut,reload} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {provisionAndRead} from './account-client.js';
-import {renderBilling} from './billing.js';
+import {renderBilling,appendEnrollmentActions} from './billing.js';
 import {showActivation} from './activation.js';
 
 const auth = getAuth(initializeApp({apiKey:'AIzaSyCX68pQOuiP6vzYlkZmzVONFPobDLo7W1U',authDomain:'travel-pro-x-dev.firebaseapp.com',projectId:'travel-pro-x-dev',appId:'1:52799505075:web:fb93763f6399285bcfe6c6'}));
@@ -35,8 +35,8 @@ async function render(user) {
     }catch{/* Keep the checkpoint available while verified billing confirmation retries. */}
     if(account.entitlements.active){location.replace(account.dashboardUrl);return;}
     $('status').textContent = 'Your private workspace is ready. Membership access is awaiting verified billing confirmation.';
-    await renderBilling(user,()=>generation===current,()=>render(user));
-    if(generation===current){const check=document.createElement('button');check.type='button';check.textContent='Check membership status';check.onclick=()=>render(user);$('billing').append(check);const manage=document.createElement('a');manage.href='/dashboard/account/';manage.textContent='Manage account & billing';manage.className='cta';$('billing').append(manage);}
+    const billingView=await renderBilling(user,()=>generation===current,()=>render(user));
+    if(generation===current)appendEnrollmentActions($('billing'),{onCheck:()=>render(user),canManageBilling:billingView?.canManageBilling===true});
   } catch (error) {
     if (generation !== current) return;
     $('status').textContent = error.message === 'email-verification-required' ? 'Verify your email, then refresh your verification status.' : 'Your workspace could not be loaded. Please try refreshing your verification status.';

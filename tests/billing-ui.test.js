@@ -2,7 +2,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 class Node {
   children=[];dataset={};hidden=false;disabled=false;attrs={};textContent='';classList={add:(...names)=>{this.className=[this.className,...names].join(' ');}};
@@ -14,11 +13,22 @@ class Node {
   remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);}
   showModal(){} focus(){} close(){this.onclose?.();}
   get value(){return this._value??this.children.find(n=>n.tag==='option')?.value??'';}set value(v){this._value=v;}
+  closest(tag){let node=this;while(node){if(node.tag===tag)return node;node=node.parentElement;}return null;}
   querySelector(s){return walk(this).find(n=>s==='[data-payment-manager]'?n.dataset.paymentManager!==undefined:s==='[data-stripe-billing-css]'?n.dataset.stripeBillingCss!==undefined:s==='main'?n.tag==='main':false)||null;}
 }
 const walk=n=>n.children.flatMap(c=>[c,...walk(c)]);
 const text=n=>[n.textContent,...n.children.map(text)].join(' ');
-async function loadModule(file){const source=(await readFile(file,'utf8')).replace("'/billing/stripe-ui.js'",JSON.stringify(pathToFileURL(path.resolve('public/billing/stripe-ui.js')).href));return import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));}
+async function moduleUrl(file){
+  let source=await readFile(file,'utf8');
+  for(const match of [...source.matchAll(/from (['"])([^'"]+)\1/g)]){
+    const target=match[2];if(!target.startsWith('.')&&!target.startsWith('/'))continue;
+    const resolved=target.startsWith('/')?path.resolve('public','.'+target):path.resolve(path.dirname(file),target);
+    source=source.replace(match[0],'from '+JSON.stringify(await moduleUrl(resolved)));
+  }
+  return 'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+}
+async function loadModule(file){return import(await moduleUrl(file));}
+
 function environment(t){
   const before=Object.fromEntries(['document','window','location','history','fetch'].map(k=>[k,globalThis[k]]));
   const main=new Node('main'),host=new Node('div'),head=new Node('head');host.id='billing';main.append(host);
@@ -33,7 +43,7 @@ test('embedded enrollment shows all four fares, mounts secure adapter and only r
   globalThis.fetch=async(url,request)=>{const body=request.body?JSON.parse(request.body):null;if(body)calls.push(body);return {ok:true,json:async()=>body?{mode:'test',ui:'embedded',clientSecret:'cs_test_fixture_secret_scope',publishableKey:'pk_test_Fixture'}:{eligible:true,configured:true,embeddedAvailable:true,plans}};};
   window.Stripe=()=>({initEmbeddedCheckout:async options=>{opts=options;return {mount(selector){assert.equal(selector,'#tpx-embedded-checkout');},destroy(){}};}});
   const {renderBilling}=await loadModule('public/auth/billing.js');await renderBilling({getIdToken:async()=> 'fixture'},()=>true,()=>{verified++;});
-  const select=walk(main).find(n=>n.tag==='select');for(const p of plans){select.value=p.id;select.onchange();assert.ok(text(host).includes(p.label));assert.ok(text(host).includes('$'+(p.monthlyCents/100).toFixed(2)));}
+  const select=walk(main).find(n=>n.tag==='select');for(const p of plans){select.value=p.id;select.onchange();assert.ok(text(host).includes(p.label));assert.ok(text(host).includes('$'+(p.monthlyCents/100).toFixed(2)));if(p.quizLimit)assert.ok(text(host).includes(p.quizLimit+' quiz funnels'));}assert.ok(text(host).includes('exact trial end and first payment date'));assert.ok(!text(host).includes('first payment is expected'));
   walk(main).find(n=>n.tag==='form').onsubmit({preventDefault(){}});await settle();assert.deepEqual(calls,[{plan:'first',ui:'embedded'}]);assert.equal(verified,0);opts.onComplete();assert.equal(verified,1);assert.ok(text(host).includes('Verifying your flight class'));
 });
 test('payment adapter failure leaves old masked method and never calls the TPX default endpoint',async t=>{
@@ -90,4 +100,41 @@ test('TPX-authored billing copy uses natural terminology while technical integra
   for(let i=0;i<sources.length;i++){const literals=sources[i].match(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g)||[];assert.ok(!literals.some(s=>/\bStripe\b/.test(s)),paths[i]);}
   const css=await readFile('public/billing/embedded.css','utf8');assert.match(css,/\.native-billing-dialog \.payment-method-success\{color:#86efac/);
   assert.ok(sources[2].includes('Billing identity: Callista Digital'));assert.ok(sources[0].includes('TPX never receives card numbers or security codes.'));assert.ok(sources[4].includes('Save this replacement as the default for my future membership renewals.'));assert.ok(sources[5].includes('https://js.stripe.com/v3/'));assert.ok(sources[5].includes('window.Stripe(publicKey)'));
+});
+
+
+test('enrollment account link is conditional, meaningful and uses a readable secondary style instead of the blank gold CTA',async t=>{
+  const {host}=environment(t),{appendEnrollmentActions,renderBilling}=await loadModule('public/auth/billing.js');let checks=0;
+  appendEnrollmentActions(host,{onCheck:()=>{checks++;}});assert.equal(walk(host).filter(n=>n.tag==='a').length,0);button(host,'Check membership status').onclick();assert.equal(checks,1);
+  host.replaceChildren();appendEnrollmentActions(host,{onCheck:()=>{},canManageBilling:true});const link=walk(host).find(n=>n.tag==='a');assert.equal(link.textContent,'Manage account & billing');assert.equal(link.href,'/dashboard/account/');assert.equal(link.className,'billing-secondary enrollment-manage-link');assert.ok(!link.className.split(' ').includes('cta'));
+  globalThis.fetch=async()=>({ok:true,json:async()=>({eligible:false,checkout:{status:'complete'}})});
+  assert.equal((await renderBilling({getIdToken:async()=> 'fixture'})).canManageBilling,true);
+  globalThis.fetch=async()=>({ok:true,json:async()=>({eligible:false,checkout:{status:'open'}})});
+  assert.equal((await renderBilling({getIdToken:async()=> 'fixture'})).canManageBilling,false);
+});
+const flightPlans=[['launch','Launch',700,0,false],['economy','Economy',1900,2,false],['business','Business Class',3900,5,true],['first','First Class',5900,10,true]].map(([id,label,monthlyCents,quizLimit,advancedBranding])=>({id,label,monthlyCents,quizLimit,advancedBranding}));
+function downgradeQuote(plan='economy',trial=false){return {id:'verified-quote',kind:'downgrade',current:flightPlans[3],proposed:flightPlans.find(p=>p.id===plan),effectiveAt:'2027-01-14T17:30:00Z',expiresAt:'2027-01-01T17:00:00Z',trialEndsAt:trial?'2027-01-14T17:30:00Z':null,prorationCharge:0,prorationCredit:0,dueNow:0,nextInvoiceAmount:null,currency:'usd',features:{current:{funnels:10,whiteLabel:true,customDomain:true},proposed:{funnels:plan==='launch'?0:2,whiteLabel:false,customDomain:false}}};}
+for(const [plan,trial]of [['economy',false],['launch',true]])test('downgrade review shows both classes, benefits and verified timing for '+plan+(trial?' during trial':''),async t=>{
+  const {main}=environment(t),q=downgradeQuote(plan,trial),requests=[];let confirmed;
+  const {createNativeBilling}=await loadModule('public/member/native-billing.js');const {dateLabel}=await loadModule('public/member/account-view.js');
+  const native=createNativeBilling({main,billing:{membership:{plan:'first'},plans:flightPlans},call:async(url,data)=>{requests.push(data);return data.action==='native-preview'?{quote:q}:{operation:{kind:'downgrade',status:'scheduled',plan,effectiveAt:q.effectiveAt}};},refresh:async op=>{confirmed=op;}});
+  native.openPlans();assert.ok(text(main).includes('2 quiz funnels'));assert.ok(!text(main).includes('2 quizzes'));await button(main,'Review '+q.proposed.label).onclick();
+  const copy=text(main);for(const phrase of ['Current flight class · First Class','Proposed lower flight class · '+q.proposed.label,'10 quiz funnels',q.features.proposed.funnels+' quiz funnels','Advanced branding included','Advanced branding not included','Custom domain included','Custom domain not included','Marketing Brief, Prompt Studio and Mr. Prompterson','Monthly savings',dateLabel(q.effectiveAt),'All existing First Class features remain available','Your existing websites, quiz funnels and leads are retained','only once the downgrade takes effect'])assert.ok(copy.includes(phrase),phrase);
+  assert.ok(copy.includes(plan==='launch'?'$7.00':'$19.00'));assert.ok(copy.includes(plan==='launch'?'$52.00':'$40.00'));assert.ok(!copy.includes('2027-01-01T17:00:00Z'));
+  const check=walk(main).find(n=>n.tag==='input');assert.equal(button(main,'Confirm membership change').disabled,true);check.checked=true;check.onchange();await button(main,'Confirm membership change').onclick();assert.deepEqual(requests.at(-1),{action:'native-confirm',quoteId:q.id,confirmed:true});assert.equal(confirmed.effectiveAt,q.effectiveAt);
+});
+test('Account prominently shows server-scheduled downgrade timing and current-benefit protection after confirmation or refresh',async t=>{
+  const {main}=environment(t),{renderAccount,dateLabel}=await loadModule('public/member/account-view.js');
+  const membership={plan:'first',label:'First Class',source:'subscription',subscriptionStatus:'active',active:true,monthlyCents:5900,nextBillingAt:'2027-02-01T12:00:00Z',accessUntil:'2027-02-01T12:00:00Z'};
+  const effectiveAt='2027-01-14T17:30:00Z',options={account:{profile:{name:'Test',email:'test@example.invalid'}},billing:{membership,plans:flightPlans,retention:{alternatives:[]},portalAvailable:false},saveProfile:async()=>{},logout:()=>{}};
+  for(const viaOperation of [true,false]){
+    const m={...membership,...(!viaOperation?{scheduledChange:{plan:'economy',effectiveAt}}:{})};
+    renderAccount(main,{...options,billing:{...options.billing,membership:m},...(viaOperation?{billingOperation:{kind:'downgrade',status:'scheduled',plan:'economy',effectiveAt}}:{})});
+    const banner=walk(main).find(n=>n.className==='account-scheduled-downgrade');assert.ok(banner);const copy=text(banner);assert.ok(copy.includes('Scheduled downgrade · Economy'));assert.ok(copy.includes('First Class benefits until '+dateLabel(effectiveAt)));assert.ok(copy.includes('$19 / month'));assert.ok(copy.includes('Save $40 / month'));assert.ok(copy.includes('websites, quiz funnels and leads are retained'));assert.ok(!copy.includes(dateLabel(m.nextBillingAt)));
+  }
+  renderAccount(main,{...options,billing:{...options.billing,membership:{...membership,scheduledChange:{plan:'economy',effectiveAt:'unverified'}}}});assert.ok(!walk(main).some(n=>n.className==='account-scheduled-downgrade'));
+});
+test('customer-facing enrollment, comparisons, upgrades and billing copy consistently names quiz funnels without changing capacities',async t=>{
+  environment(t);const files=['public/auth/billing.js','public/member/native-billing.js','public/member/account-view.js','public/member/upgrade.js','src/components/public/MembershipPlans.jsx'];
+  for(const file of files){const source=await readFile(file,'utf8');assert.ok(!/\bquizzes\b|Quiz capacity|quiz limits/.test(source),file);}
 });

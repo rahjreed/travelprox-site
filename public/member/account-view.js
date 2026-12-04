@@ -20,6 +20,15 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
   el('h2',m.label,card);el('p',presentation.description,card).className='membership-description';
   if(m.monthlyCents!==null&&m.monthlyCents!==undefined)el('p',money(m.monthlyCents)+' / month'+(m.subscriptionStatus==='trialing'?' after your trial':''),card).className='membership-price';
   if(billing.retention?.active){const r=billing.retention.active;el('p','Preferred fare: '+money(m.monthlyCents/2)+'/month from '+dateLabel(r.startsAt)+' through '+dateLabel(r.endsAt)+', then '+money(m.monthlyCents)+'/month. Three discounted paid monthly cycles; all flight class features retained.',card).className='account-notice';}
+  const scheduled=m.scheduledChange||(billingOperation?.kind==='downgrade'&&billingOperation.status==='scheduled'?{plan:billingOperation.plan,effectiveAt:billingOperation.effectiveAt}:null);
+  const lower=scheduled&&billing.plans.find(p=>p.id===scheduled.plan);
+  if(m.active&&!m.lifetime&&lower&&lower.monthlyCents<m.monthlyCents&&Number.isFinite(Date.parse(scheduled.effectiveAt))){
+    const notice=el('section','',card);notice.className='account-scheduled-downgrade';notice.setAttribute('aria-label','Scheduled downgrade');
+    el('h3','Scheduled downgrade · '+lower.label,notice);
+    el('p','Enjoy all your current '+m.label+' benefits until '+dateLabel(scheduled.effectiveAt)+'. Your '+lower.label+' membership price and feature limits take effect on that date.',notice);
+    el('p',money(lower.monthlyCents)+' / month'+(billing.retention?.active?' regular price':'')+' · Save '+money(m.monthlyCents-lower.monthlyCents)+' / month'+(billing.retention?.active?' at regular prices':''),notice);
+    el('p','Your websites, quiz funnels and leads are retained, subject to the lower flight class’s feature restrictions once the downgrade takes effect.',notice);
+  }
   const dates=el('dl','',card);dates.className='membership-dates';
   const fact=(label,value)=>{const group=el('div','',dates);el('dt',label,group);el('dd',value,group);};
   if(m.lifetime)fact('Membership duration','Lifetime');
@@ -45,7 +54,7 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
     const dialog=document.createElement('dialog');dialog.className='retention-dialog';dialog.setAttribute('aria-labelledby','retention-title');const close=el('button','Close',dialog);close.className='retention-close';close.type='button';close.onclick=()=>dialog.close();el('h2','Choose your next flight path',dialog).id='retention-title';
     const alternative=billing.retention.alternatives.at(-1);
     if(native&&billing.retention.offerAvailable){el('h3','Keep your seat at 50% off',dialog);el('p',money(m.monthlyCents/2)+'/month for your next three paid monthly billing cycles, then '+money(m.monthlyCents)+'/month. Keep every current feature. Your free trial stays unchanged. One offer per subscriber.',dialog);button('Review my preferred fare',()=>{dialog.close();native.openRetention();},dialog,'account-primary');}
-    if(alternative&&native){el('p','Prefer a lighter monthly commitment?',dialog);el('h3',alternative.label+' · '+money(alternative.monthlyCents)+'/month',dialog);el('p','Save '+money(m.monthlyCents-alternative.monthlyCents)+' per month. A lower-priced plan starts at the end of your current period. Review its tool and quiz limits before choosing.',dialog);button('Explore lower-priced memberships',()=>{dialog.close();native.openPlans();},dialog,'account-primary');}
+    if(alternative&&native){el('p','Prefer a lighter monthly commitment?',dialog);el('h3',alternative.label+' · '+money(alternative.monthlyCents)+'/month',dialog);el('p','Save '+money(m.monthlyCents-alternative.monthlyCents)+' per month. A lower-priced plan starts at the end of your current period. Review its tool and quiz funnel limits before choosing.',dialog);button('Explore lower-priced memberships',()=>{dialog.close();native.openPlans();},dialog,'account-primary');}
     else if(!alternative)el('p','You are already on our lowest-priced individual membership. You can continue to cancellation below.',dialog);
     el('p','Cancellation takes effect at the end of your applicable subscription period'+(m.nextBillingAt?' — '+dateLabel(m.nextBillingAt):'')+'. Your billing review shows the effective date before final confirmation.',dialog);
     button(native?'Review cancellation':'Continue to cancellation',b=>{if(native){dialog.close();native.openCancel();}else portal('cancel',b);},dialog,'account-secondary');dialog.addEventListener('close',()=>dialog.remove(),{once:true});main.append(dialog);dialog.showModal();

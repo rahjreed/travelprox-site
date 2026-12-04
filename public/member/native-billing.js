@@ -21,9 +21,20 @@ export function createNativeBilling({main,billing,call,refresh}){
     if(q.trialEndsAt)fact('Existing trial ends',dateLabel(q.trialEndsAt));
     if(q.retentionOffer){fact('Preferred monthly fare',exactMoney(q.retentionOffer.discountedMonthlyCents));el('p','Your existing 50% offer runs from '+dateLabel(q.retentionOffer.startsAt)+' until '+dateLabel(q.retentionOffer.endsAt)+'. Regular pricing then resumes. Changing class does not restart the offer.',d).className='account-notice';}
     const current=q.features.current,next=q.features.proposed;
-    el('h3','Features and limits',d);
-    el('p',next?'Quiz capacity: '+current.funnels+' → '+next.funnels+'. '+(next.funnels?'Website, Smart Marketing Links and private leads are included.':'Launch includes Marketing Brief, Prompt Studio and Mr. Prompterson; business tools are unavailable.')+' '+(next.whiteLabel?'Advanced branding is included.':'Advanced branding is not included.'):'Paid tools become unavailable after your access period ends.',d);
-    el('p','Your websites, quizzes and leads are retained. Limits apply to the new membership. Your existing trial is not restarted or extended.',d).className='account-notice';
+    if(q.kind==='downgrade'){
+      fact(q.retentionOffer?'Monthly savings (regular price)':'Monthly savings',exactMoney(q.current.monthlyCents-q.proposed.monthlyCents)+' / month');
+      const comparison=el('div','',d);comparison.className='account-plan-grid downgrade-comparison';
+      for(const [title,plan,features]of [['Current flight class',q.current,current],['Proposed lower flight class',q.proposed,next]]){
+        const item=el('article','',comparison);el('h3',title+' · '+plan.label,item);el('p',exactMoney(plan.monthlyCents)+' / month'+(q.retentionOffer?' (regular price)':''),item);
+        const list=el('ul','',item);
+        for(const benefit of ['Marketing Brief, Prompt Studio and Mr. Prompterson',features.funnels+' quiz funnels',features.funnels?'Website, Smart Marketing Links and private lead tools':'Website, Smart Marketing Links and private lead tools are not included',features.whiteLabel?'Advanced branding included':'Advanced branding not included',features.customDomain?'Custom domain included':'Custom domain not included'])el('li',benefit,list);
+      }
+      el('p','Enjoy your current flight class benefits until your next renewal. Your new membership price and feature limits will take effect on '+dateLabel(q.effectiveAt)+'. All existing '+q.current.label+' features remain available until your current billing period or trial ends on that date.',d).className='account-notice downgrade-timing';
+    }else{
+      el('h3','Features and limits',d);
+      el('p',next?'Quiz funnel capacity: '+current.funnels+' → '+next.funnels+'. '+(next.funnels?'Website, Smart Marketing Links and private leads are included.':'Launch includes Marketing Brief, Prompt Studio and Mr. Prompterson; business tools are unavailable.')+' '+(next.whiteLabel?'Advanced branding is included.':'Advanced branding is not included.'):'Paid tools become unavailable after your access period ends.',d);
+    }
+    el('p',q.kind==='downgrade'?'Your existing websites, quiz funnels and leads are retained. Lower flight class feature restrictions apply only once the downgrade takes effect. Your existing trial is not restarted or extended.':'Your websites, quiz funnels and leads are retained. Limits apply to the new membership. Your existing trial is not restarted or extended.',d).className='account-notice';
     if(q.replacesScheduledChange)el('p','This replaces the membership change currently scheduled for your membership.',d).className='account-notice';
     if(q.lines?.length){const details=el('details','',d);el('summary','Invoice calculation',details);for(const line of q.lines)el('p',line.description+' · '+exactMoney(line.amount,q.currency),details);}
     if(!resume)el('p','Quote valid until '+new Date(q.expiresAt).toLocaleTimeString()+'. No change is made until you confirm.',d).className='account-small';
@@ -45,7 +56,7 @@ export function createNativeBilling({main,billing,call,refresh}){
   function showRetention(q,resume){
     const d=modal('Keep your seat · preferred fare');
     el('h3','50% off '+q.current.label+' for three paid monthly cycles',d);
-    el('p',exactMoney(q.retention.discountedCents)+' / month instead of '+exactMoney(q.current.monthlyCents)+' / month. Your flight class, features and quiz limits stay the same.',d);
+    el('p',exactMoney(q.retention.discountedCents)+' / month instead of '+exactMoney(q.current.monthlyCents)+' / month. Your flight class, features and quiz funnel limits stay the same.',d);
     el('p','Starts '+dateLabel(q.retention.startsAt)+'. Regular '+exactMoney(q.current.monthlyCents)+' / month resumes '+dateLabel(q.retention.endsAt)+'. No charge or credit is created today. One offer per subscriber, including future plan changes or reactivation.',d).className='account-notice';
     if(q.trialEndsAt)el('p','Your free trial still ends '+dateLabel(q.trialEndsAt)+'. Trial days do not use any discounted billing cycles.',d);
     el('p','If you change class, the remaining offer stays 50% off that class’s regular monthly price without restarting the three-cycle window. Cancellation remains available.',d);
@@ -57,7 +68,7 @@ export function createNativeBilling({main,billing,call,refresh}){
   function openPlans(){
     const d=modal('Choose your flight class');el('p','Select a class to calculate a billing quote. Upgrades apply after verification; lower-priced plans start at period end.',d);
     const grid=el('div','',d);grid.className='account-plan-grid';
-    for(const p of billing.plans){const item=el('article','',grid);el('h3',p.label,item);el('strong',exactMoney(p.monthlyCents)+'/month',item);el('p',p.quizLimit?p.quizLimit+' quizzes · Website, Smart Links and private leads':'Marketing Brief, Prompt Studio and Mr. Prompterson',item);if(p.advancedBranding)el('p','Advanced branding',item);if(p.id===billing.membership.plan)el('p','Current flight class',item);else button('Review '+p.label,b=>loadQuote('change',p.id,b),item);}
+    for(const p of billing.plans){const item=el('article','',grid);el('h3',p.label,item);el('strong',exactMoney(p.monthlyCents)+'/month',item);el('p',p.quizLimit?p.quizLimit+' quiz funnels · Website, Smart Links and private leads':'Marketing Brief, Prompt Studio and Mr. Prompterson',item);if(p.advancedBranding)el('p','Advanced branding',item);if(p.id===billing.membership.plan)el('p','Current flight class',item);else button('Review '+p.label,b=>loadQuote('change',p.id,b),item);}
   }
   const openCancel=()=>{const d=modal('Review period-end cancellation');el('p','Cancellation remains available without accepting a retention offer. Review your billing details before confirming.',d);button('Calculate cancellation quote',b=>loadQuote('cancel',null,b),d);};
   async function openHistory(){

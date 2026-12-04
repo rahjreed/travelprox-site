@@ -1,4 +1,4 @@
-import {stripeClient,billingStyles,money,date} from '/billing/stripe-ui.js';
+import {stripeClient,billingStyles,money} from '/billing/stripe-ui.js';
 export async function renderBilling(user,isCurrent=()=>true,onComplete=()=>location.reload()){
   const host=document.getElementById('billing');host.tpxCheckoutDestroy?.();host.replaceChildren();host.hidden=true;billingStyles();document.querySelector('main')?.classList.add('phase3c-enrollment');
   const call=async data=>{const response=await fetch('/api/billing',{method:data?'POST':'GET',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const result=await response.json();if(!response.ok)throw Error(result.error||'checkout-unavailable');return result;};
@@ -7,13 +7,13 @@ export async function renderBilling(user,isCurrent=()=>true,onComplete=()=>locat
   try{
     const state=await call();if(!isCurrent()||disposed)return;host.hidden=false;add('h2','Book your flight class');add('p','Callista Digital · Travel Pro X · Sandbox');
     const status=add('p','');status.role='status';status.className='billing-feedback';status.setAttribute('aria-live','polite');
-    if(!state.eligible){status.textContent=state.checkout?.status==='complete'?'Checkout is complete. We are verifying your membership. Use Check membership status to retry verification.':'Your existing membership is protected. A second subscription cannot be started here.';return;}
+    if(!state.eligible){status.textContent=state.checkout?.status==='complete'?'Checkout is complete. We are verifying your membership. Use Check membership status to retry verification.':'Your existing membership is protected. A second subscription cannot be started here.';return {canManageBilling:state.checkout?.status==='complete'};}
     if(!state.configured){status.textContent='Sandbox checkout is temporarily unavailable. No payment has been collected.';return;}
     const form=add('form'),label=add('label','Choose your flight class',form),select=add('select','',label);select.name='plan';
     for(const p of state.plans){const option=add('option',p.label+' · '+money(p.monthlyCents)+'/month',select);option.value=p.id;}
     const preferred=new URLSearchParams(location.search).get('plan');if(state.plans.some(p=>p.id===preferred))select.value=preferred;
     if(state.checkout&&['preparing','open'].includes(state.checkout.status)){select.value=state.checkout.plan;select.disabled=true;}
-    const card=add('article','',form);card.className='flight-booking-card';function summary(){card.replaceChildren();const p=state.plans.find(p=>p.id===select.value);add('h3',p.label,card);add('p','Seven days free · then '+money(p.monthlyCents)+'/month',card).className='flight-fare';add('p','If you finish checkout today, first payment is expected '+date(Date.now()+7*86400000)+'. Your billing confirmation shows the exact trial end when your subscription starts. Renews monthly until canceled.',card);const list=add('ul','',card);for(const text of ['Marketing Brief, Prompt Studio and Mr. Prompterson',...(p.quizLimit?[p.quizLimit+' quizzes, website tools, Smart Links and private leads']:[]),...(p.advancedBranding?['Advanced branding']:[])])add('li',text,list);}summary();select.onchange=summary;
+    const card=add('article','',form);card.className='flight-booking-card';function summary(){card.replaceChildren();const p=state.plans.find(p=>p.id===select.value);add('h3',p.label,card);add('p','Seven days free · then '+money(p.monthlyCents)+'/month',card).className='flight-fare';add('p','Your billing confirmation will show your exact trial end and first payment date when your subscription starts. Renews monthly until canceled.',card);const list=add('ul','',card);for(const text of ['Marketing Brief, Prompt Studio and Mr. Prompterson',...(p.quizLimit?[p.quizLimit+' quiz funnels, website tools, Smart Links and private leads']:[]),...(p.advancedBranding?['Advanced branding']:[])])add('li',text,list);}summary();select.onchange=summary;
     const proceed=add('button',state.embeddedAvailable?'Continue to secure checkout':'Open secure checkout',form);proceed.type='submit';proceed.className='billing-primary';
     const mount=add('div');mount.className='stripe-mount';mount.hidden=true;mount.id='tpx-embedded-checkout';
     add('p','Payment information goes directly to our secure payment processor. TPX never receives card numbers or security codes. Membership activates only after server verification. Additional bank authentication may open a secure redirect.').className='billing-secure-note';
@@ -30,4 +30,11 @@ export async function renderBilling(user,isCurrent=()=>true,onComplete=()=>locat
     }
     form.onsubmit=e=>{e.preventDefault();void start(state.embeddedAvailable?'embedded':'hosted');};fallback.onclick=()=>{checkout?.destroy();checkout=null;mount.hidden=true;void start('hosted');};
   }catch{if(isCurrent()&&!disposed){host.hidden=false;host.textContent='Sandbox checkout is temporarily unavailable. Your membership has not changed.';}}
+}
+
+export function appendEnrollmentActions(host,{onCheck,canManageBilling=false}){
+  const check=document.createElement('button');check.type='button';check.textContent='Check membership status';check.onclick=onCheck;host.append(check);
+  // This is an account-navigation link, not a placeholder booking CTA. Pending
+  // enrollments do not yet have completed checkout to manage.
+  if(canManageBilling){const manage=document.createElement('a');manage.href='/dashboard/account/';manage.textContent='Manage account & billing';manage.className='billing-secondary enrollment-manage-link';host.append(manage);}
 }
