@@ -53,7 +53,8 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
   if(native||billing.portalAvailable){
     const actions=el('div','',controls);actions.className='account-billing-actions';
     const changeable=['trialing','active','past_due'].includes(m.subscriptionStatus);
-    if(billing.portalAvailable)button('Update payment method in Stripe',b=>portal('payment',b),actions);
+    if(native&&billing.paymentElementsAvailable)button('Manage payment method',()=>native.openPayment(),actions);
+    else if(billing.portalAvailable)button('Update payment method in Stripe',b=>portal('payment',b),actions);
     if(native){
       button('Billing history & invoices',()=>native.openHistory(),actions);
       if(changeable&&!billing.operationPending&&!m.paymentPending){
@@ -67,6 +68,7 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
       const fallback=el('details','',controls);el('summary','Hosted Stripe fallback',fallback);
       el('p','These options open Stripe. Return to Account to check your verified membership.',fallback);
       button('Stripe billing & invoices',b=>portal('history',b),fallback);
+      button('Payment method in Stripe',b=>portal('payment',b),fallback);
       if(changeable&&!billing.operationPending&&!m.paymentPending){
         button('Manage membership in Stripe',b=>portal('change',b),fallback);
         if(!m.cancellationAt)button('Stripe cancellation',b=>portal('cancel',b),fallback);

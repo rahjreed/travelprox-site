@@ -1,28 +1,33 @@
-// Test enrollment uses the existing verified Firebase identity. No Stripe keys run in the browser.
-export async function renderBilling(user,isCurrent=()=>true){
-  const host=document.getElementById('billing');host.replaceChildren();host.hidden=true;
-  const call=async data=>{
-    const response=await fetch('/api/billing',{method:data?'POST':'GET',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
-    const result=await response.json();if(!response.ok)throw Error(result.error||'checkout-unavailable');return result;
-  };
+import {stripeClient,billingStyles,money,date} from '/billing/stripe-ui.js';
+export async function renderBilling(user,isCurrent=()=>true,onComplete=()=>location.reload()){
+  const host=document.getElementById('billing');host.tpxCheckoutDestroy?.();host.replaceChildren();host.hidden=true;billingStyles();document.querySelector('main')?.classList.add('phase3c-enrollment');
+  const call=async data=>{const response=await fetch('/api/billing',{method:data?'POST':'GET',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const result=await response.json();if(!response.ok)throw Error(result.error||'checkout-unavailable');return result;};
+  const add=(tag,text,parent=host)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
+  let checkout,disposed=false;function destroy(){disposed=true;checkout?.destroy();window.removeEventListener('pagehide',destroy);}host.tpxCheckoutDestroy=destroy;window.addEventListener('pagehide',destroy,{once:true});
   try{
-    const state=await call();if(!isCurrent())return;
-    const add=(tag,text,parent=host)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
-    host.hidden=false;add('h2','Individual membership · Test checkout');
-    add('p','Seven days free, then the selected monthly price. This preview uses Stripe test mode only.');
-    const note=add('p','Membership access is enabled only after Travel Pro X securely confirms your subscription.');note.className='notice';
-    const status=add('p');status.role='status';
-    if(!state.eligible){status.textContent=state.checkout?.status==='complete'?'Your test checkout is complete. Membership access is awaiting verified confirmation.':'Your account already has a managed membership or a completed checkout. A second subscription cannot be started here.';return;}
-    if(!state.configured){status.textContent='Test checkout is not available yet. No payment has been collected.';return;}
-    const form=add('form'),label=add('label','Choose your individual membership',form),select=add('select','',label);select.name='plan';
-    for(const plan of state.plans){const option=add('option',plan.label+' · $'+plan.monthlyCents/100+'/month · 7-day trial',select);option.value=plan.id;}
-    const selected=new URLSearchParams(location.search).get('plan');if(state.plans.some(p=>p.id===selected))select.value=selected;
-    if(state.checkout&&['preparing','open'].includes(state.checkout.status)){select.value=state.checkout.plan;select.disabled=true;status.textContent='An existing test checkout is ready to resume. A second subscription will not be created.';}
-    const button=add('button',state.checkout?.status==='open'?'Resume test checkout':'Continue to Stripe test checkout',form);button.type='submit';
-    form.onsubmit=async event=>{
-      event.preventDefault();button.disabled=true;status.textContent='Preparing your secure test checkout…';
-      try{const result=await call({plan:select.value});if(!isCurrent())return;const url=new URL(result.url);if(result.mode!=='test'||url.protocol!=='https:'||url.hostname!=='checkout.stripe.com'||url.username||url.password)throw Error('checkout-unavailable');location.assign(url.href);}
-      catch(error){if(!isCurrent())return;status.textContent=({'lifetime-membership-protected':'Your lifetime complimentary membership is protected. No checkout was created.','membership-already-managed':'Your existing membership is protected. A new subscription cannot be started here.','checkout-already-open':'You already have an open checkout. Refresh to resume it.','subscription-already-exists':'A subscription already exists for this account. A second subscription has been blocked.','checkout-already-completed':'Your test checkout is already complete. Membership access is awaiting verified confirmation.','test-checkout-not-configured':'Test checkout is not available yet.','billing-record-requires-review':'Your previous checkout needs a support review before another can start.'})[error.message]||'Test checkout could not be opened. No new access has been granted. Please refresh before retrying.';button.disabled=false;}
-    };
-  }catch{if(isCurrent()){host.hidden=false;host.textContent='Test checkout is temporarily unavailable. Your account and membership have not changed.';}}
+    const state=await call();if(!isCurrent()||disposed)return;host.hidden=false;add('h2','Book your flight class');add('p','Callista Digital · Travel Pro X · Sandbox');
+    const status=add('p','');status.role='status';status.className='billing-feedback';status.setAttribute('aria-live','polite');
+    if(!state.eligible){status.textContent=state.checkout?.status==='complete'?'Checkout is complete. We are verifying your membership with Stripe. Use Check membership status to retry verification.':'Your existing membership is protected. A second subscription cannot be started here.';return;}
+    if(!state.configured){status.textContent='Sandbox checkout is temporarily unavailable. No payment has been collected.';return;}
+    const form=add('form'),label=add('label','Choose your flight class',form),select=add('select','',label);select.name='plan';
+    for(const p of state.plans){const option=add('option',p.label+' · '+money(p.monthlyCents)+'/month',select);option.value=p.id;}
+    const preferred=new URLSearchParams(location.search).get('plan');if(state.plans.some(p=>p.id===preferred))select.value=preferred;
+    if(state.checkout&&['preparing','open'].includes(state.checkout.status)){select.value=state.checkout.plan;select.disabled=true;}
+    const card=add('article','',form);card.className='flight-booking-card';function summary(){card.replaceChildren();const p=state.plans.find(p=>p.id===select.value);add('h3',p.label,card);add('p','Seven days free · then '+money(p.monthlyCents)+'/month',card).className='flight-fare';add('p','If you finish checkout today, first payment is expected '+date(Date.now()+7*86400000)+'. Stripe confirms the exact trial end when your subscription starts. Renews monthly until canceled.',card);const list=add('ul','',card);for(const text of ['Marketing Brief, Prompt Studio and Mr. Prompterson',...(p.quizLimit?[p.quizLimit+' quizzes, website tools, Smart Links and private leads']:[]),...(p.advancedBranding?['Advanced branding']:[])])add('li',text,list);}summary();select.onchange=summary;
+    const proceed=add('button',state.embeddedAvailable?'Continue to secure checkout':'Open hosted Stripe Checkout',form);proceed.type='submit';proceed.className='billing-primary';
+    const mount=add('div');mount.className='stripe-mount';mount.hidden=true;mount.id='tpx-embedded-checkout';
+    add('p','Payment information goes directly to Stripe. TPX never receives card numbers or security codes. Membership activates only after server verification. Additional bank authentication may open a secure redirect.').className='billing-secure-note';
+    const fallback=add('button','Use hosted Stripe Checkout instead');fallback.type='button';fallback.className='billing-secondary';
+    async function start(ui){
+      proceed.disabled=true;fallback.disabled=true;select.disabled=true;status.textContent='Preparing your secure booking…';
+      try{
+        const result=await call({plan:select.value,ui});if(!isCurrent()||disposed)return;if(result.mode!=='test')throw Error('checkout-unavailable');
+        if(result.ui==='hosted'){const url=new URL(result.url);if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com'||url.username||url.password)throw Error('checkout-unavailable');location.assign(url.href);return;}
+        checkout?.destroy();mount.replaceChildren();mount.hidden=false;const stripe=await stripeClient(result.publishableKey);if(!isCurrent()||disposed)return;
+        checkout=await stripe.initEmbeddedCheckout({clientSecret:result.clientSecret,onComplete:()=>{if(!isCurrent()||disposed)return;status.textContent='Booking received. Verifying your flight class with Stripe…';checkout?.destroy();mount.hidden=true;void onComplete();}});
+        if(!isCurrent()||disposed){checkout.destroy();return;}checkout.mount('#tpx-embedded-checkout');status.textContent='Your secure checkout is ready. Complete the Stripe form below.';fallback.disabled=false;
+      }catch(error){if(!isCurrent()||disposed)return;status.textContent=({'checkout-already-completed':'Checkout is already complete. Check membership status for verified activation.','checkout-already-open':'Resume your existing checkout before selecting another class.','subscription-already-exists':'A subscription already exists; a duplicate was blocked.','embedded-checkout-not-configured':'Embedded checkout needs sandbox configuration. Use the hosted Stripe fallback.','checkout-fallback-pending':'Stripe is still checking your previous session. Retry the hosted fallback after a moment.'})[error.message]||'Checkout could not finish. Your membership has not been activated. Retry or use the hosted fallback.';proceed.disabled=false;fallback.disabled=false;}
+    }
+    form.onsubmit=e=>{e.preventDefault();void start(state.embeddedAvailable?'embedded':'hosted');};fallback.onclick=()=>{checkout?.destroy();checkout=null;mount.hidden=true;void start('hosted');};
+  }catch{if(isCurrent()&&!disposed){host.hidden=false;host.textContent='Sandbox checkout is temporarily unavailable. Your membership has not changed.';}}
 }

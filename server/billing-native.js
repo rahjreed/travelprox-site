@@ -32,7 +32,7 @@ function changedQuote(check,previous,current){
   console.warn('TPX native quote rejected',{check,fields});
   throw new HttpError(409,'billing-quote-changed');
 }
-async function verifiedSubscription(db,uid,config,stripe){
+export async function verifiedSubscription(db,uid,config,stripe){
   const ctx=await owner(db,uid);eligible(ctx,config,stripe);
   const account=await stripe.accounts.retrieve();if(account.id!==config.accountId)throw new HttpError(503,'billing-account-mismatch');
   const session=await stripe.checkout.sessions.retrieve(ctx.record.sessionId);sessionFor(session,ctx,ctx.record.attempt,ctx.record.customerId);
@@ -40,7 +40,7 @@ async function verifiedSubscription(db,uid,config,stripe){
   const customer=await stripe.customers.retrieve(ctx.record.customerId);
   if(customer.deleted||customer.livemode!==false||customer.metadata?.tpx_workspace!==ctx.workspaceId||customer.metadata?.tpx_app!=='travel-pro-x')throw new HttpError(409,'subscription-binding-mismatch');
   const sub=await stripe.subscriptions.retrieve(ctx.record.subscriptionId,{expand:['items.data.price.product','discounts.source.coupon']});
-  const plan=assertSubscription(sub,session,ctx,config);return {ctx,sub,plan};
+  const plan=assertSubscription(sub,session,ctx,config);return {ctx,sub,plan,customer};
 }
 export function invoiceLink(value){
   try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password&&['invoice.stripe.com','pay.stripe.com','billing.stripe.com'].includes(url.hostname)?url.href:null;}catch{return null;}
@@ -75,7 +75,7 @@ export function publicQuote(q){
 export async function previewNativeChange(db,uid,input,{config,stripe,now=Date.now()}={}){
   if(!input||Object.keys(input).some(k=>!['action','plan','kind'].includes(k))||input.action!=='native-preview'||!['change','cancel','retention'].includes(input.kind)||input.kind==='change'&&!Object.hasOwn(billingPlans,input.plan)||input.kind!=='change'&&input.plan!==undefined)throw new HttpError(400,'invalid-native-change');
   const {ctx,sub,plan}=await verifiedSubscription(db,uid,config,stripe);
-  if(inFlight(ctx.record.nativeOperation))throw new HttpError(409,'billing-operation-pending');
+  if(ctx.record.paymentSetup?.status==='applying'||inFlight(ctx.record.nativeOperation))throw new HttpError(409,'billing-operation-pending');
   if(!['trialing','active',...(input.kind==='cancel'?['past_due']:[])].includes(sub.status)||sub.pause_collection||sub.pending_update||sub.cancel_at_period_end||sub.cancel_at)throw new HttpError(409,'subscription-change-requires-portal');
   const ledger=await db.runTransaction(tx=>tx.get(retentionPath(uid)));
   const retention=ownedRetention(ledger,sub,Math.floor(now/1000));
@@ -96,7 +96,7 @@ export async function previewNativeChange(db,uid,input,{config,stripe,now=Date.n
   q.retention=kind==='retention'?{...retentionWindow(sub),activeDiscountId:null}:retention;
   try{if(kind!=='retention')q.money=await previewMoney(stripe,q);}catch(error){if(error.statusCode===403)throw new HttpError(503,'native-billing-permission-required');throw error;}
   q.validationVersion=1;q.subscriptionTerms=subscriptionTerms(sub);
-  await db.runTransaction(async tx=>{const current=await lookup(tx,uid);eligible(current,config,stripe);if(inFlight(current.record.nativeOperation))throw new HttpError(409,'billing-operation-pending');tx.set(quotePath(current,q.id),q);});
+  await db.runTransaction(async tx=>{const current=await lookup(tx,uid);eligible(current,config,stripe);if(current.record.paymentSetup?.status==='applying'||inFlight(current.record.nativeOperation))throw new HttpError(409,'billing-operation-pending');tx.set(quotePath(current,q.id),q);});
   return {quote:publicQuote(q)};
 }
 async function applyChange(stripe,q){
@@ -175,7 +175,7 @@ export async function confirmNativeChange(db,uid,input,{config,stripe,now=Date.n
     const current=await lookup(tx,uid);eligible(current,config,stripe);const quote=await tx.get(quotePath(current,q.id)),redemption=await tx.get(retentionPath(uid));
     if(quote.result)return {completed:quote};
     if(q.kind==='retention'&&redemption&&redemption.quoteId!==q.id)throw new HttpError(409,'retention-already-redeemed');
-    const running=current.record.nativeOperation;
+    if(current.record.paymentSetup?.status==='applying')throw new HttpError(409,'billing-operation-pending');const running=current.record.nativeOperation;
     if(inFlight(running)&&running.quoteId!==q.id)throw new HttpError(409,'billing-operation-pending');
     if(running?.status==='executing'&&running.lease?.expiresAt>now)return {pending:true};
     if(quote.status==='quoted'&&current.record.nativeOperation?.quoteId!==ctx.record.nativeOperation?.quoteId)changedQuote('operation-reservation');

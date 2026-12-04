@@ -8,6 +8,7 @@ import {rawRequest,verifiedStripeEvent} from '../server/stripe-webhook.js';
 import {accountSummary} from '../server/accounts.js';
 import {managementSummary,createPortalSession} from '../server/billing-portal.js';
 import {previewNativeChange,confirmNativeChange,nativeInvoices,nativeOperationStatus,claimUpgrade} from '../server/billing-native.js';
+import {paymentSummary,startPaymentSetup,finishPaymentSetup} from '../server/billing-payments.js';
 
 export const config={api:{bodyParser:false}};
 
@@ -22,8 +23,11 @@ export const createHandler=({identity=authenticate,connect=database,configuratio
   const user=await identity(req);
   if(req.method==='POST'&&req.headers.origin!==billingOrigin)throw new HttpError(403,'billing-origin-denied');
   const payload=req.method==='POST'&&typeof req[Symbol.asyncIterator]==='function'?{body:(await rawRequest(req,4096)).toString('utf8')}:req;
-  const input=req.method==='POST'?body(payload,['plan','action','purpose','kind','quoteId','confirmed']):null;
+  const input=req.method==='POST'?body(payload,['plan','ui','action','purpose','kind','quoteId','confirmed']):null;
   const db=await connect(),stripe=client(config);
+  if(req.method==='GET'&&req.query?.view==='payment-method')return paymentSummary(db,user.uid,{config,stripe});
+  if(input?.action==='payment-setup')return startPaymentSetup(db,user.uid,input,{config,stripe});
+  if(input?.action==='payment-default')return finishPaymentSetup(db,user.uid,input,{config,stripe});
   if(req.method==='GET'&&req.query?.view==='invoices')return nativeInvoices(db,user.uid,{config,stripe,invoiceId:req.query.invoice,after:req.query.after});
   if(req.method==='GET'&&req.query?.view==='operation')return nativeOperationStatus(db,user.uid,{config,stripe});
   if(input?.action==='native-preview')return previewNativeChange(db,user.uid,input,{config,stripe});

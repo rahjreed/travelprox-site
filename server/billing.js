@@ -10,8 +10,10 @@ export function billingConfig(env=process.env){
   const configured=env.VERCEL_ENV==='preview'&&env.TPX_STRIPE_TEST_CHECKOUT==='true'&&env.STRIPE_TEST_ACCOUNT_ID===accountId&&/^(sk|rk)_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY||'')&&Object.values(prices).every(id=>/^price_[A-Za-z0-9]+$/.test(id||''))&&new Set(Object.values(prices)).size===4;
   const syncEnabled=configured&&env.TPX_STRIPE_TEST_SYNC==='true';
   const nativeEnabled=syncEnabled&&env.TPX_STRIPE_TEST_NATIVE==='true';
+  const publishableKey=/^pk_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PUBLISHABLE_KEY||'')?env.STRIPE_TEST_PUBLISHABLE_KEY:null;
+  const embeddedEnabled=syncEnabled&&env.TPX_STRIPE_TEST_EMBEDDED==='true'&&!!publishableKey;
   const portalRequested=syncEnabled&&env.TPX_STRIPE_TEST_PORTAL==='true',planChangesEnabled=nativeEnabled||portalRequested;
-  return {configured,prices,accountId,key:env.STRIPE_TEST_SECRET_KEY,syncEnabled,webhookSecret:env.STRIPE_TEST_WEBHOOK_SECRET,planChangesEnabled,nativeEnabled,portalEnabled:portalRequested&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_CONFIGURATION||'')&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION||''),portalConfiguration:env.STRIPE_TEST_PORTAL_CONFIGURATION,portalBillingConfiguration:env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION};
+  return {configured,prices,accountId,embeddedEnabled,publishableKey,key:env.STRIPE_TEST_SECRET_KEY,syncEnabled,webhookSecret:env.STRIPE_TEST_WEBHOOK_SECRET,planChangesEnabled,nativeEnabled,portalEnabled:portalRequested&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_CONFIGURATION||'')&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION||''),portalConfiguration:env.STRIPE_TEST_PORTAL_CONFIGURATION,portalBillingConfiguration:env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION};
 }
 async function context(tx,uid){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');
@@ -33,6 +35,13 @@ function checkoutUrl(session){
   if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com'||url.username||url.password)throw new HttpError(503,'checkout-unavailable');
   return url.href;
 }
+function checkoutResult(session,config,reused){
+  if(['embedded','embedded_page'].includes(session.ui_mode)){
+    if(!config.embeddedEnabled||typeof session.client_secret!=='string'||!session.client_secret.startsWith(session.id+'_secret_'))throw new HttpError(503,'embedded-checkout-not-configured');
+    return {mode:'test',ui:'embedded',clientSecret:session.client_secret,publishableKey:config.publishableKey,reused};
+  }
+  return {url:checkoutUrl(session),mode:'test',ui:'hosted',reused};
+}
 async function remember(db,uid,attempt,customerId,session){
   return db.runTransaction(async tx=>{
     const ctx=await context(tx,uid);eligible(ctx);const current=await tx.get(ctx.path);
@@ -47,10 +56,11 @@ export async function billingSummary(db,uid,{config=billingConfig(),stripe}={}){
     const session=sessionFor(await stripe.checkout.sessions.retrieve(record.sessionId),ctx,record.attempt,record.customerId);
     await remember(db,uid,record.attempt,record.customerId,session);record={...record,status:session.status};
   }
-  return {mode:'test',configured:config.configured,eligible:!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),plans:Object.values(billingPlans),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
+  return {mode:'test',configured:config.configured,eligible:!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),embeddedAvailable:config.embeddedEnabled===true,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
 }
 export async function createCheckout(db,uid,input,{config=billingConfig(),stripe,now=Date.now()}={}){
-  if(!input||Object.keys(input).some(key=>key!=='plan')||!Object.hasOwn(billingPlans,input.plan))throw new HttpError(400,'invalid-billing-plan');
+  if(!input||Object.keys(input).some(key=>!['plan','ui'].includes(key))||!Object.hasOwn(billingPlans,input.plan)||input.ui!==undefined&&!['hosted','embedded'].includes(input.ui))throw new HttpError(400,'invalid-billing-plan');
+  if(input.ui==='embedded'&&!config.embeddedEnabled)throw new HttpError(503,'embedded-checkout-not-configured');
   // Check membership before making external requests.
   let {ctx,record}=await db.runTransaction(async tx=>{const ctx=await context(tx,uid);eligible(ctx);return {ctx,record:await tx.get(ctx.path)};});
   if(!config.configured||!stripe)throw new HttpError(503,'test-checkout-not-configured');
@@ -65,7 +75,17 @@ export async function createCheckout(db,uid,input,{config=billingConfig(),stripe
       if(record.attempt.plan!==input.plan)throw new HttpError(409,'checkout-already-open');
       const subscriptions=await stripe.subscriptions.list({customer:record.customerId,status:'all',limit:100});
       if(subscriptions.has_more||subscriptions.data.length)throw new HttpError(409,'subscription-already-exists');
-      return {url:checkoutUrl(previous),mode:'test',reused:true};
+      if(input.ui==='hosted'&&['embedded','embedded_page'].includes(previous.ui_mode)){
+        // Expire the sole open session before reserving a hosted alternative.
+        // If it completed concurrently, Stripe refuses expiry and no new trial starts.
+        try{await stripe.checkout.sessions.expire(previous.id,{}, {idempotencyKey:'tpx-test-fallback-'+record.attempt.id});}
+        catch{const fresh=sessionFor(await stripe.checkout.sessions.retrieve(previous.id),ctx,record.attempt,record.customerId);if(fresh.status==='complete'){await remember(db,uid,record.attempt,record.customerId,fresh);throw new HttpError(409,'checkout-already-completed');}if(fresh.status!=='expired')throw new HttpError(409,'checkout-fallback-pending');}
+        const expired=sessionFor(await stripe.checkout.sessions.retrieve(previous.id),ctx,record.attempt,record.customerId);
+        if(expired.status!=='expired')throw new HttpError(409,'checkout-fallback-pending');
+        await remember(db,uid,record.attempt,record.customerId,expired);
+        return createCheckout(db,uid,input,{config,stripe,now});
+      }
+      return checkoutResult(previous,config,true);
     }
     if(previous.status!=='expired')throw new HttpError(409,'billing-record-requires-review');
   }
@@ -78,7 +98,7 @@ export async function createCheckout(db,uid,input,{config=billingConfig(),stripe
       if(!current.sessionId&&now-current.attempt.startedAt>20*3600000)throw new HttpError(409,'billing-record-requires-review');
       return {ctx:currentCtx,record:current};
     }
-    const next={customerId:current?.customerId||null,attempt:{id:randomUUID(),plan:input.plan,priceId:config.prices[input.plan],startedAt:now},status:'preparing',sessionId:null,trialUsed:false};
+  const next={customerId:current?.customerId||null,attempt:{id:randomUUID(),plan:input.plan,priceId:config.prices[input.plan],startedAt:now,ui:input.ui||'hosted'},status:'preparing',sessionId:null,trialUsed:false};
     tx.set(currentCtx.path,next);return {ctx:currentCtx,record:next};
   });
   ctx=reserved.ctx;record=reserved.record;
@@ -108,8 +128,9 @@ export async function createCheckout(db,uid,input,{config=billingConfig(),stripe
   let session=open[0];
   if(!session){
     const suffix=createHash('sha256').update(attempt.id).digest('hex').slice(0,8).replace(/[0-9]/g,d=>String.fromCharCode(103+Number(d)));
-    session=await stripe.checkout.sessions.create({mode:'subscription',customer:customerId,client_reference_id:ctx.user.uid,line_items:[{price:attempt.priceId,quantity:1}],subscription_data:{trial_period_days:7,trial_settings:{end_behavior:{missing_payment_method:'cancel'}},billing_mode:{type:'flexible'},metadata:metadata(ctx,attempt)},metadata:metadata(ctx,attempt),success_url:billingOrigin+'/auth/account/?checkout=success',cancel_url:billingOrigin+'/auth/account/?checkout=cancelled',integration_identifier:'travelprox_phase1_'+suffix},{idempotencyKey:'tpx-test-checkout-'+attempt.id});
+    session=await stripe.checkout.sessions.create({mode:'subscription',customer:customerId,client_reference_id:ctx.user.uid,line_items:[{price:attempt.priceId,quantity:1}],subscription_data:{trial_period_days:7,trial_settings:{end_behavior:{missing_payment_method:'cancel'}},billing_mode:{type:'flexible'},metadata:metadata(ctx,attempt)},metadata:metadata(ctx,attempt),...(attempt.ui==='embedded'?{ui_mode:'embedded_page',branding_settings:{background_color:'#0b152b',button_color:'#d4af5a',display_name:'Callista Digital'},return_url:billingOrigin+'/auth/account/?checkout=return',redirect_on_completion:'if_required'}:{success_url:billingOrigin+'/auth/account/?checkout=success',cancel_url:billingOrigin+'/auth/account/?checkout=cancelled'}),...(attempt.ui?{payment_method_collection:'always'}:{}),integration_identifier:'travelprox_phase1_'+suffix},{idempotencyKey:'tpx-test-checkout-'+attempt.id});
   }
-  sessionFor(session,ctx,attempt,customerId);const url=checkoutUrl(session);await remember(db,uid,attempt,customerId,session);
-  return {url,mode:'test',reused:!!open.length};
+  sessionFor(session,ctx,attempt,customerId);const result=checkoutResult(session,config,!!open.length);await remember(db,uid,attempt,customerId,session);
+  if(input.ui==='hosted'&&result.ui==='embedded')return createCheckout(db,uid,input,{config,stripe,now});
+  return result;
 }

@@ -19,11 +19,37 @@ function fakeStripe(){
     accounts:{retrieve:async()=>({id:config.accountId})},prices:{retrieve:async id=>price(Object.keys(config.prices).find(plan=>config.prices[plan]===id))},
     customers:{create:async(params,{idempotencyKey})=>{if(keys.has(idempotencyKey))return structuredClone(keys.get(idempotencyKey));const value={id:'cus_'+(++customerCount),livemode:false,...params};customers.set(value.id,value);keys.set(idempotencyKey,value);return structuredClone(value);},retrieve:async id=>structuredClone(customers.get(id))},
     subscriptions:{list:async()=>({data:stripe.subscriptionData,has_more:false})},
-    checkout:{sessions:{create:async(params,{idempotencyKey})=>{stripe.lastParams=params;if(keys.has(idempotencyKey))return structuredClone(keys.get(idempotencyKey));const value={id:'cs_test_'+(++sessionCount),livemode:false,status:'open',url:'https://checkout.stripe.com/c/pay/cs_test_'+sessionCount,expires_at:Math.floor(Date.now()/1000)+86400,...params};sessions.set(value.id,value);keys.set(idempotencyKey,value);return structuredClone(value);},retrieve:async id=>structuredClone(sessions.get(id)),list:async({customer})=>({data:[...sessions.values()].filter(s=>s.customer===customer).map(s=>structuredClone(s)),has_more:false})}}
+    checkout:{sessions:{create:async(params,{idempotencyKey})=>{stripe.lastParams=params;if(keys.has(idempotencyKey))return structuredClone(keys.get(idempotencyKey));const value={id:'cs_test_'+(++sessionCount),livemode:false,status:'open',url:'https://checkout.stripe.com/c/pay/cs_test_'+sessionCount,expires_at:Math.floor(Date.now()/1000)+86400,...params};if(params.ui_mode==='embedded_page'){value.url=null;value.client_secret=value.id+'_secret_fixture';}sessions.set(value.id,value);keys.set(idempotencyKey,value);return structuredClone(value);},expire:async id=>{const session=sessions.get(id);if(session.status==='complete')throw Error('complete');session.status='expired';return structuredClone(session);},retrieve:async id=>structuredClone(sessions.get(id)),list:async({customer})=>({data:[...sessions.values()].filter(s=>s.customer===customer).map(s=>structuredClone(s)),has_more:false})}}
   };return stripe;
 }
 async function fixture(){const db=new MemoryStore(),user={uid,email:'billing@example.invalid',name:'Billing fixture'},workspace=(await provisionIndividual(db,user)).workspaceId;const stripe=fakeStripe();return {db,user,workspace,stripe,path:'workspaces/'+workspace+'/billing/test',grant:'workspaces/'+workspace+'/entitlements/current'};}
 const rejectCode=(fn,code)=>assert.rejects(fn,error=>error.message===code);
+const embeddedConfig=billingConfig({...env,TPX_STRIPE_TEST_SYNC:'true',TPX_STRIPE_TEST_EMBEDDED:'true',STRIPE_TEST_PUBLISHABLE_KEY:'pk_test_UnitFixture'});
+for(const plan of ['launch','economy','business','first'])test(plan+' embedded checkout is server-priced with seven-day trial and cannot activate browser-side',async()=>{
+  const f=await fixture(),before=structuredClone(f.db.docs.get(f.grant));
+  const result=await createCheckout(f.db,uid,{plan,ui:'embedded'},{config:embeddedConfig,stripe:f.stripe});
+  assert.equal(result.ui,'embedded');assert.match(result.clientSecret,/^cs_test_.*_secret_/);assert.equal(result.publishableKey,'pk_test_UnitFixture');assert.equal(result.url,undefined);
+  const p=f.stripe.lastParams;assert.equal(p.ui_mode,'embedded_page');assert.equal(p.redirect_on_completion,'if_required');assert.equal(p.return_url,billingOrigin+'/auth/account/?checkout=return');assert.equal(p.success_url,undefined);assert.equal(p.subscription_data.trial_period_days,7);assert.equal(p.payment_method_collection,'always');assert.equal(p.line_items[0].price,config.prices[plan]);assert.deepEqual(f.db.docs.get(f.grant),before);
+});
+test('embedded retry, concurrency and explicit hosted fallback leave only one usable Checkout Session',async()=>{
+  const f=await fixture(),opts={config:embeddedConfig,stripe:f.stripe};
+  const results=await Promise.all(Array.from({length:4},()=>createCheckout(f.db,uid,{plan:'economy',ui:'embedded'},opts)));assert.equal(new Set(results.map(r=>r.clientSecret)).size,1);
+  const hosted=await createCheckout(f.db,uid,{plan:'economy',ui:'hosted'},opts);assert.equal(hosted.ui,'hosted');assert.equal([...f.stripe.sessionsData.values()].filter(s=>s.status==='open').length,1);assert.equal([...f.stripe.sessionsData.values()].filter(s=>s.status==='expired').length,1);assert.equal(f.stripe.customersData.size,1);
+});
+test('hosted fallback refuses a concurrently completed embedded subscription',async()=>{
+  const f=await fixture(),opts={config:embeddedConfig,stripe:f.stripe};await createCheckout(f.db,uid,{plan:'first',ui:'embedded'},opts);
+  f.stripe.checkout.sessions.expire=async id=>{f.stripe.sessionsData.get(id).status='complete';throw Error('complete');};
+  await rejectCode(()=>createCheckout(f.db,uid,{plan:'first',ui:'hosted'},opts),'checkout-already-completed');assert.equal(f.stripe.sessionsData.size,1);assert.equal(f.db.docs.get(f.path).trialUsed,true);
+});
+test('embedded checkout fails closed on missing/live public keys and rejects arbitrary browser fields',async()=>{
+  assert.equal(billingConfig({...env,TPX_STRIPE_TEST_SYNC:'true',TPX_STRIPE_TEST_EMBEDDED:'true',STRIPE_TEST_PUBLISHABLE_KEY:'pk_live_no'}).embeddedEnabled,false);
+  const f=await fixture();await rejectCode(()=>createCheckout(f.db,uid,{plan:'launch',ui:'embedded'},{config,stripe:f.stripe}),'embedded-checkout-not-configured');assert.equal(f.stripe.sessionsData.size,0);
+  await rejectCode(()=>createCheckout(f.db,uid,{plan:'launch',ui:'embedded',price:'price_fake'},{config:embeddedConfig,stripe:f.stripe}),'invalid-billing-plan');
+});
+test('legacy ambiguous checkout attempts retain their original Stripe idempotency arguments',async()=>{
+  const f=await fixture();f.db.docs.set(f.path,{customerId:null,attempt:{id:'legacy-attempt',plan:'economy',priceId:config.prices.economy,startedAt:Date.now()},status:'preparing',sessionId:null,trialUsed:false});
+  await createCheckout(f.db,uid,{plan:'economy',ui:'hosted'},{config:embeddedConfig,stripe:f.stripe});assert.equal(f.stripe.lastParams.payment_method_collection,undefined);assert.equal(f.stripe.lastParams.ui_mode,undefined);
+});
 
 test('billing prices reuse individual configuration and seven-day trials',()=>{
   for(const [id,value]of Object.entries(plans)){assert.equal(billingPlans[id].monthlyCents,value.monthlyCents);assert.equal(billingPlans[id].trialDays,7);}

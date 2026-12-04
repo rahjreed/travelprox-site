@@ -1,4 +1,5 @@
 import {dateLabel} from './account-view.js';
+import {openPaymentManager} from './payment-methods.js';
 export const exactMoney=(value,currency='usd')=>{const format=new Intl.NumberFormat(undefined,{style:'currency',currency:currency.toUpperCase()});return format.format(value/10**format.resolvedOptions().maximumFractionDigits);};
 export function createNativeBilling({main,billing,call,refresh}){
   const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;parent?.append(n);return n;};
@@ -68,5 +69,5 @@ export function createNativeBilling({main,billing,call,refresh}){
   }
   async function resume(){try{const result=await call('/api/billing?view=operation');if(result.quote)showQuote(result.quote,true);else await refresh(result.operation);}catch(error){const d=modal('Billing change status');el('p',say(error),d);}}
   const openRetention=()=>{const d=modal('Review your preferred fare');el('p','Keep your flight class at 50% off for your next three paid monthly renewals. Review the exact dates and pricing before accepting.',d);button('Review preferred fare',b=>loadQuote('retention',null,b),d);button('Continue to cancellation',()=>{d.close();openCancel();},d,'account-secondary');};
-  return {openPlans,openCancel,openHistory,openRetention,resume,refresh:()=>refresh()};
+  return {openPlans,openCancel,openHistory,openRetention,openPayment:()=>openPaymentManager({main,call,refresh}),resume,refresh:()=>refresh()};
 }

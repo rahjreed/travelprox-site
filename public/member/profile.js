@@ -2,7 +2,10 @@ import {request,ready,logout} from './client.js';
 import {renderAccount} from './account-view.js';
 import {createNativeBilling} from './native-billing.js';
 import {showUpgrade} from './upgrade.js';
+import {openPaymentManager} from './payment-methods.js';
+import {stripSetupReturn} from '/billing/stripe-ui.js';
 
+const paymentReturned=stripSetupReturn();
 let account=await ready;
 const main=document.querySelector('main');
 const css=document.createElement('link');css.rel='stylesheet';css.href='/member/account.css';document.head.append(css);
@@ -48,3 +51,4 @@ document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&waiting(displayedOperation))void loadAccount();
 });
 await loadAccount();
+if(paymentReturned)void openPaymentManager({main,call:request,refresh:loadAccount,returning:true});

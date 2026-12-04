@@ -35,7 +35,7 @@ async function render(user) {
     }catch{/* Keep the checkpoint available while verified billing confirmation retries. */}
     if(account.entitlements.active){location.replace(account.dashboardUrl);return;}
     $('status').textContent = 'Your private workspace is ready. Membership access is awaiting verified billing confirmation.';
-    await renderBilling(user,()=>generation===current);
+    await renderBilling(user,()=>generation===current,()=>render(user));
     if(generation===current){const check=document.createElement('button');check.type='button';check.textContent='Check membership status';check.onclick=()=>render(user);$('billing').append(check);const manage=document.createElement('a');manage.href='/dashboard/account/';manage.textContent='Manage account & billing';manage.className='cta';$('billing').append(manage);}
   } catch (error) {
     if (generation !== current) return;
