@@ -1,8 +1,8 @@
 let loading;
 export async function stripeClient(publicKey){
   if(!/^pk_test_[A-Za-z0-9]+$/.test(publicKey||''))throw Error('Sandbox payment configuration is unavailable.');
-  if(!window.Stripe){loading??=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://js.stripe.com/v3/';s.async=true;s.onload=resolve;s.onerror=()=>{loading=null;s.remove();reject(Error('Stripe could not load. Check your connection or use the hosted fallback.'));};document.head.append(s);});await loading;}
-  if(!window.Stripe)throw Error('Stripe could not load.');return window.Stripe(publicKey);
+  if(!window.Stripe){loading??=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://js.stripe.com/v3/';s.async=true;s.onload=resolve;s.onerror=()=>{loading=null;s.remove();reject(Error('Secure payment could not load. Check your connection or use secure hosted billing.'));};document.head.append(s);});await loading;}
+  if(!window.Stripe)throw Error('Secure payment could not load.');return window.Stripe(publicKey);
 }
 export const paymentAppearance={theme:'night',variables:{colorPrimary:'#e4be6a',colorBackground:'#101e35',colorText:'#f3f6fc',colorDanger:'#ffaaaa',fontFamily:'system-ui, sans-serif',borderRadius:'12px'}};
 export function billingStyles(){if(document.querySelector('[data-stripe-billing-css]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='/billing/embedded.css';l.dataset.stripeBillingCss='true';document.head.append(l);}

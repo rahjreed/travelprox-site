@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 class Node {
-  children=[];dataset={};hidden=false;disabled=false;attrs={};textContent='';classList={add(){}};
+  children=[];dataset={};hidden=false;disabled=false;attrs={};textContent='';classList={add:(...names)=>{this.className=[this.className,...names].join(' ');}};
   constructor(tag){this.tag=tag;}
   append(n){n.parentElement=this;this.children.push(n);}
   replaceChildren(){this.children=[];this.textContent='';}
@@ -47,5 +47,47 @@ test('verified payment replacement reports success only after server verificatio
   const {main}=environment(t);const calls=[];let ready;
   const call=async(url,body)=>{if(body)calls.push(body);if(body?.action==='payment-default')return {status:'verified',paymentMethod:{brand:'mastercard',last4:'4444'}};return body?{mode:'test',clientSecret:'seti_fixture_secret_scope',publishableKey:'pk_test_Fixture',returnUrl:'https://preview.travelprox.com/dashboard/account/?payment_setup=return'}:{paymentMethod:{brand:'visa',last4:'4242'}};};
   window.Stripe=()=>({elements:()=>({create:()=>({on(name,fn){if(name==='ready')ready=fn;},mount(){ready();},destroy(){}})}),confirmSetup:async options=>{assert.equal(options.redirect,'if_required');assert.match(options.confirmParams.return_url,/payment_setup=return$/);return {setupIntent:{status:'succeeded'}};}});
-  const {openPaymentManager}=await loadModule('public/member/payment-methods.js');await openPaymentManager({main,call,refresh:async()=>{}});await button(main,'Add or replace payment method').onclick();const check=walk(main).find(n=>n.tag==='input');check.checked=true;check.onchange();await button(main,'Save renewal payment method').onclick();assert.deepEqual(calls,[{action:'payment-setup'},{action:'payment-default'}]);assert.ok(text(main).includes('Stripe verified your replacement'));assert.ok(text(main).includes('4444'));
+  const {openPaymentManager}=await loadModule('public/member/payment-methods.js');await openPaymentManager({main,call,refresh:async()=>{}});await button(main,'Add or replace payment method').onclick();const check=walk(main).find(n=>n.tag==='input');check.checked=true;check.onchange();await button(main,'Save renewal payment method').onclick();assert.deepEqual(calls,[{action:'payment-setup'},{action:'payment-default'}]);assert.ok(text(main).includes('Payment method successfully updated.'));assert.ok(text(main).includes('4444'));
+});
+
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+test('payment success is terminal: duplicates, retained handlers and stale adapter callbacks cannot resubmit or replace it',async t=>{
+  const {main}=environment(t),confirming=deferred(),verifying=deferred(),calls=[],events={};let confirms=0,refreshes=0,destroyed=0;
+  const call=async(url,body)=>{calls.push(body?.action||'summary');if(body?.action==='payment-default')return verifying.promise;return body?{clientSecret:'seti_fixture_secret_scope',publishableKey:'pk_test_Fixture',returnUrl:'https://preview.travelprox.com/dashboard/account/?payment_setup=return'}:{paymentMethod:{brand:'visa',last4:'4242'}};};
+  window.Stripe=()=>({elements:()=>({create:()=>({on(name,fn){events[name]=fn;},mount(){events.ready();},destroy(){destroyed++;events.loaderror?.();}})}),confirmSetup:()=>{confirms++;return confirming.promise;}});
+  const {openPaymentManager}=await loadModule('public/member/payment-methods.js');await openPaymentManager({main,call,refresh:async()=>{refreshes++;}});
+  const begin=button(main,'Add or replace payment method').onclick;await begin();const save=button(main,'Save renewal payment method'),check=walk(main).find(n=>n.tag==='input');check.checked=true;check.onchange();
+  const submit=save.onclick,attempt=submit();assert.equal(save.disabled,true);await submit();await begin();check.onchange();assert.equal(save.disabled,true);assert.equal(confirms,1);
+  confirming.resolve({setupIntent:{status:'succeeded'}});await settle();assert.equal(calls.filter(a=>a==='payment-default').length,1);assert.ok(!text(main).includes('successfully updated'));await button(main,'Verify replacement').onclick();assert.equal(calls.filter(a=>a==='payment-default').length,1);
+  const retry=button(main,'Verify replacement').onclick;verifying.resolve({status:'verified',paymentMethod:{brand:'mastercard',last4:'4444'}});await attempt;
+  const before=text(main),count=calls.length;assert.ok(before.includes('Payment method successfully updated.'));assert.ok(before.includes('MASTERCARD •••• 4444'));assert.equal(destroyed,1);
+  assert.deepEqual(walk(main).filter(n=>n.tag==='button').map(n=>n.textContent),['Done']);assert.equal(walk(main).filter(n=>n.tag==='input').length,0);assert.equal(walk(main).filter(n=>n.className==='stripe-mount').length,0);
+  assert.ok(walk(main).find(n=>n.className?.includes('payment-method-success')));assert.equal(save.disabled,true);
+  await submit();await retry();await begin();events.ready();events.loaderror();check.onchange();assert.equal(calls.length,count);assert.equal(confirms,1);assert.equal(text(main),before);
+  button(main,'Done').onclick();assert.equal(main.querySelector('[data-payment-manager]'),null);assert.equal(refreshes,1);
+});
+test('payment verification retry is serialized and its successful confirmation cannot be overwritten',async t=>{
+  const {main}=environment(t),pending=deferred(),events={};let checks=0,confirms=0;
+  const call=async(url,body)=>{if(body?.action==='payment-default'){checks++;if(checks===1)throw Error('lost response');return pending.promise;}return body?{clientSecret:'seti_fixture_secret_scope',publishableKey:'pk_test_Fixture',returnUrl:'https://preview.travelprox.com/dashboard/account/'}:{paymentMethod:{brand:'visa',last4:'4242'}};};
+  window.Stripe=()=>({elements:()=>({create:()=>({on(n,f){events[n]=f;},mount(){events.ready();},destroy(){}})}),confirmSetup:async()=>{confirms++;return {};}});
+  const {openPaymentManager}=await loadModule('public/member/payment-methods.js');await openPaymentManager({main,call,refresh:async()=>{}});await button(main,'Add or replace payment method').onclick();const input=walk(main).find(n=>n.tag==='input');input.checked=true;input.onchange();const save=button(main,'Save renewal payment method');await save.onclick();assert.equal(save.disabled,true);
+  const retry=button(main,'Verify replacement').onclick,attempt=retry();await retry();await save.onclick();assert.equal(checks,2);assert.equal(confirms,1);
+  pending.resolve({status:'verified',paymentMethod:{brand:'visa',last4:'1234'}});await attempt;await retry();assert.equal(checks,2);assert.ok(text(main).includes('VISA •••• 1234'));assert.ok(text(main).includes('Payment method successfully updated.'));
+});
+test('returning payment verification renders only verified masked details and Done, without a new setup',async t=>{
+  const {main}=environment(t),calls=[];
+  const call=async(url,body)=>{calls.push(body?.action||'summary');return body?{status:'verified',paymentMethod:{brand:'visa',last4:'1234'}}:{pending:true,paymentMethod:{brand:'visa',last4:'4242'}};};
+  const {openPaymentManager}=await loadModule('public/member/payment-methods.js');await openPaymentManager({main,call,refresh:async()=>{},returning:true});assert.deepEqual(calls,['summary','payment-default']);assert.deepEqual(walk(main).filter(n=>n.tag==='button').map(n=>n.textContent),['Done']);assert.ok(text(main).includes('1234'));assert.ok(!text(main).includes('4242'));
+});
+test('closing the payment manager ignores a late verification response',async t=>{
+  const {main}=environment(t),pending=deferred();let refreshes=0;
+  const {openPaymentManager}=await loadModule('public/member/payment-methods.js');
+  const opening=openPaymentManager({main,returning:true,refresh:async()=>{refreshes++;},call:async(url,body)=>body?pending.promise:{pending:true}});await settle();button(main,'Close').onclick();pending.resolve({status:'verified',paymentMethod:{brand:'visa',last4:'1234'}});await opening;assert.equal(main.querySelector('[data-payment-manager]'),null);assert.equal(refreshes,0);
+});
+test('TPX-authored billing copy uses natural terminology while technical integrations and billing disclosures remain intact',async()=>{
+  const paths=['public/auth/billing.js','public/auth/account/index.html','public/member/account-view.js','public/member/native-billing.js','public/member/payment-methods.js','public/billing/stripe-ui.js'];
+  const sources=await Promise.all(paths.map(p=>readFile(p,'utf8')));
+  for(let i=0;i<sources.length;i++){const literals=sources[i].match(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g)||[];assert.ok(!literals.some(s=>/\bStripe\b/.test(s)),paths[i]);}
+  const css=await readFile('public/billing/embedded.css','utf8');assert.match(css,/\.native-billing-dialog \.payment-method-success\{color:#86efac/);
+  assert.ok(sources[2].includes('Billing identity: Callista Digital'));assert.ok(sources[0].includes('TPX never receives card numbers or security codes.'));assert.ok(sources[4].includes('Save this replacement as the default for my future membership renewals.'));assert.ok(sources[5].includes('https://js.stripe.com/v3/'));assert.ok(sources[5].includes('window.Stripe(publicKey)'));
 });
