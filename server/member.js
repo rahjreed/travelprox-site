@@ -2,6 +2,7 @@ import {HttpError} from './http.js';
 import {effectiveEntitlements,requireWorkspace} from './accounts.js';
 import {validId} from './admin.js';
 import {rewardState,award} from './rewards.js';
+import {normalizeCustomDomain} from './domain-names.js';
 
 export async function memberContext(tx,uid,business=false) {
   const profile=await tx.get('users/'+uid);
@@ -22,10 +23,10 @@ function validateWebsite(value,entitlements) {
   const fields=['template','brandName','tagline','bio','primary','accent','email','quiz','domain','backgroundSource','overlayColor','overlayOpacity','backgroundPosition','backgroundApply','photo','backgroundPhoto','whiteLabel','sections','layoutOrder'];
   if(Object.keys(value).some(key=>!fields.includes(key)))throw new HttpError(400,'invalid-website');
   if(!['travel-education','luxury-escape','personal-brand','travel-entrepreneur'].includes(value.template)||!string(value.brandName,100)||!value.brandName.trim()||!/^#[0-9a-f]{6}$/i.test(value.primary)||!/^#[0-9a-f]{6}$/i.test(value.accent))throw new HttpError(400,'invalid-website');
-  if(!entitlements.whiteLabel&&(value.whiteLabel||value.domain))throw new HttpError(403,'plan-feature-required');
+  if(!entitlements.whiteLabel&&value.whiteLabel||!entitlements.customDomain&&value.domain)throw new HttpError(403,'plan-feature-required');
   for(const key of fields.filter(k=>!['sections','layoutOrder','whiteLabel'].includes(k)))if(value[key]!==undefined&&!string(value[key],['photo','backgroundPhoto'].includes(key)?600000:4000))throw new HttpError(400,'invalid-website');
   if(value.sections&&(typeof value.sections!=='object'||Array.isArray(value.sections)||Object.values(value.sections).some(v=>typeof v!=='boolean'&&!string(v,600000))))throw new HttpError(400,'invalid-website');
-  return value;
+  return value.domain?{...value,domain:normalizeCustomDomain(value.domain)}:value;
 }
 export async function readMemberState(db,uid) {
   return db.runTransaction(async tx=>{
@@ -44,7 +45,7 @@ export async function saveMemberState(db,uid,{resource,data,revision}) {
     const rewards=await rewardState(tx,context.path);
     if((current?.revision||0)!==revision)throw new HttpError(409,'save-conflict');
     if(resource==='quizzes')validateQuizzes(data,context.entitlements.funnels);
-    if(resource==='website')validateWebsite(data,context.entitlements);
+    if(resource==='website')data=validateWebsite(data,context.entitlements);
     if(resource==='links'&&(!Array.isArray(data)||data.length>50||data.some(link=>!validId(link.id)||typeof link.name!=='string'||!/^[A-Za-z0-9 _.-]{1,80}$/.test(link.name)||!['site','quiz'].includes(link.type)||(link.type==='quiz'&&!validId(link.quizId)))))throw new HttpError(400,'invalid-link');
     if(resource==='kit'&&(!data||!['off','travel','selected'].includes(data.scope)||!Array.isArray(data.quizIds)||data.quizIds.length>10||data.quizIds.some(id=>!validId(id))||typeof data.tags!=='boolean'||Object.keys(data).some(k=>!['scope','quizIds','tags'].includes(k))))throw new HttpError(400,'invalid-integration-preferences');
     if(resource==='progress'&&(!data||Buffer.byteLength(JSON.stringify(data))>12000))throw new HttpError(400,'invalid-progress');
@@ -88,7 +89,7 @@ export async function publishAsset(db,uid,{type,quizId,publish}) {
     let data=type==='site'?website?.data:quizzes?.data?.find(q=>q.id===quizId);
     if(publish&&!data)throw new HttpError(404,'draft-required');
     if(publish&&type==='quiz')validateQuizzes(quizzes.data,context.entitlements.funnels);
-    if(publish&&type==='site')validateWebsite(data,context.entitlements);
+    if(publish&&type==='site')data=validateWebsite(data,context.entitlements);
     const rewards=await rewardState(tx,context.path);
     if(publish)award(rewards,type==='site'?'sitePublished':'quizPublished',new Date().toISOString());
     if(publish)tx.set('published/'+id,{type,workspaceId:context.workspaceId,ownerUid:uid,data,revision:type==='site'?website.revision:quizzes.revision,updatedAt:new Date().toISOString()});else tx.delete('published/'+id);
