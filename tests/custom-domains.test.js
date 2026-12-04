@@ -8,6 +8,7 @@ import {readPublication} from '../server/public-marketing.js';
 import {encode,decode} from '../server/firestore.js';
 import {createHandler} from '../api/member.js';
 import {HttpError} from '../server/http.js';
+import {domainAutomationConfig,trustedTxtResolver,vercelDomainAdapter} from '../server/domain-verification.js';
 class Store {
   docs=new Map();queue=Promise.resolve();
   async runTransaction(fn){const previous=this.queue;let done;this.queue=new Promise(r=>done=r);await previous;const copy=structuredClone(this.docs);let writing=false;try{const result=await fn({get:async key=>{assert.equal(writing,false);return structuredClone(copy.get(key)||null);},set:(key,value,create)=>{writing=true;if(create)assert.equal(copy.has(key),false);copy.set(key,structuredClone(value));},delete:key=>{writing=true;copy.delete(key);}});this.docs=copy;return result;}finally{done();}}
@@ -110,4 +111,267 @@ test('member API enforces authentication, preview scope, origin, exact fields an
   assert.equal((await call({headers:{}})).code,401);assert.equal((await call({headers:{authorization:'Bearer fixture',origin:'https://foreign.example'}})).code,403);assert.equal((await call({body:{action:'domain',operation:'claim',hostname:host,status:'connected'}})).code,400);
   assert.equal((await call()).data.domain.status,'pending');assert.equal((await call({method:'GET',query:{action:'domains',workspaceId:f.workspaces[other.uid]}})).data.domain.hostname,host);
   process.env.VERCEL_ENV='production';assert.equal((await call()).code,404);
+});
+
+const previewEnv={
+  VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/multi-tenant-foundation',
+  TPX_CUSTOM_DOMAIN_AUTOMATION:'true',TPX_CUSTOM_DOMAIN_GIT_BRANCH:'preview/multi-tenant-foundation',
+  TPX_CUSTOM_DOMAIN_PROJECT_ID:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',
+  TPX_CUSTOM_DOMAIN_TEAM_ID:'team_4DmeYQFJsRmDgmNg1LLsxfid',
+  TPX_CUSTOM_DOMAIN_VERCEL_TOKEN:'fixture_token_not_a_secret'
+};
+const providerConfig=domainAutomationConfig(previewEnv);
+const {projectId,teamId,gitBranch}=providerConfig;
+const scope={projectId,teamId,gitBranch};
+const providerDomain={name:host,projectId,gitBranch,verified:false,redirect:null,customEnvironmentId:null,
+  verification:[{type:'TXT',domain:'_vercel.example.com',value:'vc-domain-verify='+host+',proof'}]};
+const providerDns={
+  misconfigured:true,recommendedIPv4:[{rank:1,value:['192.0.2.25','invalid']}],
+  recommendedCNAME:[{rank:2,value:'unique-target.example.net.'}]
+};
+const response=(data,status=200,headers)=>Response.json(data,{status,headers});
+const begin=async f=>challenge(f,(await claim(f)).domain.revision);
+const verify=(f,issued,automation,options={})=>customDomainAction(f.db,owner.uid,{
+  action:'domain',operation:'verify',hostname:host,revision:issued.domain.revision
+},{now:f.now,automation,...options});
+const testAutomation=(issued,output={})=>({
+  scope,resolveTxt:async()=>[[issued.verification.recordValue]],
+  verifyDomain:async()=>({hostname:host,...scope,verified:true,configured:true,ownershipRecords:[],records:[],...output})
+});
+
+test('CD2A automation requires all credentials and the exact runtime project, team and preview branch',()=>{
+  assert.ok(providerConfig);
+  for(const override of [
+    {VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'preview/other'},{VERCEL_GIT_COMMIT_REF:undefined},
+    {VERCEL_PROJECT_ID:'prj_other'},{TPX_CUSTOM_DOMAIN_AUTOMATION:'false'},
+    {TPX_CUSTOM_DOMAIN_VERCEL_TOKEN:''},{TPX_CUSTOM_DOMAIN_VERCEL_TOKEN:'bad\nheader'},
+    {TPX_CUSTOM_DOMAIN_PROJECT_ID:'prj_other'},{TPX_CUSTOM_DOMAIN_TEAM_ID:'team_other'},
+    {TPX_CUSTOM_DOMAIN_GIT_BRANCH:'main'}
+  ])assert.equal(domainAutomationConfig({...previewEnv,...override}),null);
+});
+
+test('the trusted HTTPS resolver retries transient DNS and returns only exact-owner TXT chunks',async()=>{
+  const name='_tpx-verify.'+host;
+  let calls=0;
+  const resolver=trustedTxtResolver(async(url,options)=>{
+    assert.equal(url.origin,'https://dns.google');
+    assert.equal(url.searchParams.get('name'),name);
+    assert.equal(url.searchParams.get('type'),'TXT');
+    assert.equal(options.redirect,'error');
+    assert.ok(options.signal instanceof AbortSignal);
+    if(++calls===1)return response({Status:2});
+    return response({Status:0,Answer:[
+      {name,type:5,data:'alias.example.net.'},
+      {name:'alias.example.net.',type:16,data:'"attacker-controlled"'},
+      {name:name.toUpperCase()+'.',type:16,data:'"tpx-domain-verification=" "abcd"'},
+      {name,type:16,data:'"contains spaces"'}
+    ]});
+  });
+  assert.deepEqual(await resolver(name),[['tpx-domain-verification=','abcd']]);
+  assert.equal(calls,2);
+  await reject(()=>resolver('_tpx-verify.127.0.0.1'),'invalid-domain');
+  assert.equal(calls,2);
+  assert.deepEqual(await trustedTxtResolver(async()=>response({Status:3}))(name),[]);
+  let failures=0;
+  await reject(()=>trustedTxtResolver(async()=>{failures++;throw new Error('network');})(name),'dns-lookup-failed');
+  assert.equal(failures,2);
+});
+
+test('CD2A never contacts Vercel when disabled, the challenge is expired, or TXT proof fails',async()=>{
+  const f=await fixture(),issued=await begin(f);
+  let providerCalls=0;
+  const automation={...testAutomation(issued),resolveTxt:async()=>[['incorrect']],verifyDomain:async()=>{providerCalls++;}};
+  await reject(()=>verify(f,issued,null),'domain-automation-not-configured');
+  await reject(()=>verify(f,issued,automation,{now:f.now+86400001}),'domain-challenge-expired');
+  const result=await verify(f,issued,automation);
+  assert.equal(providerCalls,0);
+  assert.equal(result.domain.failure,'txt-not-found');
+  assert.equal(result.domain.integration.status,'txt_required');
+  assert.equal(result.domain.verification.ownershipVerified,false);
+});
+
+test('the Vercel adapter scopes every request, only attaches once, and retrieves actual ranked records',async()=>{
+  const calls=[];
+  let domain=null;
+  let mutations=0;
+  const adapter=vercelDomainAdapter(providerConfig,async(url,options)=>{
+    calls.push([options.method,url.pathname]);
+    assert.equal(url.origin,'https://api.vercel.com');
+    assert.equal(url.searchParams.get('teamId'),teamId);
+    assert.equal(options.headers.Authorization,'Bearer '+providerConfig.token);
+    assert.equal(options.redirect,'error');
+    if(url.pathname.endsWith('/config')){
+      assert.equal(url.pathname,'/v6/domains/'+host+'/config');
+      assert.equal(url.searchParams.get('projectIdOrName'),projectId);
+      return response(providerDns);
+    }
+    if(url.pathname.endsWith('/verify')){
+      assert.equal(url.pathname,'/v9/projects/'+projectId+'/domains/'+host+'/verify');
+      assert.equal(options.method,'POST');
+      return response({error:{code:'missing_verification'}},400);
+    }
+    if(options.method==='POST'){
+      assert.equal(url.pathname,'/v10/projects/'+projectId+'/domains');
+      assert.deepEqual(JSON.parse(options.body),{name:host,gitBranch});
+      domain=providerDomain;
+      throw new Error('lost response after add');
+    }
+    assert.equal(url.pathname,'/v9/projects/'+projectId+'/domains/'+host);
+    return domain?response(domain):response({error:{code:'not_found'}},404);
+  });
+  const result=await adapter(host,async()=>{mutations++;});
+  assert.equal(result.verified,false);
+  assert.equal(result.configured,false);
+  assert.deepEqual(result.records,[{type:'A',value:'192.0.2.25',rank:1},{type:'CNAME',value:'unique-target.example.net.',rank:2}]);
+  assert.deepEqual(result.ownershipRecords,[{type:'TXT',name:'_vercel.example.com',value:providerDomain.verification[0].value}]);
+  assert.equal(mutations,2);
+  domain={...providerDomain,verified:true};
+  const reconciled=await adapter(host,()=>assert.fail('verified attachment needs no mutation'));
+  assert.equal(reconciled.verified,true);
+  assert.deepEqual(reconciled.ownershipRecords,[]);
+  assert.equal(calls.filter(([method,path])=>method==='POST'&&path.endsWith('/domains')).length,1);
+});
+
+test('Vercel conflicts and scope mismatches never cause reassignment, deletion or DNS writes',async()=>{
+  const calls=[];
+  const adapter=vercelDomainAdapter(providerConfig,async(url,{method})=>{
+    calls.push([url.pathname,method]);
+    return method==='GET'?response({},404):response({error:{code:'domain_already_in_use'}},409);
+  });
+  await reject(()=>adapter(host,async()=>{}),'vercel-domain-conflict');
+  assert.deepEqual(calls.map(call=>call[1]),['GET','POST','GET']);
+  for(const change of [{projectId:'prj_other'},{name:'other.example.com'},{gitBranch:null},{gitBranch:'main'},
+    {redirect:'other.example.com'},{customEnvironmentId:'env_123'}]){
+    const foreign=vercelDomainAdapter(providerConfig,async()=>response({...providerDomain,...change}));
+    await reject(()=>foreign(host,()=>assert.fail('unexpected mutation')),'vercel-domain-scope-mismatch');
+  }
+});
+
+test('Vercel reads retry once on transient errors, while permission failures and rate limits surface safely',async()=>{
+  let calls=0;
+  const denied=vercelDomainAdapter(providerConfig,async()=>{
+    if(++calls===1)return response({},503);
+    return response({message:providerConfig.token},403);
+  });
+  await assert.rejects(()=>denied(host,()=>assert.fail('unexpected mutation')),error=>
+    error.message==='vercel-permission-required'&&!JSON.stringify(error).includes(providerConfig.token));
+  assert.equal(calls,2);
+  let limitedCalls=0;
+  const limited=vercelDomainAdapter(providerConfig,async()=>{limitedCalls++;return response({},429,{'Retry-After':'180'});});
+  await assert.rejects(()=>limited(host,()=>assert.fail('unexpected mutation')),error=>
+    error.message==='vercel-rate-limited'&&error.retryAfterMs===180000);
+  assert.equal(limitedCalls,1);
+});
+
+test('CD2A shows ownership and DNS progress without granting a connection',async()=>{
+  const f=await fixture(),issued=await begin(f);
+  const pending=await verify(f,issued,testAutomation(issued,{verified:false,configured:false,
+    ownershipRecords:[{type:'TXT',name:'_vercel.example.com',value:'provider-proof'}],
+    records:[{type:'CNAME',value:'unique-target.example.net.',rank:1}]
+  }));
+  assert.equal(pending.domain.status,'verification_required');
+  assert.equal(pending.domain.integration.status,'vercel_ownership_required');
+  assert.equal(pending.domain.integration.dnsRecords[0].name,host);
+  assert.equal(pending.domain.integration.ownershipRecords[0].value,'provider-proof');
+  await reject(()=>verify(f,pending,testAutomation(issued)),'domain-verification-rate-limited');
+  const dns=await verify(f,pending,testAutomation(issued,{configured:false}),{now:f.now+30000});
+  assert.equal(dns.domain.integration.status,'dns_configuration_required');
+  const result=await verify(f,dns,testAutomation(issued),{now:f.now+60000});
+  assert.equal(result.domain.integration.status,'provider_verified');
+  assert.equal(result.domain.verification.ownershipVerified,true);
+  assert.equal(result.domain.status,'verification_required');
+  assert.equal(result.domain.effectiveConnected,false);
+  assert.equal(await resolveConnectedCustomDomain(f.db,host,scope),null);
+  assert.equal((await readPublication(f.db,f.workspaceId+'_site')).type,'site');
+  const stored=f.db.docs.get('customDomains/'+customDomainId(host));
+  assert.deepEqual(decode(encode(stored)),stored);
+  for(const secret of [issued.verification.recordValue,providerConfig.token])assert.equal(JSON.stringify([...f.db.docs.values()]).includes(secret),false);
+});
+
+test('CD2A checks owner, pointer, membership and publication before network activity and before writes',async()=>{
+  const f=await fixture(),issued=await begin(f);
+  const noDns={...testAutomation(issued),resolveTxt:()=>assert.fail('unexpected DNS')};
+  const input={action:'domain',operation:'verify',hostname:host,revision:issued.domain.revision};
+  await reject(()=>customDomainAction(f.db,other.uid,input,{automation:noDns,now:f.now}),'domain-claim-not-found');
+  const pointer='workspaces/'+f.workspaceId+'/domains/primary',saved=f.db.docs.get(pointer);
+  f.db.docs.delete(pointer);
+  await reject(()=>verify(f,issued,noDns),'domain-pointer-mismatch');
+  f.db.docs.set(pointer,saved);
+  const site='published/'+f.workspaceId+'_site',publication=f.db.docs.get(site);
+  f.db.docs.delete(site);
+  await reject(()=>verify(f,issued,noDns),'published-website-required');
+  f.db.docs.set(site,publication);
+  const grant=f.db.docs.get('workspaces/'+f.workspaceId+'/entitlements/current');
+  grant.plan='economy';
+  await reject(()=>verify(f,issued,noDns),'custom-domain-membership-required');
+  grant.plan='business';
+  await reject(()=>verify(f,issued,{...testAutomation(issued),verifyDomain:async(hostname,guard)=>{
+    assert.equal(hostname,host);
+    f.db.docs.get('workspaces/'+f.workspaceId+'/entitlements/current').plan='economy';
+    await guard();
+    assert.fail('provider write after downgrade');
+  }}),'custom-domain-membership-required');
+  assert.equal((await readCustomDomain(f.db,owner.uid)).domain.verification.ownershipVerified,false);
+});
+
+test('CD2A serializes checks and blocks stale worker writes after lease expiry and disconnect',async()=>{
+  const f=await fixture(),issued=await begin(f);
+  let started,release,now=f.now;
+  const waiting=new Promise(resolve=>{started=resolve;});
+  const pending=verify(f,issued,{
+    ...testAutomation(issued),
+    resolveTxt:async()=>{started();await new Promise(resolve=>{release=resolve;});return [[issued.verification.recordValue]];},
+    verifyDomain:()=>assert.fail('stale worker called the provider')
+  },{get now(){return now;}});
+  await waiting;
+  assert.equal((await readCustomDomain(f.db,owner.uid,{now})).domain.integration.status,'checking');
+  await reject(()=>verify(f,issued,testAutomation(issued)),'domain-verification-in-progress');
+  await reject(()=>challenge(f,issued.domain.revision),'domain-verification-in-progress');
+  const disconnect=()=>customDomainAction(f.db,owner.uid,{
+    action:'domain',operation:'disconnect',hostname:host,revision:issued.domain.revision
+  },{now});
+  await reject(disconnect,'domain-verification-in-progress');
+  now+=91000;
+  assert.equal((await disconnect()).domain.status,'disconnected');
+  release();
+  await reject(()=>pending,'domain-claim-changed');
+  assert.equal((await readCustomDomain(f.db,owner.uid,{now})).domain.integration,null);
+});
+
+test('CD2A retains the rate limit after challenge rotation and obeys provider Retry-After',async()=>{
+  const f=await fixture(),issued=await begin(f),automation=testAutomation(issued);
+  automation.verifyDomain=async()=>{throw Object.assign(new HttpError(503,'vercel-rate-limited'),{retryAfterMs:180000});};
+  const result=await verify(f,issued,automation);
+  assert.equal(result.domain.failure,'vercel-rate-limited');
+  assert.equal(result.domain.integration.nextCheckAt,new Date(f.now+180000).toISOString());
+  const rotated=await challenge(f,result.domain.revision);
+  await reject(()=>verify(f,rotated,testAutomation(rotated),{now:f.now+179999}),'domain-verification-rate-limited');
+  assert.equal((await verify(f,rotated,testAutomation(rotated),{now:f.now+180000})).domain.integration.status,'provider_verified');
+});
+
+test('member verification uses server adapters only, and a disabled deployment fails closed',async t=>{
+  const saved=process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV='preview';
+  t.after(()=>{if(saved===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=saved;});
+  const f=await fixture(),issued=await begin(f);
+  let enabled=false;
+  const handler=createHandler({identity:async()=>owner,connect:async()=>f.db,domainConfig:()=>enabled?providerConfig:null,
+    domainAdapters:configuration=>configuration?testAutomation(issued):null});
+  const submit=async(extra={},origin=customDomainOrigin,method='POST')=>{
+    const res={setHeader(){},status(code){this.code=code;return this;},json(data){this.data=data;return this;}};
+    await handler({method,headers:{origin},query:{action:'domains'},
+      body:{action:'domain',operation:'verify',hostname:host,revision:issued.domain.revision,...extra}},res);
+    return res;
+  };
+  assert.equal((await submit()).data.error,'domain-automation-not-configured');
+  assert.equal((await submit({},customDomainOrigin,'GET')).data.automationEnabled,false);
+  enabled=true;
+  for(const extra of [{verified:true},{projectId:'prj_other'},{workspaceId:'other'},{token:'caller-token'}]){
+    assert.equal((await submit(extra)).code,400);
+  }
+  assert.equal((await submit({},'https://foreign.example')).code,403);
+  assert.equal((await submit()).data.domain.integration.status,'provider_verified');
+  const state=await submit({},customDomainOrigin,'GET');
+  assert.equal(state.data.automationEnabled,true);
+  assert.equal(JSON.stringify(state.data).includes(providerConfig.token),false);
 });

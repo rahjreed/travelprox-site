@@ -1,0 +1,158 @@
+import {isIP} from 'node:net';
+import {HttpError} from './http.js';
+import {domainTxtPrefix,normalizeCustomDomain} from './domain-names.js';
+
+const projectId='prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn';
+const teamId='team_4DmeYQFJsRmDgmNg1LLsxfid';
+const gitBranch='preview/multi-tenant-foundation';
+
+export function domainAutomationConfig(env=process.env){
+  const token=env.TPX_CUSTOM_DOMAIN_VERCEL_TOKEN;
+  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!==gitBranch||
+    (env.VERCEL_PROJECT_ID&&env.VERCEL_PROJECT_ID!==projectId)||
+    env.TPX_CUSTOM_DOMAIN_AUTOMATION!=='true'||env.TPX_CUSTOM_DOMAIN_PROJECT_ID!==projectId||
+    env.TPX_CUSTOM_DOMAIN_TEAM_ID!==teamId||env.TPX_CUSTOM_DOMAIN_GIT_BRANCH!==gitBranch||
+    typeof token!=='string'||!/^[A-Za-z0-9_-]{16,512}$/.test(token))return null;
+  return {projectId,teamId,gitBranch,token};
+}
+
+const absoluteName=value=>typeof value==='string'?value.toLowerCase().replace(/\.$/,''):'';
+const pause=()=>new Promise(resolve=>setTimeout(resolve,150));
+const transient=status=>[408,425,500,502,503,504].includes(status);
+async function lookupJson(request,url,options={}){
+  try{
+    const response=await request(url,{...options,redirect:'error',signal:AbortSignal.timeout(2500)});
+    let data;
+    try{data=await response.json();}
+    catch{if(response.ok)return {status:502};}
+    return {status:response.status,data,retryAfter:response.headers.get('retry-after')};
+  }catch{return {status:502};}
+}
+
+export function trustedTxtResolver(request=fetch){
+  return async name=>{
+    const prefix=domainTxtPrefix+'.';
+    if(typeof name!=='string'||!name.startsWith(prefix)||name!==prefix+normalizeCustomDomain(name.slice(prefix.length)))throw new HttpError(400,'invalid-domain');
+    const url=new URL('https://dns.google/resolve');
+    url.searchParams.set('name',name);
+    url.searchParams.set('type','TXT');
+    for(let attempt=0;attempt<2;attempt++){
+      const {status,data}=await lookupJson(request,url,{headers:{Accept:'application/dns-json'}});
+      if(status===200&&data?.Status===3&&data.TC!==true)return [];
+      if(status===200&&data?.Status===0&&data.TC!==true){
+        const answers=data.Answer??[];
+        if(!Array.isArray(answers)||answers.length>50)throw new HttpError(503,'dns-lookup-failed');
+        // Check TXT records at the exact requested name. Ignore CNAMEs and
+        // TXT records belonging to their targets.
+        return answers.filter(record=>record?.type===16&&absoluteName(record.name)===name&&
+          typeof record.data==='string'&&record.data.length<=1024&&/^"[a-z0-9=-]*"(?: +"[a-z0-9=-]*")*$/i.test(record.data))
+          .map(record=>Array.from(record.data.matchAll(/"([^"]*)"/g),chunk=>chunk[1]));
+      }
+      if(attempt===0&&(transient(status)||status===200&&data?.Status===2)){await pause();continue;}
+      break;
+    }
+    throw new HttpError(503,'dns-lookup-failed');
+  };
+}
+
+const providerFailure=(code,status=503)=>new HttpError(status,code);
+function responseError(status,retryAfter){
+  if(status===401||status===403)return providerFailure('vercel-permission-required');
+  if(status===429){
+    const seconds=/^\d+$/.test(retryAfter||'')?Number(retryAfter):Math.ceil((Date.parse(retryAfter)-Date.now())/1000);
+    const retryAfterMs=Number.isFinite(seconds)?Math.max(0,Math.min(seconds,300))*1000:0;
+    return Object.assign(providerFailure('vercel-rate-limited'),{retryAfterMs});
+  }
+  if(status===402)return providerFailure('vercel-account-action-required');
+  if(status===409)return providerFailure('vercel-domain-conflict',409);
+  if(status===400||status===404||status===410)return providerFailure('vercel-domain-rejected',409);
+  return providerFailure('vercel-unavailable');
+}
+const rankOK=rank=>Number.isSafeInteger(rank)&&rank>=1;
+const dnsName=value=>typeof value==='string'&&value.length<=254&&/^(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.?$/i.test(value);
+function dnsConfiguration(data){
+  if(typeof data?.misconfigured!=='boolean')throw providerFailure('vercel-unavailable');
+  const recommendedA=(Array.isArray(data.recommendedIPv4)?data.recommendedIPv4:[]).slice(0,20)
+    .filter(entry=>rankOK(entry?.rank)&&Array.isArray(entry.value))
+    .flatMap(entry=>entry.value.slice(0,20).filter(value=>typeof value==='string'&&isIP(value)===4)
+      .map(value=>({type:'A',value,rank:entry.rank})));
+  const recommendedCNAME=(Array.isArray(data.recommendedCNAME)?data.recommendedCNAME:[]).slice(0,20)
+    .filter(entry=>rankOK(entry?.rank)&&dnsName(entry.value))
+    .map(entry=>({type:'CNAME',value:entry.value,rank:entry.rank}));
+  return {configured:!data.misconfigured,records:[...recommendedA,...recommendedCNAME].sort((a,b)=>a.rank-b.rank)};
+}
+function ownershipRecords(domain){
+  if(domain.verified||!Array.isArray(domain.verification))return [];
+  return domain.verification.slice(0,20)
+    .filter(record=>record?.type==='TXT'&&dnsName(record.domain)&&typeof record.value==='string'&&
+      record.value.length>0&&record.value.length<=1024&&!/[\p{Cc}\p{Cf}]/u.test(record.value))
+    .map(record=>({type:'TXT',name:record.domain,value:record.value}));
+}
+
+export function vercelDomainAdapter(config,request=fetch){
+  const {token}=config;
+  if(config.projectId!==projectId||config.teamId!==teamId||config.gitBranch!==gitBranch)throw providerFailure('domain-automation-not-configured');
+  const routes='/projects/'+projectId+'/domains';
+  async function api(path,{method='GET',body,query={}}={}){
+    const url=new URL(path,'https://api.vercel.com');
+    url.search=new URLSearchParams({...query,teamId});
+    const options={method,headers:{Authorization:'Bearer '+token,Accept:'application/json'}};
+    if(body){
+      options.headers['Content-Type']='application/json';
+      options.body=JSON.stringify(body);
+    }
+    const result=await lookupJson(request,url,options);
+    if(method!=='GET'||!transient(result.status))return result;
+    await pause();
+    return lookupJson(request,url,options);
+  }
+  return async function verifyDomain(hostname,beforeMutation){
+    hostname=normalizeCustomDomain(hostname);
+    const domainPath='/v9'+routes+'/'+encodeURIComponent(hostname);
+    function bound(data){
+      if(data?.projectId!==projectId||data.name!==hostname||data.gitBranch!==gitBranch||
+        (data.teamId!=null&&data.teamId!==teamId)||
+        data.redirect!=null||data.redirectStatusCode!=null||data.customEnvironmentId!=null||typeof data.verified!=='boolean'){
+        throw providerFailure('vercel-domain-scope-mismatch',409);
+      }
+      return data;
+    }
+    async function read(){
+      const {status,data,retryAfter}=await api(domainPath);
+      if(status===404)return null;
+      if(status!==200)throw responseError(status,retryAfter);
+      return bound(data);
+    }
+    let domain=await read();
+    if(!domain){
+      await beforeMutation();
+      const {status,data,retryAfter}=await api('/v10'+routes,{method:'POST',body:{name:hostname,gitBranch}});
+      if(status===200||status===201)domain=bound(data);
+      else if(status===400||status===409||transient(status)){
+        // A duplicate or lost response is resolved by reading the target
+        // attachment. Never retry the write blindly or reassign a domain.
+        domain=await read();
+        if(!domain)throw responseError(status,retryAfter);
+      }else throw responseError(status,retryAfter);
+    }
+    if(!domain.verified){
+      await beforeMutation();
+      const {status,data,retryAfter}=await api(domainPath+'/verify',{method:'POST'});
+      if(status===200)domain=bound(data);
+      else if(status===400||status===409||transient(status)){
+        const current=await read();
+        if(!current||!current.verified&&(status!==400||!ownershipRecords(current).length))throw responseError(status,retryAfter);
+        domain=current;
+      }else throw responseError(status,retryAfter);
+    }
+    const result=await api('/v6/domains/'+encodeURIComponent(hostname)+'/config',{query:{projectIdOrName:projectId}});
+    if(result.status!==200)throw responseError(result.status,result.retryAfter);
+    return {projectId,teamId,gitBranch,hostname,verified:domain.verified,ownershipRecords:ownershipRecords(domain),...dnsConfiguration(result.data)};
+  };
+}
+
+export function domainVerificationAdapters(config){
+  return config?{resolveTxt:trustedTxtResolver(),verifyDomain:vercelDomainAdapter(config),scope:{
+    projectId:config.projectId,teamId:config.teamId,gitBranch:config.gitBranch
+  }}:null;
+}

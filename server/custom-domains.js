@@ -6,6 +6,7 @@ import {normalizeCustomDomain,domainTxtPrefix} from './domain-names.js';
 export const customDomainStates=Object.freeze(['pending','verification_required','connected','failed','disconnected']);
 export const customDomainOrigin='https://preview.travelprox.com';
 const ttl=24*3600000;
+const verificationLeaseMs=90000,verificationCooldownMs=30000;
 const digest=value=>createHash('sha256').update(value).digest('hex');
 export const customDomainId=host=>digest(normalizeCustomDomain(host));
 const claimPath=host=>'customDomains/'+customDomainId(host);
@@ -26,7 +27,33 @@ function bound(claim,ctx,uid,hostname){
   if(!claim||claim.hostname!==hostname||claim.workspaceId!==ctx.workspaceId||claim.ownerUid!==uid||claim.publicationId!==ctx.publicationId)throw new HttpError(404,'domain-claim-not-found');
 }
 function currentRevision(claim,revision){if(!Number.isSafeInteger(revision)||revision<1||claim.revision!==revision)throw new HttpError(409,'domain-claim-changed');}
-function publicClaim(claim,ctx,now){return claim?{hostname:claim.hostname,status:claim.status,revision:claim.revision,eligible:ctx.entitlements.active&&ctx.entitlements.customDomain===true,publishedUrl:ctx.site?'/p/?id='+ctx.publicationId:null,effectiveConnected:claim.status==='connected'&&!!ctx.site&&ctx.entitlements.active&&ctx.entitlements.customDomain===true&&claim.provider?.validUntil>now,verification:claim.challenge?{recordType:'TXT',recordName:domainTxtPrefix+'.'+claim.hostname,expiresAt:new Date(claim.challenge.expiresAt).toISOString(),expired:claim.challenge.expiresAt<=now,ownershipVerified:!!claim.ownershipVerifiedAt}:null,failure:claim.failure||null}:null;}
+function publicClaim(claim,ctx,now){
+  if(!claim)return null;
+  const eligible=ctx.entitlements.active&&ctx.entitlements.customDomain===true;
+  const processing=claim.attempt?.expiresAt>now;
+  const provider=claim.integration;
+  const expired=claim.challenge?.expiresAt<=now;
+  const showProvider=eligible&&!!ctx.site&&claim.ownershipVerifiedAt&&!expired;
+  return {
+    hostname:claim.hostname,status:claim.status,revision:claim.revision,eligible,
+    publishedUrl:ctx.site?'/p/?id='+ctx.publicationId:null,
+    effectiveConnected:claim.status==='connected'&&!!ctx.site&&eligible&&claim.provider?.validUntil>now,
+    verification:claim.challenge?{
+      recordType:'TXT',recordName:domainTxtPrefix+'.'+claim.hostname,expiresAt:new Date(claim.challenge.expiresAt).toISOString(),
+      expired,ownershipVerified:!!claim.ownershipVerifiedAt
+    }:null,
+    integration:eligible&&claim.status!=='disconnected'?{
+      status:processing?'checking':expired?'challenge_expired':provider?.status||(claim.challenge?'txt_required':'challenge_required'),
+      nextCheckAt:claim.attempt?.nextCheckAt>now?new Date(claim.attempt.nextCheckAt).toISOString():null,
+      vercelVerified:showProvider?provider?.vercelVerified??null:null,
+      dnsConfigured:showProvider?provider?.dnsConfigured??null:null,
+      ownershipRecords:showProvider?provider?.ownershipRecords||[]:[],
+      dnsRecords:showProvider?provider?.dnsRecords||[]:[],
+      checkedAt:provider?.checkedAt||null
+    }:null,
+    failure:claim.failure||null
+  };
+}
 function write(tx,claim,action,now){
   tx.set(claimPath(claim.hostname),claim);
   tx.set('workspaces/'+claim.workspaceId+'/domainAudit/'+randomUUID(),{action,hostname:claim.hostname,actorUid:claim.ownerUid,revision:claim.revision,at:new Date(now).toISOString()},true);
@@ -37,12 +64,13 @@ export async function readCustomDomain(db,uid,options={}){
     const ctx=await context(tx,uid,{now}),pointer=await tx.get(pointerPath(ctx.workspaceId));
     const claim=pointer?await tx.get('customDomains/'+pointer.claimId):null;
     if(pointer){bound(claim,ctx,uid,claim?.hostname);if(pointer.claimId!==customDomainId(claim.hostname))throw new HttpError(409,'domain-pointer-mismatch');}
-    return {domain:publicClaim(claim,ctx,now),eligible:ctx.entitlements.active&&ctx.entitlements.customDomain===true,automationEnabled:false};
+    return {domain:publicClaim(claim,ctx,now),eligible:ctx.entitlements.active&&ctx.entitlements.customDomain===true,automationEnabled:options.automationEnabled===true};
   });
 }
 export async function customDomainAction(db,uid,input,options={}){
-  if(!input||input.action!=='domain'||!['claim','challenge','disconnect'].includes(input.operation)||Object.keys(input).some(k=>!['action','operation','hostname','revision'].includes(k)))throw new HttpError(400,'invalid-domain-action');
+  if(!input||input.action!=='domain'||!['claim','challenge','disconnect','verify'].includes(input.operation)||Object.keys(input).some(k=>!['action','operation','hostname','revision'].includes(k)))throw new HttpError(400,'invalid-domain-action');
   const hostname=normalizeCustomDomain(input.hostname),now=clock(options);
+  if(input.operation==='verify')return verifyCustomDomain(db,uid,hostname,input.revision,options);
   return db.runTransaction(async tx=>{
     const ctx=await context(tx,uid,{eligible:input.operation!=='disconnect',published:input.operation!=='disconnect',now});
     const [pointer,claim]=await Promise.all([tx.get(pointerPath(ctx.workspaceId)),tx.get(claimPath(hostname))]);
@@ -50,7 +78,7 @@ export async function customDomainAction(db,uid,input,options={}){
       if(claim&&(claim.workspaceId!==ctx.workspaceId||claim.ownerUid!==uid))throw new HttpError(409,'domain-already-claimed');
       if(pointer&&pointer.claimId!==customDomainId(hostname))throw new HttpError(409,'workspace-domain-already-claimed');
       if(claim){bound(claim,ctx,uid,hostname);if(claim.status!=='disconnected')return {domain:publicClaim(claim,ctx,now)};}
-      const next={schemaVersion:1,hostname,workspaceId:ctx.workspaceId,ownerUid:uid,publicationId:ctx.publicationId,status:'pending',revision:(claim?.revision||0)+1,challenge:null,ownershipVerifiedAt:null,provider:claim?.provider||null,failure:null,createdAt:claim?.createdAt||new Date(now).toISOString(),updatedAt:new Date(now).toISOString()};
+      const next={schemaVersion:1,hostname,workspaceId:ctx.workspaceId,ownerUid:uid,publicationId:ctx.publicationId,status:'pending',revision:(claim?.revision||0)+1,challenge:null,ownershipVerifiedAt:null,provider:claim?.provider||null,attempt:claim?.attempt||null,integration:null,failure:null,createdAt:claim?.createdAt||new Date(now).toISOString(),updatedAt:new Date(now).toISOString()};
       write(tx,next,'domain-claimed',now);tx.set(pointerPath(ctx.workspaceId),{claimId:customDomainId(hostname)});
       return {domain:publicClaim(next,ctx,now)};
     }
@@ -58,6 +86,7 @@ export async function customDomainAction(db,uid,input,options={}){
     if(pointer?.claimId!==customDomainId(hostname))throw new HttpError(409,'domain-pointer-mismatch');
     if(input.operation==='disconnect'&&claim.status==='disconnected')return {domain:publicClaim(claim,ctx,now)};
     currentRevision(claim,input.revision);
+    if(claim.attempt?.expiresAt>now)throw new HttpError(409,'domain-verification-in-progress');
     if(input.operation==='disconnect'){
       const next={...claim,status:'disconnected',challenge:null,ownershipVerifiedAt:null,failure:null,revision:claim.revision+1,updatedAt:new Date(now).toISOString()};
       // Keep the global reservation and any provider metadata for safe CD2 cleanup.
@@ -65,33 +94,125 @@ export async function customDomainAction(db,uid,input,options={}){
     }
     if(!['pending','verification_required','failed'].includes(claim.status))throw new HttpError(409,'domain-state-conflict');
     const value='tpx-domain-verification='+randomBytes(32).toString('hex');
-    const next={...claim,status:'verification_required',revision:claim.revision+1,challenge:{id:randomUUID(),hash:proofHash(claim,value),issuedAt:now,expiresAt:now+ttl},ownershipVerifiedAt:null,failure:null,updatedAt:new Date(now).toISOString()};
+    const next={...claim,status:'verification_required',revision:claim.revision+1,challenge:{id:randomUUID(),hash:proofHash(claim,value),issuedAt:now,expiresAt:now+ttl},ownershipVerifiedAt:null,integration:null,failure:null,updatedAt:new Date(now).toISOString()};
     write(tx,next,'domain-challenge-issued',now);
     return {domain:publicClaim(next,ctx,now),verification:{recordType:'TXT',recordName:domainTxtPrefix+'.'+hostname,recordValue:value,expiresAt:new Date(now+ttl).toISOString()}};
   });
 }
 
-// Internal CD2 adapter boundaries. No public route accepts resolvers, provider
-// responses, verification flags or the connected state. CD1 has no live adapters.
+function canCheckProof(claim,now){
+  return ['verification_required','failed','connected'].includes(claim.status)&&claim.challenge&&
+    (claim.status==='connected'||claim.challenge.expiresAt>now);
+}
+async function checkProof(claim,resolveTxt){
+  try{
+    const records=await resolveTxt(domainTxtPrefix+'.'+claim.hostname);
+    if(!Array.isArray(records)||records.length>50)return 'dns-lookup-failed';
+    const expected=Buffer.from(claim.challenge.hash,'hex');
+    const matched=records.some(parts=>{
+      if(!Array.isArray(parts)||parts.length>50||parts.some(part=>typeof part!=='string'||part.length>1024))return false;
+      const value=parts.join('');
+      return value.length<=1024&&timingSafeEqual(Buffer.from(proofHash(claim,value),'hex'),expected);
+    });
+    return matched?null:'txt-not-found';
+  }catch{return 'dns-lookup-failed';}
+}
+
+async function verifyCustomDomain(db,uid,hostname,revision,options){
+  const {automation}=options;
+  if(!automation?.resolveTxt||!automation.verifyDomain)throw new HttpError(503,'domain-automation-not-configured');
+  const token=randomUUID();
+  const path=claimPath(hostname);
+  async function load(tx){
+    const now=clock(options);
+    const ctx=await context(tx,uid,{eligible:true,published:true,now});
+    const [pointer,claim]=await Promise.all([tx.get(pointerPath(ctx.workspaceId)),tx.get(path)]);
+    bound(claim,ctx,uid,hostname);
+    if(pointer?.claimId!==customDomainId(hostname))throw new HttpError(409,'domain-pointer-mismatch');
+    currentRevision(claim,revision);
+    if(claim.status==='connected')throw new HttpError(409,'domain-state-conflict');
+    if(!canCheckProof(claim,now))throw new HttpError(409,'domain-challenge-expired');
+    return {ctx,claim,now};
+  }
+  const before=await db.runTransaction(async tx=>{
+    const {claim,now}=await load(tx);
+    if(claim.attempt?.expiresAt>now)throw new HttpError(409,'domain-verification-in-progress');
+    if(claim.attempt?.nextCheckAt>now)throw new HttpError(429,'domain-verification-rate-limited');
+    tx.set(path,{...claim,attempt:{token,expiresAt:now+verificationLeaseMs,nextCheckAt:now+verificationCooldownMs}});
+    return claim;
+  });
+  async function checkLease(tx){
+    const state=await load(tx);
+    if(state.claim.challenge.id!==before.challenge.id||state.claim.attempt?.token!==token||
+      state.claim.attempt.expiresAt<=state.now)throw new HttpError(409,'domain-claim-changed');
+    return state;
+  }
+  const beforeMutation=()=>db.runTransaction(async tx=>{
+    const {claim,now}=await checkLease(tx);
+    // Leave room for the timed provider call before either guard expires.
+    if(Math.min(claim.attempt.expiresAt,claim.challenge.expiresAt)-now<3000)throw new HttpError(409,'domain-claim-changed');
+  });
+  let completed=false;
+  try{
+    const failure=await checkProof(before,automation.resolveTxt);
+    const ownershipVerifiedAt=failure?null:clock(options);
+    let provider=null,providerFailure=null,retryAfterMs=verificationCooldownMs;
+    if(!failure){
+      await beforeMutation();
+      try{
+        provider=await automation.verifyDomain(hostname,beforeMutation);
+        const {projectId,teamId,gitBranch}=automation.scope;
+        if(provider?.hostname!==hostname||provider.projectId!==projectId||provider.teamId!==teamId||provider.gitBranch!==gitBranch||
+          typeof provider.verified!=='boolean'||typeof provider.configured!=='boolean'){
+          throw new HttpError(409,'vercel-domain-scope-mismatch');
+        }
+      }catch(error){
+        if(!/^vercel-[a-z-]+$/.test(error.message))throw error;
+        provider=null;
+        providerFailure=error.message;
+        if(Number.isSafeInteger(error.retryAfterMs))retryAfterMs=Math.max(retryAfterMs,error.retryAfterMs);
+      }
+    }
+    const result=await db.runTransaction(async tx=>{
+      const {ctx,claim,now}=await checkLease(tx);
+      const checkedAt=new Date(now).toISOString();
+      const status=failure?(failure==='txt-not-found'?'txt_required':'verification_failed'):
+        providerFailure?'verification_failed':
+        !provider.verified?'vercel_ownership_required':
+        !provider.configured?'dns_configuration_required':'provider_verified';
+      const integration={status,checkedAt,scope:provider?automation.scope:null,vercelVerified:provider?.verified??null,
+        dnsConfigured:provider?.configured??null,ownershipRecords:provider?.ownershipRecords||[],dnsRecords:(provider?.records||[]).map(record=>({...record,name:hostname}))};
+      const next={...claim,status:status==='verification_failed'?'failed':'verification_required',
+        ownershipVerifiedAt,integration,
+        failure:failure||providerFailure||(status==='vercel_ownership_required'&&!integration.ownershipRecords.length?'vercel-verification-record-unavailable':null),
+        attempt:{token:null,expiresAt:0,nextCheckAt:now+retryAfterMs},
+        revision:claim.revision+1,updatedAt:checkedAt};
+      write(tx,next,'domain-verification-checked',now);
+      return {domain:publicClaim(next,ctx,now)};
+    });
+    completed=true;
+    return result;
+  }finally{
+    if(!completed)await db.runTransaction(async tx=>{
+      const claim=await tx.get(path);
+      if(claim?.attempt?.token===token)tx.set(path,{...claim,attempt:{...claim.attempt,token:null,expiresAt:0}});
+    }).catch(()=>{}); // The lease expires if cleanup is temporarily unavailable.
+  }
+}
+
+// Existing internal CD1 boundaries remain available for the later connection phase.
 export async function verifyCustomDomainOwnership(db,uid,{hostname,revision},{resolveTxt,...options}={}){
   if(typeof resolveTxt!=='function')throw new HttpError(503,'domain-verifier-not-configured');
   hostname=normalizeCustomDomain(hostname);const now=clock(options);
   const before=await db.runTransaction(async tx=>{
     const ctx=await context(tx,uid,{eligible:true,published:true,now}),claim=await tx.get(claimPath(hostname));bound(claim,ctx,uid,hostname);currentRevision(claim,revision);
-    if(!['verification_required','failed','connected'].includes(claim.status)||!claim.challenge||claim.status!=='connected'&&claim.challenge.expiresAt<=now)throw new HttpError(409,'domain-challenge-expired');return claim;
+    if(claim.attempt?.expiresAt>now)throw new HttpError(409,'domain-verification-in-progress');
+    if(!canCheckProof(claim,now))throw new HttpError(409,'domain-challenge-expired');return claim;
   });
-  let matched=false,failure='txt-not-found';
-  try{
-    const records=await resolveTxt(domainTxtPrefix+'.'+hostname);
-    if(Array.isArray(records)&&records.length<=50)matched=records.some(parts=>{
-      if(!Array.isArray(parts)||parts.some(p=>typeof p!=='string'))return false;
-      const value=parts.join('');if(value.length>1024)return false;
-      return timingSafeEqual(Buffer.from(proofHash(before,value),'hex'),Buffer.from(before.challenge.hash,'hex'));
-    });
-  }catch{failure='dns-lookup-failed';}
+  const failure=await checkProof(before,resolveTxt),matched=!failure;
   return db.runTransaction(async tx=>{
     const ctx=await context(tx,uid,{eligible:true,published:true,now:clock(options)}),claim=await tx.get(claimPath(hostname));bound(claim,ctx,uid,hostname);currentRevision(claim,revision);
-    if(claim.challenge?.id!==before.challenge.id||claim.status==='disconnected'||claim.status!=='connected'&&claim.challenge.expiresAt<=clock(options))throw new HttpError(409,'domain-claim-changed');
+    if(claim.attempt?.expiresAt>clock(options)||claim.challenge?.id!==before.challenge.id||claim.status==='disconnected'||claim.status!=='connected'&&claim.challenge.expiresAt<=clock(options))throw new HttpError(409,'domain-claim-changed');
     const next={...claim,status:matched?(claim.status==='connected'?'connected':'verification_required'):'failed',ownershipVerifiedAt:matched?now:null,failure:matched?null:failure,revision:claim.revision+1,updatedAt:new Date(now).toISOString()};
     write(tx,next,matched?'domain-txt-verified':'domain-txt-failed',now);return {domain:publicClaim(next,ctx,now)};
   });
@@ -101,6 +222,7 @@ export async function verifyCustomDomainProvider(db,uid,{hostname,revision},{ver
   hostname=normalizeCustomDomain(hostname);const now=clock(options);
   const before=await db.runTransaction(async tx=>{
     const ctx=await context(tx,uid,{eligible:true,published:true,now}),claim=await tx.get(claimPath(hostname));bound(claim,ctx,uid,hostname);currentRevision(claim,revision);
+    if(claim.attempt?.expiresAt>now)throw new HttpError(409,'domain-verification-in-progress');
     if(!['verification_required','connected'].includes(claim.status)||!claim.challenge||!claim.ownershipVerifiedAt||now-claim.ownershipVerifiedAt>600000||claim.status!=='connected'&&claim.challenge.expiresAt<=now)throw new HttpError(409,'domain-ownership-required');return claim;
   });
   const result=await verify({hostname,workspaceId:before.workspaceId,publicationId:before.publicationId,projectId,teamId,gitBranch});
@@ -108,7 +230,7 @@ export async function verifyCustomDomainProvider(db,uid,{hostname,revision},{ver
   if(!result||result.hostname!==hostname||result.workspaceId!==before.workspaceId||result.publicationId!==before.publicationId||result.projectId!==projectId||result.teamId!==teamId||result.gitBranch!==gitBranch||result.verified!==true||result.configured!==true||result.tlsReady!==true||!Number.isFinite(observed)||observed>now||now-observed>60000)throw new HttpError(409,'domain-provider-not-verified');
   return db.runTransaction(async tx=>{
     const ctx=await context(tx,uid,{eligible:true,published:true,now:clock(options)}),claim=await tx.get(claimPath(hostname));bound(claim,ctx,uid,hostname);currentRevision(claim,revision);
-    if(claim.challenge?.id!==before.challenge.id||claim.ownershipVerifiedAt!==before.ownershipVerifiedAt||claim.status==='disconnected')throw new HttpError(409,'domain-claim-changed');
+    if(claim.attempt?.expiresAt>clock(options)||claim.challenge?.id!==before.challenge.id||claim.ownershipVerifiedAt!==before.ownershipVerifiedAt||claim.status==='disconnected')throw new HttpError(409,'domain-claim-changed');
     const next={...claim,status:'connected',provider:{projectId,teamId,gitBranch,verifiedAt:now,validUntil:now+ttl},failure:null,revision:claim.revision+1,updatedAt:new Date(now).toISOString()};
     write(tx,next,'domain-provider-verified',now);return {domain:publicClaim(next,ctx,now)};
   });
