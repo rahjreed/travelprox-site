@@ -42,8 +42,8 @@ export function trustedTxtResolver(request=fetch){
         // Check TXT records at the exact requested name. Ignore CNAMEs and
         // TXT records belonging to their targets.
         return answers.filter(record=>record?.type===16&&absoluteName(record.name)===name&&
-          typeof record.data==='string'&&record.data.length<=1024&&/^"[a-z0-9=-]*"(?: +"[a-z0-9=-]*")*$/i.test(record.data))
-          .map(record=>Array.from(record.data.matchAll(/"([^"]*)"/g),chunk=>chunk[1]));
+          typeof record.data==='string'&&record.data.length<=1024&&/^(?:[a-z0-9=-]+|"[a-z0-9=-]*"(?: +"[a-z0-9=-]*")*)$/i.test(record.data))
+          .map(record=>record.data.startsWith('"')?Array.from(record.data.matchAll(/"([^"]*)"/g),chunk=>chunk[1]):[record.data]);
       }
       if(attempt===0&&(transient(status)||status===200&&data?.Status===2)){await pause();continue;}
       break;

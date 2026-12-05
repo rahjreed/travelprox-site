@@ -181,6 +181,19 @@ test('the trusted HTTPS resolver retries transient DNS and returns only exact-ow
   assert.equal(failures,2);
 });
 
+test('live Google DNS unquoted TXT representation verifies the exact workspace challenge',async()=>{
+  const f=await fixture(),issued=await begin(f),name='_tpx-verify.'+host;
+  const resolveTxt=trustedTxtResolver(async()=>response({Status:0,TC:false,Answer:[
+    {name:name+'.',type:16,TTL:60,data:issued.verification.recordValue},
+    {name:'foreign.example.net.',type:16,data:issued.verification.recordValue},
+    {name,type:16,data:'invalid value'},
+    {name,type:16,data:'"unterminated'}
+  ]}));
+  assert.deepEqual(await resolveTxt(name),[[issued.verification.recordValue]]);
+  const result=await customDomainAction(f.db,owner.uid,{action:'domain',operation:'verify',hostname:host,revision:issued.domain.revision},{now:f.now,automation:{resolveTxt,scope:config,verifyDomain:async hostname=>({...config,hostname,verified:true,configured:true})}});
+  assert.equal(result.domain.verification.ownershipVerified,true);
+});
+
 test('CD2A never contacts Vercel when disabled, the challenge is expired, or TXT proof fails',async()=>{
   const f=await fixture(),issued=await begin(f);
   let providerCalls=0;
