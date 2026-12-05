@@ -45,11 +45,11 @@ export default function TravelerQuiz({onClose}) {
     <div className="p-5 sm:p-10">
       {!complete?<div key={step}>
         <p className="text-amber-700 text-xs font-black uppercase tracking-widest mb-3">Question {step+1} of {flightQuestions.length}</p>
-        <div role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={flightQuestions.length} aria-valuenow={step} className="w-full h-2 rounded-full bg-slate-100 mb-6"><div className="h-2 rounded-full bg-amber-400 transition-all" style={{width:((step+1)/flightQuestions.length*100)+'%'}}/></div>
+        <div role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={flightQuestions.length} aria-valuenow={step+1} className="w-full h-2 rounded-full bg-slate-100 mb-6"><div className="h-2 rounded-full bg-amber-400 transition-all" style={{width:((step+1)/flightQuestions.length*100)+'%'}}/></div>
         <h2 ref={heading} tabIndex={-1} className="text-2xl sm:text-3xl font-black tracking-tight mb-6 focus:outline-none">{flightQuestions[step].title}</h2>
         <div className="grid sm:grid-cols-2 gap-3">{flightQuestions[step].options.map((opt,i)=><button key={i} type="button" onClick={()=>choose(i)} className="text-left border-2 border-slate-200 hover:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-500 bg-slate-50 rounded-2xl p-4 font-bold text-slate-800">{opt.label}</button>)}</div>
         {step>0&&<button type="button" className="mt-5 text-slate-600 font-bold text-sm underline" onClick={()=>setStep(step-1)}>← Previous question</button>}
-        <p className="mt-5 text-xs text-slate-500">Free to take. No email required.</p>
+        <p className="mt-5 text-xs text-slate-500">Let's discover what your travel business needs to reach its next destination. No email required.</p>
       </div>:<>
         <div className="rounded-3xl bg-slate-950 text-white p-5 sm:p-7">
           <p className="text-amber-400 font-black uppercase text-xs tracking-widest mb-3">Your recommended flight plan</p>
@@ -57,9 +57,10 @@ export default function TravelerQuiz({onClose}) {
           <p className="text-3xl font-black text-amber-400 my-3">{result.id==='team'?'From ':''}${result.monthlyCents/100}<span className="text-sm text-slate-300">/month</span></p>
           <p className="text-slate-200 leading-relaxed mb-5">{result.description}</p>
           <ul className="space-y-3">{result.benefits.map(item=><li key={item} className="flex items-start gap-2 text-sm"><Check aria-hidden="true" className="w-5 h-5 text-amber-400 shrink-0"/>{item}</li>)}</ul>
-          <a href={result.href} onClick={result.id==='team'?event=>showPackage(event,'private-jet'):undefined} className="flex items-center justify-center gap-2 mt-6 rounded-xl bg-amber-400 text-slate-950 font-black uppercase text-sm px-4 py-4">{result.id==='team'?'Explore Private Jet':'Continue with '+result.name}<MoveRight aria-hidden="true" className="w-5 h-5"/></a>
+          <a href={result.href} onClick={result.id==='team'?event=>showPackage(event,'private-jet'):undefined} className="flex items-center justify-center gap-2 mt-6 rounded-xl bg-amber-400 text-slate-950 font-black uppercase text-sm px-4 py-4">{result.id==='team'?'Explore Private Jet':'Board '+result.name}<MoveRight aria-hidden="true" className="w-5 h-5"/></a>
           {result.trialDays&&<p className="text-xs text-slate-300 mt-3 text-center">Planned {result.trialDays}-day trial · Review enrollment availability on the registration page.</p>}
         </div>
+        <div className="mt-6 rounded-2xl bg-slate-50 border border-slate-200 p-5"><h3 className="font-black text-lg mb-3">Here's what we learned about your business</h3><dl className="space-y-3">{result.insights.map(item=><div key={item.label}><dt className="text-xs uppercase font-black tracking-wide text-amber-700">{item.label}</dt><dd className="text-sm text-slate-700">{item.value}</dd></div>)}</dl><p className="mt-4 text-sm text-slate-600">{result.nextStep}</p></div>
         <div className="mt-6"><h3 className="font-black text-xl mb-2">You just experienced Travel Pro X in action.</h3><p className="text-slate-600 leading-relaxed">Imagine using this same marketing approach to connect with travel prospects, discover their needs and recommend the right travel opportunities.</p></div>
         <div className="mt-5 flex flex-wrap gap-4 items-center"><a href="#pricing" onClick={event=>showPackage(event,'pricing')} className="text-sm font-bold underline text-slate-700">Compare other memberships</a><button type="button" onClick={reset} className="text-sm font-bold underline text-slate-700">Retake quiz</button></div>
       </>}
