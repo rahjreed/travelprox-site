@@ -1,19 +1,14 @@
 import {isIP} from 'node:net';
 import {HttpError} from './http.js';
 import {domainTxtPrefix,normalizeCustomDomain} from './domain-names.js';
+import {integrationConfig,integrationAccessToken,rejectIntegrationToken,vercelScope} from './vercel-integration.js';
 
-const projectId='prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn';
-const teamId='team_4DmeYQFJsRmDgmNg1LLsxfid';
-const gitBranch='preview/multi-tenant-foundation';
+const {projectId,teamId,gitBranch}=vercelScope;
 
 export function domainAutomationConfig(env=process.env){
-  const token=env.TPX_CUSTOM_DOMAIN_VERCEL_TOKEN;
-  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!==gitBranch||
-    (env.VERCEL_PROJECT_ID&&env.VERCEL_PROJECT_ID!==projectId)||
-    env.TPX_CUSTOM_DOMAIN_AUTOMATION!=='true'||env.TPX_CUSTOM_DOMAIN_PROJECT_ID!==projectId||
-    env.TPX_CUSTOM_DOMAIN_TEAM_ID!==teamId||env.TPX_CUSTOM_DOMAIN_GIT_BRANCH!==gitBranch||
-    typeof token!=='string'||!/^[A-Za-z0-9_-]{16,512}$/.test(token))return null;
-  return {projectId,teamId,gitBranch,token};
+  const auth=integrationConfig(env);
+  if(!auth||env.TPX_CUSTOM_DOMAIN_AUTOMATION!=='true')return null;
+  return {...vercelScope,auth};
 }
 
 const absoluteName=value=>typeof value==='string'?value.toLowerCase().replace(/\.$/,''):'';
@@ -90,21 +85,24 @@ function ownershipRecords(domain){
 }
 
 export function vercelDomainAdapter(config,request=fetch){
-  const {token}=config;
+  if(typeof config.getAccessToken!=='function')throw providerFailure('domain-automation-not-configured');
   if(config.projectId!==projectId||config.teamId!==teamId||config.gitBranch!==gitBranch)throw providerFailure('domain-automation-not-configured');
   const routes='/projects/'+projectId+'/domains';
   async function api(path,{method='GET',body,query={}}={}){
     const url=new URL(path,'https://api.vercel.com');
     url.search=new URLSearchParams({...query,teamId});
+    const token=await config.getAccessToken();
     const options={method,headers:{Authorization:'Bearer '+token,Accept:'application/json'}};
     if(body){
       options.headers['Content-Type']='application/json';
       options.body=JSON.stringify(body);
     }
-    const result=await lookupJson(request,url,options);
-    if(method!=='GET'||!transient(result.status))return result;
-    await pause();
-    return lookupJson(request,url,options);
+    let result=await lookupJson(request,url,options);
+    if(method==='GET'&&transient(result.status)){
+      await pause();result=await lookupJson(request,url,options);
+    }
+    if([401,403].includes(result.status)&&config.rejectAccessToken)await config.rejectAccessToken(token);
+    return result;
   }
   return async function verifyDomain(hostname,beforeMutation){
     hostname=normalizeCustomDomain(hostname);
@@ -151,8 +149,8 @@ export function vercelDomainAdapter(config,request=fetch){
   };
 }
 
-export function domainVerificationAdapters(config){
-  return config?{resolveTxt:trustedTxtResolver(),verifyDomain:vercelDomainAdapter(config),scope:{
+export function domainVerificationAdapters(config,db){
+  return config?{resolveTxt:trustedTxtResolver(),verifyDomain:vercelDomainAdapter({...config,getAccessToken:()=>integrationAccessToken(db,config.auth),rejectAccessToken:token=>rejectIntegrationToken(db,config.auth,token)}),scope:{
     projectId:config.projectId,teamId:config.teamId,gitBranch:config.gitBranch
   }}:null;
 }

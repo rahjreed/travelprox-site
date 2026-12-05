@@ -118,9 +118,10 @@ const previewEnv={
   TPX_CUSTOM_DOMAIN_AUTOMATION:'true',TPX_CUSTOM_DOMAIN_GIT_BRANCH:'preview/multi-tenant-foundation',
   TPX_CUSTOM_DOMAIN_PROJECT_ID:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',
   TPX_CUSTOM_DOMAIN_TEAM_ID:'team_4DmeYQFJsRmDgmNg1LLsxfid',
-  TPX_CUSTOM_DOMAIN_VERCEL_TOKEN:'fixture_token_not_a_secret'
+  TPX_VERCEL_INTEGRATION_AUTH_ENABLED:'true',TPX_VERCEL_INTEGRATION_CLIENT_ID:'oac_fixture',
+  TPX_VERCEL_INTEGRATION_CLIENT_SECRET:'fixture_secret_not_real',TPX_VERCEL_INTEGRATION_TOKEN_KEY:'a'.repeat(64)
 };
-const providerConfig=domainAutomationConfig(previewEnv);
+const providerConfig={...domainAutomationConfig(previewEnv),token:'fixture_token_not_a_secret',getAccessToken:async()=>providerConfig.token};
 const {projectId,teamId,gitBranch}=providerConfig;
 const scope={projectId,teamId,gitBranch};
 const providerDomain={name:host,projectId,gitBranch,verified:false,redirect:null,customEnvironmentId:null,
@@ -144,7 +145,8 @@ test('CD2A automation requires all credentials and the exact runtime project, te
   for(const override of [
     {VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'preview/other'},{VERCEL_GIT_COMMIT_REF:undefined},
     {VERCEL_PROJECT_ID:'prj_other'},{TPX_CUSTOM_DOMAIN_AUTOMATION:'false'},
-    {TPX_CUSTOM_DOMAIN_VERCEL_TOKEN:''},{TPX_CUSTOM_DOMAIN_VERCEL_TOKEN:'bad\nheader'},
+    {TPX_VERCEL_INTEGRATION_CLIENT_SECRET:''},{TPX_VERCEL_INTEGRATION_CLIENT_SECRET:'bad\nheader'},
+    {TPX_VERCEL_INTEGRATION_AUTH_ENABLED:'false'},{TPX_VERCEL_INTEGRATION_TOKEN_KEY:''},
     {TPX_CUSTOM_DOMAIN_PROJECT_ID:'prj_other'},{TPX_CUSTOM_DOMAIN_TEAM_ID:'team_other'},
     {TPX_CUSTOM_DOMAIN_GIT_BRANCH:'main'}
   ])assert.equal(domainAutomationConfig({...previewEnv,...override}),null);

@@ -3,8 +3,11 @@ import {authenticate} from '../server/identity.js';
 import {database} from '../server/firestore.js';
 import {adminDirectory,adminSession,manageGrant,inspectGrant} from '../server/admin.js';
 import {readDraft,saveDraft,publishDraft} from '../server/blog.js';
+import {createVercelAuthHandler} from '../server/vercel-integration-http.js';
 
-export const createHandler = ({identity = authenticate, connect = database} = {}) => endpoint(['GET','POST'],async req => {
+export const createHandler = ({identity = authenticate, connect = database, ...vercelOptions} = {}) => {
+ const vercelHandler=createVercelAuthHandler({identity,connect,...vercelOptions});
+ const adminHandler=endpoint(['GET','POST'],async req => {
   const user = await identity(req), db = await connect();
   if (req.method === 'GET') {
     const action = req.query?.action || 'session';
@@ -24,5 +27,7 @@ export const createHandler = ({identity = authenticate, connect = database} = {}
   if (input.action === 'save-post') return saveDraft(db,user.uid,input);
   if (input.action === 'publish-post') return publishDraft(db,user.uid,input);
   return manageGrant(db,user.uid,input);
-});
+ });
+ return (req,res)=>['vercel-integration','vercel-callback'].includes(req.query?.action)?vercelHandler(req,res):adminHandler(req,res);
+};
 export default createHandler();

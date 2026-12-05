@@ -1,5 +1,7 @@
 # CD2A trusted DNS and Vercel verification
 
+**Authentication update:** CD2A-Auth replaces the original static-token setup below. Follow [the current installation and short-lived token instructions](custom-domains-cd2a-auth.md). `TPX_CUSTOM_DOMAIN_VERCEL_TOKEN` is now ignored. Domain automation remains disabled for CD2A-Auth.
+
 CD2A extends the CD1 claim registry and the authenticated member API. An active Business Class or First Class owner with a published site can request a check of their primary claim. CD2A records verification results independently of CD1’s `connected` state. The existing published URL remains the site’s TPX URL.
 
 ## Check a claim
