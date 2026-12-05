@@ -99,10 +99,12 @@ const HomeView = ({ openWaitlist, setView }) => {
                 Built for travel marketers. Engineered for social media.
               </p>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10 max-w-md sm:max-w-none mx-auto">
-              <ActionButton variant="primary" className="w-full sm:w-auto px-12 py-6 text-base tracking-widest" onClick={() => document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-                Explore Memberships
+            <p className="text-white text-base sm:text-lg font-semibold max-w-xl mx-auto mb-5 drop-shadow-lg">Take our quick quiz to discover which marketing flight plan fits your business best.</p>
+            <div className="flex flex-col items-center justify-center gap-3 mb-10 max-w-md sm:max-w-none mx-auto">
+              <ActionButton variant="primary" className="w-full sm:w-auto px-8 sm:px-12 py-6 text-base tracking-widest" onClick={() => setIsQuizOpen(true)}>
+                Find My Flight Plan <Plane aria-hidden="true" className="w-5 h-5"/>
               </ActionButton>
+              <a href="#pricing" className="text-white font-bold text-sm underline underline-offset-4 drop-shadow-lg">Explore memberships instead</a>
               <button 
                 onClick={() => {
                   const el = document.getElementById('insights');
@@ -115,20 +117,12 @@ const HomeView = ({ openWaitlist, setView }) => {
             </div>
           </ScrollReveal>
 
-          <div className="max-w-3xl mx-auto rounded-[32px] bg-white/95 backdrop-blur-xl p-7 sm:p-10 shadow-2xl border border-white text-left">
-            <span className="text-amber-600 text-xs font-black uppercase tracking-widest">Not sure what marketing tool you need?</span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-950 uppercase tracking-tight mt-2 mb-3">Take the free 5-question marketing checkup</h2>
-            <p className="text-slate-600 font-medium mb-6">Identify your biggest marketing challenge and get a suggested starting point. No email required.</p>
-            <div className="flex flex-wrap gap-3">
-              <button onClick={() => setIsQuizOpen(true)} className="rounded-xl bg-amber-400 px-6 py-4 text-slate-950 font-black uppercase text-xs tracking-widest">Start Marketing Checkup</button>
-              <a href="/login/" className="rounded-xl border border-slate-300 px-6 py-4 text-slate-950 font-black uppercase text-xs tracking-widest">Member Login</a>
-            </div>
-          </div>
+
         </div>
       </section>
 
       {/* RETAIL AUDIT COMPLEMENT (MODAL CONTAINER TRIGGER) */}
-      <TravelerQuiz isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} setView={setView} />
+      {isQuizOpen && <TravelerQuiz onClose={() => setIsQuizOpen(false)} />}
 
       <section className="bg-white py-20 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">

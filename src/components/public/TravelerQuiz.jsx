@@ -1,90 +1,68 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { 
-  Globe,
-  Camera,
-  Star, 
-  ShieldCheck,
-  Clock,
-  Plane,
-  Palmtree,
-  MapPin,
-  Sun,
-  Search,
-  Calendar,
-  Users,
-  Building2,
-  ArrowUpRight,
-  Info,
-  Navigation,
-  Ship,
-  TrendingUp,
-  MoveRight,
-  Key,
-  Code,
-  Lock,
-  X,
-  AlertCircle,
-  Timer,
-  PlayCircle,
-  CheckCircle2,
-  ChevronRight,
-  Flame,
-  Sparkles,
-  Zap,
-  Layout,
-  UserCheck,
-  Wand2,
-  Award,
-  Gift,
-  Ticket,
-  Check,
-  Volume2,
-  Menu
-} from 'lucide-react';
-const TravelerQuiz = ({ isOpen, onClose }) => {
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState({});
-  if (!isOpen) return null;
-  const questions = [
-    { title: "What best describes your travel business right now?", options: ["I'm just getting started", "I'm active but need more leads", "I have leads but struggle with follow-up", "I'm growing and want better systems"] },
-    { title: "How often are you posting travel-related content?", options: ["Rarely or never", "A few times a month", "A few times a week", "Almost every day"] },
-    { title: "What happens when someone asks about your travel offer?", options: ["I send a message and hope they reply", "I share a link but don't track interest", "I collect contact information manually", "I have a repeatable follow-up process"] },
-    { title: "Which marketing task feels hardest?", options: ["Knowing what to post", "Recording confident videos", "Finding and capturing interested people", "Following up consistently"] },
-    { title: "If you improved one thing this month, what would it be?", options: ["Create content more consistently", "Make better videos", "Build a lead-generating page", "Organize my follow-up system"] }
-  ];
-  const chosen = answers[3] ?? 0;
-  const recs = [
-    {title:"Your starting point: Content Clarity",desc:"A repeatable content plan can make it easier to show up and explain what you offer.",resource:"Start with the Travel Marketing Academy and ready-to-record scripts."},
-    {title:"Your starting point: Confident Video",desc:"You want to communicate more naturally on camera without memorizing everything.",resource:"Try the free Mr. Prompterson teleprompter and video lessons."},
-    {title:"Your starting point: Lead Capture",desc:"A useful quiz or landing page can give interested people a clear next step.",resource:"Explore the upcoming funnel builder and funnel training."},
-    {title:"Your starting point: Follow-Up",desc:"A simple, permission-based follow-up process helps you keep conversations organized.",resource:"Start with lead-generation and follow-up lessons in the hub."}
-  ];
-  const rec = recs[chosen];
-  const reset = () => {setStep(0);setAnswers({});};
-  return <div className="fixed inset-0 z-[200] flex justify-center items-start overflow-y-auto bg-slate-950/90 backdrop-blur-xl p-3 sm:p-8 py-8 sm:py-16">
-    <div className="bg-white w-full max-w-3xl rounded-[32px] shadow-2xl overflow-hidden relative my-auto">
-      <div className="flex justify-between items-center px-6 sm:px-10 py-6 border-b border-slate-200">
-        <div><p className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-600">TravelProX Marketing Checkup</p><p className="font-black text-slate-950 uppercase text-sm">Find your next marketing move</p></div>
-        <button aria-label="Close marketing checkup" onClick={onClose}><X className="w-6 h-6 text-slate-500"/></button>
-      </div>
-      <div className="p-6 sm:p-10">
-        {step < questions.length ? <>
-          <p className="text-amber-600 text-xs font-black uppercase tracking-widest mb-3">Question {step+1} of {questions.length}</p>
-          <div className="w-full h-2 rounded-full bg-slate-100 mb-8"><div className="h-2 rounded-full bg-amber-400 transition-all" style={{width:`${((step+1)/questions.length)*100}%`}}/></div>
-          <h2 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-slate-950 mb-8">{questions[step].title}</h2>
-          <div className="grid sm:grid-cols-2 gap-4">{questions[step].options.map((opt,i)=><button key={opt} onClick={()=>{setAnswers(prev=>({...prev,[step]:i}));setStep(prev=>prev+1)}} className="text-left border-2 border-slate-100 hover:border-amber-400 bg-slate-50 rounded-2xl p-5 font-bold text-slate-800 transition-colors">{String.fromCharCode(65+i)}. {opt}</button>)}</div>
-          {step>0&&<button className="mt-6 text-slate-500 font-bold text-sm" onClick={()=>setStep(prev=>prev-1)}>← Previous question</button>}
-        </>:<>
-          <span className="inline-flex rounded-full bg-amber-100 text-amber-800 font-black text-xs uppercase tracking-widest px-4 py-2 mb-5">Your suggested next step</span>
-          <h2 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-slate-950 mb-4">{rec.title}</h2>
-          <p className="text-slate-600 text-lg leading-relaxed mb-5">{rec.desc}</p>
-          <div className="rounded-2xl bg-slate-950 text-white p-6 mb-7"><p className="text-amber-400 font-black uppercase text-xs tracking-widest mb-2">Recommended resource</p><p className="font-bold">{rec.resource}</p></div>
-          <p className="text-slate-500 text-sm mb-6">This is a practical recommendation based on your answers, not a scored assessment or a promise of business results. No email is required to see it.</p>
-          <div className="flex flex-wrap gap-3"><a className="inline-flex rounded-xl bg-amber-400 px-6 py-4 font-black uppercase text-xs tracking-widest text-slate-950" href="/#pricing" onClick={(event)=>{const pricing=document.getElementById("pricing");if(!pricing)return;event.preventDefault();onClose();window.history.replaceState(null,"",window.location.pathname+window.location.search+"#pricing");requestAnimationFrame(()=>pricing.scrollIntoView({behavior:"smooth",block:"start"}));}}>Explore Memberships →</a><button className="rounded-xl border border-slate-300 px-6 py-4 font-black uppercase text-xs tracking-widest text-slate-700" onClick={reset}>Retake checkup</button></div>
-        </>}
-      </div>
-    </div>
-  </div>;
-};
+import React, {useEffect, useRef, useState} from 'react';
+import {Plane, X, Check, MoveRight} from 'lucide-react';
+import {flightQuestions, recommendFlight} from '../../config/flightQuiz.js';
 
-export default TravelerQuiz;
+export default function TravelerQuiz({onClose}) {
+  const [step,setStep]=useState(0);
+  const [answers,setAnswers]=useState([]);
+  const dialog=useRef(null);
+  const heading=useRef(null);
+  const complete=step===flightQuestions.length;
+  const result=complete?recommendFlight(answers):null;
+
+  useEffect(()=>{
+    const element=dialog.current;
+    const previous=document.activeElement;
+    const oldOverflow=document.body.style.overflow;
+    element.showModal();
+    document.body.style.overflow='hidden';
+    return ()=>{
+      element.close();
+      document.body.style.overflow=oldOverflow;
+      if(previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true});
+    };
+  },[]);
+  useEffect(()=>{heading.current?.focus({preventScroll:true});dialog.current?.scrollTo(0,0);},[step]);
+
+  function choose(index){
+    setAnswers(prev=>{const next=prev.slice(0,step);next[step]=index;return next;});
+    setStep(step+1);
+  }
+  function reset(){setAnswers([]);setStep(0);}
+  function showPackage(event,id){
+    const target=document.getElementById(id);
+    if(!target)return;
+    event.preventDefault();
+    onClose();
+    requestAnimationFrame(()=>{window.history.replaceState(null,'',window.location.pathname+window.location.search+'#'+id);target.scrollIntoView({behavior:'smooth',block:'start'});});
+  }
+
+  return <dialog ref={dialog} onCancel={event=>{event.preventDefault();onClose();}} aria-labelledby="flight-quiz-title" className="fixed inset-0 m-auto w-[calc(100%-1.5rem)] max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white text-slate-950 shadow-2xl backdrop:bg-slate-950/90">
+    <div className="flex justify-between items-center gap-4 px-5 sm:px-10 py-5 border-b border-slate-200">
+      <div className="flex items-center gap-3"><Plane aria-hidden="true" className="w-7 h-7 text-amber-600 shrink-0"/><div><p className="text-xs font-black uppercase tracking-widest text-amber-700">Travel Pro X</p><p id="flight-quiz-title" className="font-black uppercase text-sm">Find your marketing flight plan</p></div></div>
+      <button type="button" aria-label="Close flight plan quiz" onClick={onClose} className="rounded-lg p-2 hover:bg-slate-100"><X className="w-6 h-6 text-slate-600"/></button>
+    </div>
+    <div className="p-5 sm:p-10">
+      {!complete?<div key={step}>
+        <p className="text-amber-700 text-xs font-black uppercase tracking-widest mb-3">Question {step+1} of {flightQuestions.length}</p>
+        <div role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={flightQuestions.length} aria-valuenow={step} className="w-full h-2 rounded-full bg-slate-100 mb-6"><div className="h-2 rounded-full bg-amber-400 transition-all" style={{width:((step+1)/flightQuestions.length*100)+'%'}}/></div>
+        <h2 ref={heading} tabIndex={-1} className="text-2xl sm:text-3xl font-black tracking-tight mb-6 focus:outline-none">{flightQuestions[step].title}</h2>
+        <div className="grid sm:grid-cols-2 gap-3">{flightQuestions[step].options.map((opt,i)=><button key={i} type="button" onClick={()=>choose(i)} className="text-left border-2 border-slate-200 hover:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-500 bg-slate-50 rounded-2xl p-4 font-bold text-slate-800">{opt.label}</button>)}</div>
+        {step>0&&<button type="button" className="mt-5 text-slate-600 font-bold text-sm underline" onClick={()=>setStep(step-1)}>← Previous question</button>}
+        <p className="mt-5 text-xs text-slate-500">Free to take. No email required.</p>
+      </div>:<>
+        <div className="rounded-3xl bg-slate-950 text-white p-5 sm:p-7">
+          <p className="text-amber-400 font-black uppercase text-xs tracking-widest mb-3">Your recommended flight plan</p>
+          <h2 ref={heading} tabIndex={-1} className="text-3xl sm:text-4xl font-black uppercase tracking-tight focus:outline-none">{result.name}</h2>
+          <p className="text-3xl font-black text-amber-400 my-3">{result.id==='team'?'From ':''}${result.monthlyCents/100}<span className="text-sm text-slate-300">/month</span></p>
+          <p className="text-slate-200 leading-relaxed mb-5">{result.description}</p>
+          <ul className="space-y-3">{result.benefits.map(item=><li key={item} className="flex items-start gap-2 text-sm"><Check aria-hidden="true" className="w-5 h-5 text-amber-400 shrink-0"/>{item}</li>)}</ul>
+          <a href={result.href} onClick={result.id==='team'?event=>showPackage(event,'private-jet'):undefined} className="flex items-center justify-center gap-2 mt-6 rounded-xl bg-amber-400 text-slate-950 font-black uppercase text-sm px-4 py-4">{result.id==='team'?'Explore Private Jet':'Continue with '+result.name}<MoveRight aria-hidden="true" className="w-5 h-5"/></a>
+          {result.trialDays&&<p className="text-xs text-slate-300 mt-3 text-center">Planned {result.trialDays}-day trial · Review enrollment availability on the registration page.</p>}
+        </div>
+        <div className="mt-6"><h3 className="font-black text-xl mb-2">You just experienced Travel Pro X in action.</h3><p className="text-slate-600 leading-relaxed">Imagine using this same marketing approach to connect with travel prospects, discover their needs and recommend the right travel opportunities.</p></div>
+        <div className="mt-5 flex flex-wrap gap-4 items-center"><a href="#pricing" onClick={event=>showPackage(event,'pricing')} className="text-sm font-bold underline text-slate-700">Compare other memberships</a><button type="button" onClick={reset} className="text-sm font-bold underline text-slate-700">Retake quiz</button></div>
+      </>}
+    </div>
+  </dialog>;
+}
