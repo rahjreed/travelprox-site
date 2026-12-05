@@ -184,7 +184,7 @@ const HomeView = ({ openWaitlist, setView }) => {
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
-              ['Creator Tools','Use Mr. Prompterson, our free video teleprompter, to record and share better travel content.',Camera],
+              ['Creator Tools','Record and share better travel content with Mr. Prompterson, our video teleprompter included with memberships starting at $7/month.',Camera],
               ['Marketing No-Crash Course','Develop practical content, lead-generation and follow-up skills at your own pace.',Award],
               ['Funnel Builder','Create interactive travel quizzes that generate leads.',Layout],
               ['Prompt Studio','Create targeted social media content with AI-ready prompts.',Sparkles],
