@@ -16,4 +16,4 @@
 .site-preview[data-template="travel-entrepreneur"] .site-learn{background:#fff8f1}.site-preview[data-template="travel-entrepreneur"] .site-story{background:#f5eaf8}
 .site-preview[data-template="luxury-escape"] .site-story{background:#e8edf3}.site-preview[data-template="luxury-escape"] .site-learn{background:#f7f9fc}
 .site-preview .site-hero.has-underlay{min-height:clamp(320px,45vw,580px);align-items:center}
-.site-preview .site-hero.has-underlay>div:first-child:not(.story-card){background:#07122275;border:1px solid #ffffff20;padding:clamp(18px,3vw,32px)}
+.site-preview .site-hero.has-underlay>div:first-child:not(.story-card){background:none;border:0;padding:0}.site-preview .site-next.has-underlay>h2,.site-preview .site-next.has-underlay>p{background:none;border:0;padding:0}.site-preview .site-hero.has-underlay small{background:none;border:0;padding:0;color:#fff;text-shadow:0 1px 5px #000}
