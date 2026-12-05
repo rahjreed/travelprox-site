@@ -50,6 +50,40 @@ import * as assets from '../../config/publicAssets';
 const {OFFICIAL_HERO_IMAGE,ALTERNATIVE_HERO_IMAGE,TESTIMONIAL_VIDEO_URL,PERKS_VIDEO_URL,DIAGNOSTIC_VIDEO_URL,ROGER_PROFILE_IMAGE,DESTINATION_ASSETS,SAVINGS_FEED}=assets;
 const HomeView = ({ openWaitlist, setView }) => {
   const [isQuizOpen, setIsQuizOpen] = useState(false);
+  const [hasPassedQuizButton, setHasPassedQuizButton] = useState(false);
+  const heroQuizButton = useRef(null);
+
+  useEffect(() => {
+    const target = heroQuizButton.current;
+    if (!target) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setHasPassedQuizButton(target.getBoundingClientRect().bottom <= 0);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    // The pill should appear only after passing the CTA, not while it is below the viewport.
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('pageshow', schedule);
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(schedule) : null;
+    observer?.observe(target);
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+    resizeObserver?.observe(target);
+    resizeObserver?.observe(document.body);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('pageshow', schedule);
+      observer?.disconnect();
+      resizeObserver?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+  const showQuizPill = hasPassedQuizButton && !isQuizOpen;
 
   return (
     <div className="bg-white min-h-screen text-slate-900 overflow-x-hidden">
@@ -99,11 +133,13 @@ const HomeView = ({ openWaitlist, setView }) => {
                 Built for travel marketers. Engineered for social media.
               </p>
 
-            <p className="text-white text-base sm:text-lg font-semibold max-w-xl mx-auto mb-5 drop-shadow-lg">Take our quick quiz to discover which marketing flight plan fits your business best.</p>
+            <p className="text-white text-base sm:text-lg font-semibold max-w-xl mx-auto mb-5 drop-shadow-lg">Take our 10-question quiz to discover which marketing flight plan fits your business best.</p>
             <div className="flex flex-col items-center justify-center gap-3 mb-10 max-w-md sm:max-w-none mx-auto">
-              <ActionButton variant="primary" className="w-full sm:w-auto px-8 sm:px-12 py-6 text-base tracking-widest" onClick={() => setIsQuizOpen(true)}>
-                Find My Flight Plan <Plane aria-hidden="true" className="w-5 h-5"/>
-              </ActionButton>
+              <div ref={heroQuizButton} className="w-full sm:w-auto">
+                <ActionButton variant="primary" className="w-full sm:w-auto px-8 sm:px-12 py-6 text-base tracking-widest" onClick={() => setIsQuizOpen(true)}>
+                  Find My Flight Plan <Plane aria-hidden="true" className="w-5 h-5"/>
+                </ActionButton>
+              </div>
               <a href="#pricing" className="text-white font-bold text-sm underline underline-offset-4 drop-shadow-lg">Explore memberships instead</a>
               <button 
                 onClick={() => {
@@ -123,6 +159,19 @@ const HomeView = ({ openWaitlist, setView }) => {
 
       {/* RETAIL AUDIT COMPLEMENT (MODAL CONTAINER TRIGGER) */}
       {isQuizOpen && <TravelerQuiz onClose={() => setIsQuizOpen(false)} />}
+
+      <button
+        type="button"
+        data-testid="floating-flight-plan"
+        aria-hidden={!showQuizPill}
+        tabIndex={showQuizPill ? 0 : -1}
+        onClick={() => setIsQuizOpen(true)}
+        className={`fixed z-[90] inline-flex min-h-12 max-w-[calc(100%-2rem)] items-center justify-center gap-2 rounded-full border border-yellow-300/50 bg-gradient-to-r from-amber-400 to-yellow-400 px-4 py-3 text-xs sm:text-sm font-black uppercase tracking-wide text-slate-950 shadow-[0_6px_24px_rgba(15,23,42,0.28)] hover:from-amber-500 hover:to-yellow-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-500 motion-safe:transition-[opacity,transform,visibility] motion-safe:duration-300 ${showQuizPill ? 'visible opacity-100 translate-y-0' : 'invisible pointer-events-none opacity-0 translate-y-3'}`}
+        style={{right:'max(1rem, env(safe-area-inset-right))',bottom:'calc(1rem + env(safe-area-inset-bottom, 0px))'}}
+      >
+        <Plane aria-hidden="true" className="w-4 h-4 sm:w-5 sm:h-5 shrink-0"/>
+        Find My Flight Plan
+      </button>
 
       <section className="bg-white py-20 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
@@ -197,7 +246,7 @@ const HomeView = ({ openWaitlist, setView }) => {
       </section>
 
       <MembershipPlans/>
-      <footer className="bg-white border-t border-slate-200 py-12 px-5 text-center">
+      <footer className="bg-white border-t border-slate-200 pt-12 pb-28 px-5 text-center" style={{paddingBottom:'calc(7rem + env(safe-area-inset-bottom, 0px))'}}>
         <div className="flex flex-wrap justify-center gap-6 mb-5 text-xs uppercase font-black tracking-widest text-slate-700"><a href="/#pricing">Memberships</a><a href="/login/">Member Login</a><a href="/blog/">Corporate Blog</a><a href="mailto:hello@callistadigital.com?subject=Affiliate%20%26%20Partnership%20Request">Affiliate &amp; Partnership Requests</a></div>
         <p className="text-xs text-slate-500">© 2026 Travel Pro X · <a href="https://www.callistadigital.com/">A Callista Digital Company</a></p>
       </footer>
