@@ -16,7 +16,7 @@ export async function itineraryExperience({container}={}){
     const daily=main.querySelector('.panel:not(.journey-card)');
     if(daily){const details=node('details'),summary=node('summary','Daily flight routine',details);summary.className='textlink';daily.before(details);details.append(daily);daily.replaceChildren();node('h2','Earned flight activity',daily);for(const [name,id,cap]of[['Marketing prompts','script',3],['30-second recordings','record',1],['Qualifying leads','lead',3]]){const p=node('p','',daily);p.dataset.dailyActivity=id;p.dataset.label=name;p.dataset.cap=cap;}node('p','XP is calculated by the server. Repeated content, self-submissions and unverified contacts do not earn points. Daily limits reset at midnight UTC.',daily);}
   }
-  if(tool){banner=node('section');banner.className='itinerary-banner';banner.setAttribute('aria-label','Marketing Itinerary guidance');main.prepend(banner);}
+  if(tool){banner=node('section');banner.className='itinerary-banner';banner.setAttribute('aria-label','Marketing Itinerary guidance');const dashboardReturn=main===document.body?main.querySelector(':scope > .tpx-prompterson-return'):null;if(dashboardReturn)dashboardReturn.after(banner);else main.prepend(banner);}
   function render(){
     const done=journey.eligible.filter(id=>journey.completed[id]).length,rank=passport(journey.xp),next=journey.next;
     document.querySelectorAll('[data-xp]').forEach(el=>el.textContent=journey.xp+' XP');

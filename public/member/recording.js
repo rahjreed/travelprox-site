@@ -1,6 +1,17 @@
 // Loaded on the TPX-hosted app only; ordinary standalone use never authenticates.
 if(new URLSearchParams(location.search).get('itinerary')==='1'){
   const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/member/itinerary.css';document.head.append(stylesheet);
+  // Independent of itinerary state or authentication response. A normal link also
+  // works when progress cannot load and does not reset the member's itinerary.
+  const dashboardReturn=document.createElement('div');
+  dashboardReturn.className='tpx-prompterson-return';
+  const dashboardLink=document.createElement('a');
+  dashboardLink.href='/dashboard/';
+  dashboardLink.className='tpx-prompterson-return-link';
+  const arrow=document.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent='←';
+  dashboardLink.append(arrow,document.createTextNode('Back to Dashboard'));
+  dashboardReturn.append(dashboardLink);
+  document.body.prepend(dashboardReturn);
   const connection=import('./client.js').then(async client=>{await client.ready;const {itineraryExperience}=await import('./itinerary.js');await itineraryExperience({container:document.body});return client;});
   let pending=null,recording=false;
   const note=document.createElement('p');note.role='status';note.style.cssText='margin:12px;padding:12px;color:#fbbf24;background:#0f172a';note.textContent='Marketing Itinerary: successful saved recordings of 30 seconds or longer qualify automatically.';
