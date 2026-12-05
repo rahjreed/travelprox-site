@@ -1,16 +1,63 @@
-const app=document.getElementById('quiz'),id=new URLSearchParams(location.search).get('id'),source=(new URLSearchParams(location.search).get('utm_source')||'direct').slice(0,80),eventId=crypto.randomUUID();
-const el=(tag,text,parent=app)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n;};
-let quiz,step=0,answers=[];
-function button(text,fn){const b=el('button',text);b.type='button';b.onclick=fn;return b;}
-function draw(){app.replaceChildren();el('p',quiz.brand);el('h1',quiz.title);if(!step)el('p',quiz.intro);
-  if(step<quiz.questions.length){const q=quiz.questions[step];el('p','Question '+(step+1)+' of '+quiz.questions.length);el('h2',q.text);q.options.forEach((option,index)=>button(option,()=>{answers[step]=index;step++;draw();}));if(step)button('Previous question',()=>{step--;draw();});return;}
-  el('h2','Your result is ready');el('p','You can view your result without sharing contact details.');
-  const form=el('form'),nameLabel=el('label','Your name (optional)',form),name=el('input',undefined,nameLabel);name.maxLength=150;const emailLabel=el('label','Email (optional)',form),email=el('input',undefined,emailLabel);email.type='email';email.maxLength=254;
-  const contactLabel=el('label',undefined,form),contact=el('input',undefined,contactLabel);contact.type='checkbox';contact.style.width='auto';contactLabel.append(' I agree to be contacted by '+quiz.brand+' about my quiz and travel or business interests.');
-  const marketingLabel=el('label',undefined,form),marketing=el('input',undefined,marketingLabel);marketing.type='checkbox';marketing.style.width='auto';marketingLabel.append(' I separately agree to receive marketing emails (optional).');
-  const submit=el('button','View my result',form),status=el('p','',form);status.role='status';
-  form.onsubmit=async event=>{event.preventDefault();if((name.value||email.value||marketing.checked)&&!contact.checked){status.textContent='Contact permission is required if you choose to share contact details.';return;}if(contact.checked&&(!name.value.trim()||!email.value.trim())){status.textContent='Enter your name and email, or leave contact permission unchecked to view your result anonymously.';return;}
-    submit.disabled=true;try{let identityHeaders={};try{const {visitorHeaders}=await import('./visitor.js');identityHeaders=await visitorHeaders();}catch{}const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json',...identityHeaders},body:JSON.stringify({action:'submit',id,eventId,source,answers,name:contact.checked?name.value:'',email:contact.checked?email.value:'',contactConsent:contact.checked,marketingConsent:contact.checked&&marketing.checked})});const data=await response.json();if(!response.ok)throw Error('Your result could not be saved. Please try again.');app.replaceChildren();el('h1',data.result.title);el('p',data.result.description);el('p',data.result.cta);el('p',contact.checked?'Your response and contact permission were recorded.':'Your anonymous response was recorded. No contact details were collected.');}catch(error){status.textContent=error.message;submit.disabled=false;}
-  };
+const app=document.getElementById('quiz'),params=new URLSearchParams(location.search),id=params.get('id'),source=(params.get('utm_source')||'direct').slice(0,80),eventId=crypto.randomUUID();
+const el=(tag,text,parent=app,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
+let quiz,step=0,answers=[],draft={name:'',email:'',contact:false,marketing:false},busy=false,pending=null;
+function button(text,fn,parent=app,cls='quiz-primary'){const b=el('button',text,parent,cls);b.type='button';b.onclick=fn;return b;}
+function focusHeading(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});window.scrollTo(0,0);}
+function progress(parent,done,label){
+ const top=el('div',undefined,parent,'quiz-progress-label');el('span',label,top);el('span',Math.round(done/quiz.questions.length*100)+'%',top);
+ const bar=el('div',undefined,parent,'quiz-progress');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','Quiz progress');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax',String(quiz.questions.length));bar.setAttribute('aria-valuenow',String(done));el('span',undefined,bar).style.width=(done/quiz.questions.length*100)+'%';
 }
-try{const response=await fetch('/api/public?id='+encodeURIComponent(id||''),{cache:'no-store'});if(!response.ok)throw Error('This quiz is not currently available.');const data=await response.json();if(data.type!=='quiz')throw Error('Quiz unavailable.');quiz=data.data;document.title=quiz.title+' | Travel Pro X';draw();fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'view',id,eventId:crypto.randomUUID(),source})}).catch(()=>{});}catch(error){app.replaceChildren();el('p',error.message);}
+function draw(){
+ app.replaceChildren();
+ const title=el('div',undefined,app,'quiz-title-block');el('p',quiz.brand||'Travel quiz',title,'quiz-kicker');el('h1',quiz.title,title);if(!step&&quiz.intro)el('p',quiz.intro,title,'quiz-intro');
+ const body=el('div',undefined,app,'quiz-body');
+ if(step<quiz.questions.length){
+  progress(body,step,'Question '+(step+1)+' of '+quiz.questions.length);
+  const q=quiz.questions[step],heading=el('h2',q.text,body,'quiz-question'),choices=el('div',undefined,body,'quiz-choices');
+  q.options.forEach((option,index)=>{
+   const b=button(undefined,()=>{answers=answers.slice(0,step);answers[step]=index;step++;draw();},choices,'quiz-option');
+   const marker=el('span',String.fromCharCode(65+index),b,'quiz-letter');marker.setAttribute('aria-hidden','true');el('span',option,b,'quiz-option-text');
+  });
+  if(step)button('← Previous question',()=>{step--;draw();},body,'quiz-back');
+  el('p','Your name, email and permission for quiz-related follow-up are required to view your result. Promotional emails are optional.',body,'quiz-note');
+  focusHeading(heading);return;
+ }
+ progress(body,quiz.questions.length,'Questions complete');
+ const heading=el('h2','Your result is ready!',body,'quiz-question');
+ el('p','Enter your name and email to view your personalized result and allow the quiz host to follow up about your answers.',body,'quiz-intro');
+ const form=el('form',undefined,body,'quiz-contact-form'),fields=el('div',undefined,form,'quiz-fields');
+ const name=el('input',undefined,el('label','Your name (required)',fields));name.name='name';name.autocomplete='name';name.maxLength=150;name.required=true;name.value=draft.name;name.placeholder='Full name';
+ const email=el('input',undefined,el('label','Email address (required)',fields));email.name='email';email.type='email';email.autocomplete='email';email.maxLength=254;email.required=true;email.value=draft.email;email.placeholder='you@example.com';
+ const contactLabel=el('label',undefined,form,'quiz-consent'),contact=el('input',undefined,contactLabel);contact.type='checkbox';contact.required=true;contact.checked=draft.contact;contactLabel.append(document.createTextNode(' I agree to be contacted by '+(quiz.brand||'the quiz host')+' about my quiz and travel or business interests (required).'));
+ const marketingLabel=el('label',undefined,form,'quiz-consent'),marketing=el('input',undefined,marketingLabel);marketing.type='checkbox';marketing.checked=draft.marketing;marketingLabel.append(document.createTextNode(' I separately agree to receive marketing emails (optional).'));
+ function remember(){draft={name:name.value,email:email.value,contact:contact.checked,marketing:marketing.checked};}
+ const submit=el('button','View My Result →',form,'quiz-primary');submit.type='submit';
+ const status=el('p','',form,'quiz-feedback');status.role='status';status.setAttribute('aria-live','polite');
+ const back=button('← Previous question',()=>{remember();step--;draw();},body,'quiz-back');
+ form.onsubmit=async event=>{
+  event.preventDefault();if(busy)return;remember();
+  if(!name.value.trim()||!email.value.trim()||!contact.checked){status.textContent='Enter your name and email and confirm contact permission.';return;}
+  if(!form.reportValidity())return;
+  const payload={action:'submit',id,eventId,source,answers:[...answers],name:name.value.trim(),email:email.value.trim(),contactConsent:contact.checked,marketingConsent:marketing.checked};
+  if(pending&&JSON.stringify(pending)!==JSON.stringify(payload)){status.textContent='Please retry with the same submitted answers and contact details, or reload to start a new response.';return;}
+  pending=payload;busy=true;submit.disabled=true;back.disabled=true;for(const input of form.querySelectorAll('input'))input.disabled=true;status.textContent='Preparing your result…';
+  try{
+   let identityHeaders={};try{const {visitorHeaders}=await import('./visitor.js');identityHeaders=await visitorHeaders();}catch{}
+   const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json',...identityHeaders},body:JSON.stringify(pending)});
+   const data=await response.json();
+   if(!response.ok){if(response.status===400)pending=null;throw Error(data.error==='invalid-contact'?'Enter a valid name and email address.':data.error==='contact-consent-required'?'Please confirm contact permission.':'Your result could not be saved. Please try again.');}
+   app.replaceChildren();const result=el('div',undefined,app,'quiz-result');const check=el('span','✓',result,'quiz-result-mark');check.setAttribute('aria-hidden','true');el('p','YOUR PERSONALIZED RESULT',result,'quiz-kicker');const resultHeading=el('h1',data.result.title,result);el('p',data.result.description,result,'quiz-result-description');
+   if(data.result.cta){const next=el('div',undefined,app,'quiz-next');el('h2','Your next step',next);el('p',data.result.cta,next);}
+   el('p','Thank you! Your answers and contact permission were recorded.',app,'quiz-success');focusHeading(resultHeading);
+  }catch(error){status.textContent=error.message;submit.disabled=false;back.disabled=false;for(const input of form.querySelectorAll('input'))input.disabled=false;}
+  finally{busy=false;}
+ };
+ focusHeading(heading);
+}
+try{
+ const response=await fetch('/api/public?id='+encodeURIComponent(id||''),{cache:'no-store'});if(!response.ok)throw Error('This quiz is not currently available.');
+ const data=await response.json();if(data.type!=='quiz')throw Error('Quiz unavailable.');quiz=data.data;
+ document.getElementById('quizBrand').textContent=quiz.brand||'Travel quiz';document.getElementById('quizCredit').hidden=quiz.whiteLabel===true;
+ document.title=quiz.title+(quiz.brand?' | '+quiz.brand:'');draw();
+ fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'view',id,eventId:crypto.randomUUID(),source})}).catch(()=>{});
+}catch(error){app.replaceChildren();el('h1','Quiz unavailable');el('p',error.message);}

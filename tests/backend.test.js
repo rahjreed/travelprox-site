@@ -353,7 +353,9 @@ test('publication snapshot, server scoring, consent and idempotent private leads
   const lead=(await listLeads(db,'alice')).leads[0];assert.equal(lead.marketingConsent,false);assert.equal(lead.responses[0][1],'Adventure');
   await assert.rejects(()=>recordMarketing(db,{...request,answers:[0]}),e=>e.status===409);
   await assert.rejects(()=>recordMarketing(db,{...request,eventId:'invalid-consent',contactConsent:false}),e=>e.status===400);
-  await recordMarketing(db,{action:'submit',id,eventId:'anonymous-response',source:'direct',answers:[0],name:'',email:'',contactConsent:false,marketingConsent:false});assert.equal((await listLeads(db,'alice')).leads.length,1);
+   await assert.rejects(()=>recordMarketing(db,{action:'submit',id,eventId:'anonymous-response',source:'direct',answers:[0],name:'',email:'',contactConsent:false,marketingConsent:false}),e=>e.status===400&&e.message==='contact-consent-required');
+   for(const [index,patch] of [{name:' '},{email:''},{email:'not-an-email'},{email:'x@@example.com'},{name:undefined}].entries())await assert.rejects(()=>recordMarketing(db,{...request,...patch,eventId:'missing-contact-'+index}),e=>e.status===400&&e.message==='invalid-contact');
+   assert.equal((await listLeads(db,'alice')).leads.length,1);
   await assert.rejects(()=>updateLead(db,'bob',{id:lead.id,status:'Contacted',notes:'',follow:'',revision:0}),e=>e.status===404);
   await updateLead(db,'alice',{id:lead.id,status:'Contacted',notes:'Private note',follow:'',revision:0});assert.equal((await listLeads(db,'alice')).leads[0].notes,'Private note');
   grant(db,a,{status:'revoked'});await assert.rejects(()=>readPublication(db,id),e=>e.status===404);

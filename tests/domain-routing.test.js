@@ -103,7 +103,7 @@ test('custom API defaults to its own website; arbitrary site/quiz IDs cannot cro
   const own=await api(db,a.hostname);assert.equal(own.status,200);assert.equal(own.data.data.brandName,'alice agency');assert.equal(own.data.publicationId,a.siteId);
   for(const id of [b.siteId,b.quizId]){const result=await api(db,a.hostname,{query:{id,workspaceId:b.workspaceId,hostname:b.hostname}});assert.equal(result.status,404);assert.equal(JSON.stringify(result.data).includes('bob'),false);}
   const platform=await api(db,'preview.travelprox.com',{query:{id:b.siteId}});assert.equal(platform.status,200);assert.equal(platform.data.data.brandName,'bob agency');
-  const ownQuiz=await api(db,a.hostname,{query:{id:a.quizId}});assert.equal(ownQuiz.status,200);assert.equal(ownQuiz.data.type,'quiz');
+  const ownQuiz=await api(db,a.hostname,{query:{id:a.quizId}});assert.equal(ownQuiz.status,200);assert.equal(ownQuiz.data.type,'quiz');assert.equal(ownQuiz.data.data.whiteLabel,true);
   for(const key of ['cache-control','cdn-cache-control','vercel-cdn-cache-control'])assert.match(own.headers[key],/no-store/);
 });
 test('quiz leads and source attribution stay with the hostname owner, with existing event idempotency',async()=>{
@@ -111,7 +111,8 @@ test('quiz leads and source attribution stay with the hostname owner, with exist
   assert.equal((await api(db,a.hostname,{method:'POST',body})).status,200);
   assert.equal((await api(db,a.hostname,{method:'POST',body})).status,200);
   const lead=db.docs.get(a.path+'/members/alice/leads/one-lead');assert.equal(lead.ownerUid,'alice');assert.equal(lead.source,'Gold campaign');assert.equal(db.docs.get(a.path+'/state/analytics').data.leads,1);
-  const before=structuredClone([...db.docs]);const result=await api(db,a.hostname,{method:'POST',body:{...body,id:b.quizId,eventId:'foreign'}});assert.equal(result.status,404);assert.deepEqual([...db.docs],before);
+  const before=structuredClone([...db.docs]);for(const patch of [{name:''},{email:''},{contactConsent:false,name:'',email:''}]){const denied=await api(db,a.hostname,{method:'POST',body:{...body,...patch,eventId:'invalid-contact'}});assert.equal(denied.status,400);assert.deepEqual([...db.docs],before);}
+  const result=await api(db,a.hostname,{method:'POST',body:{...body,id:b.quizId,eventId:'foreign'}});assert.equal(result.status,404);assert.deepEqual([...db.docs],before);
 });
 test('Smart Marketing Links preserve source and cannot pivot to another tenant',async()=>{
   const {db,a,b}=await fixture();
@@ -146,4 +147,13 @@ test('consolidated public blog preserves platform list/detail/cursor behavior an
   assert.equal((await api(db,'preview.travelprox.com',{query:{resource:'blog',slug:'private-draft'}})).status,404);
   assert.equal((await api(db,'preview.travelprox.com',{method:'POST',query:{resource:'blog'},body:{}})).status,405);
   assert.equal((await api(db,a.hostname,{query:{resource:'blog',slug:'news'}})).status,404);
+});
+
+test('public quiz branding honors live membership and published website preference',async()=>{
+ const {db,a}=await fixture();const host='preview.travelprox.com',query={id:a.quizId};
+ assert.equal((await api(db,host,{query})).data.data.whiteLabel,true);
+ db.docs.get('published/'+a.siteId).data.whiteLabel=false;
+ assert.equal((await api(db,host,{query})).data.data.whiteLabel,false);
+ db.docs.get('published/'+a.siteId).data.whiteLabel=true;db.docs.get(a.path+'/entitlements/current').plan='economy';
+ assert.equal((await api(db,host,{query})).data.data.whiteLabel,false);
 });

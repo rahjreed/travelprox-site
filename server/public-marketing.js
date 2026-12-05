@@ -16,7 +16,9 @@ export async function readPublication(db,id) {
     const {asset,workspaceId,entitlements}=await publicContext(tx,id);
     if(asset.type==='site')return {type:'site',data:{...asset.data,whiteLabel:entitlements.whiteLabel&&asset.data.whiteLabel},quizId:asset.data.quiz?workspaceId+'_'+asset.data.quiz:null};
     const q=asset.data;
-    return {type:'quiz',data:{title:q.title,intro:q.intro,brand:q.brand,questions:q.questions.map(question=>({text:question.text,options:question.options.map(option=>option.text)}))}};
+    const site=entitlements.whiteLabel?await tx.get('published/'+workspaceId+'_site'):null;
+    const whiteLabel=Boolean(entitlements.whiteLabel&&site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===asset.ownerUid&&site.data?.whiteLabel===true);
+    return {type:'quiz',data:{title:q.title,intro:q.intro,brand:q.brand,whiteLabel,questions:q.questions.map(question=>({text:question.text,options:question.options.map(option=>option.text)}))}};
   });
 }
 const validSource=v=>typeof v==='string'&&/^[a-zA-Z0-9 _.-]{0,80}$/.test(v);
@@ -36,10 +38,11 @@ export async function recordMarketing(db,input,visitor=null) {
       const scores=q.results.map(()=>0),votes=input.answers.map((answer,i)=>q.questions[i].options[answer].result);votes.forEach(i=>scores[i]++);
       const winning= votes.find(i=>scores[i]===Math.max(...scores)),response={...q.results[winning],cta:q.cta};
       result.result=response;
-      if(input.contactConsent) {
-        if(typeof input.name!=='string'||!input.name.trim()||input.name.length>150||typeof input.email!=='string'||input.email.length>254||!/^\S+@\S+\.\S+$/.test(input.email))throw new HttpError(400,'invalid-contact');
+      if(!input.contactConsent)throw new HttpError(400,'contact-consent-required');
+      if(typeof input.name!=='string'||!input.name.trim()||input.name.length>150||typeof input.email!=='string'||input.email.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim()))throw new HttpError(400,'invalid-contact');
+      {
         lead={ownerUid:asset.ownerUid,name:input.name.trim(),email:input.email.trim(),phone:'',type:q.type==='business'?'Business prospect':'Traveler',quiz:q.title,result:response.title,quizId:q.id,status:'New',notes:'',follow:'',revision:0,createdAt:now,date:now.slice(0,10),source,consent:['Email'],contactConsent:true,marketingConsent:input.marketingConsent===true,consentAt:now,noticeVersion:'tpx-contact-v1',responses:input.answers.map((answer,i)=>[q.questions[i].text,q.questions[i].options[answer].text])};
-      } else if(input.marketingConsent||input.email||input.name)throw new HttpError(400,'contact-consent-required');
+      }
       stats.submissions++;if(lead)stats.leads++;
     } else stats.views++;
     const sourceKey=createHash('sha256').update(source).digest('hex').slice(0,16);
