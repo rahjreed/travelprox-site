@@ -60,7 +60,8 @@ test('subscriber host routes only to its owned publication; downgrade, unpublish
  const grantPath='workspaces/'+f.ids.alice+'/entitlements/current',grant=f.db.docs.get(grantPath);f.db.docs.set(grantPath,{...grant,plan:'economy'});
  assert.equal((await readPublication(scoped.db,f.ids.alice+'_site')).data.whiteLabel,false);assert.ok(await resolveConnectedCustomDomain(f.db,host,routingScope));
  f.db.docs.set(grantPath,{...grant,plan:'launch'});assert.equal(await resolveConnectedCustomDomain(f.db,host,routingScope),null);
- const state=await readSubscriberDomain(f.db,'alice');await subscriberDomainAction(f.db,'alice',{action:'subdomain',operation:'disconnect',label:'alice-agency',revision:state.domain.revision});assert.equal(await resolveConnectedCustomDomain(f.db,host,routingScope),null);
+ f.db.docs.set(grantPath,{...grant,status:'revoked'});
+ const state=await readSubscriberDomain(f.db,'alice');assert.equal(state.eligible,false);await subscriberDomainAction(f.db,'alice',{action:'subdomain',operation:'disconnect',label:'alice-agency',revision:state.domain.revision});assert.equal(await resolveConnectedCustomDomain(f.db,host,routingScope),null);
  await rejects(()=>claim(f.db,'bob'),'subdomain-unavailable');
 });
 test('disconnect wins over an in-flight provider check and revalidation never needs a customer TXT for TPX-owned names',async()=>{

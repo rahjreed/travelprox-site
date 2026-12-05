@@ -5,6 +5,8 @@ try {
   const account=await ready;window.tpxAccount=account;
   if(location.pathname==='/dashboard/account/'){
     await import('./profile.js');
+  }else if(location.pathname==='/dashboard/business/domains/'){
+    await import('./domains.js');
   }else{
   const state=await request();
   const cache={'tpx-dashboard-demo-v2':{plan:account.entitlements.plan,missions:state.progress.data.missions||[false,false,false]},'tpx-brand-demo-v1':state.website.data,'tpx-quiz-drafts-v1':state.quizzes.data};
@@ -26,7 +28,6 @@ try {
   else if(path.includes('/business/analytics/'))await import('./analytics.js');
   else if(path.includes('/account/'))await import('./profile.js');
   else if(path.includes('/business/links/'))await import('./links.js');
-  else if(path.includes('/business/domains/'))await import('./domains.js');
   else if(path.includes('/business/organization/'))await import('./organization.js');
   const main=document.querySelector('main');
   if(main&&account.entitlements.funnels>0){
