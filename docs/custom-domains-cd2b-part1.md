@@ -22,17 +22,18 @@ All customer responses set `Cache-Control: private, no-store`, `CDN-Cache-Contro
 
 No new credentials, permissions, callback URL or domain-related configuration is required. Existing scope variables and Vercel system variables must continue to identify the Preview project/team/branch. Keep `TPX_CUSTOM_DOMAIN_AUTOMATION=false` (or absent). Routing is read-only and does not use the Vercel integration's credentials or token endpoint.
 
-`@vercel/functions` supplies the documented middleware `next` and `rewrite` helpers. Twelve API entrypoints remain; routing middleware is the platform interception layer, not a thirteenth API route. No project-level Dashboard routing rules are created. Only a Preview branch deployment is authorized.
+`@vercel/functions` supplies the documented middleware `next` and `rewrite` helpers. Vercel's deployment validator confirmed that Node routing middleware counts toward the Hobby plan's twelve-function limit. To stay within it, the existing read-only public blog handler is consolidated into `/api/public?resource=blog`; a repository `vercel.json` rewrite preserves `/api/blog` and its query parameters. Customer hosts cannot use either blog entry point. There are eleven API functions plus the routing middleware. No project-level Dashboard routing rules are created. Only a Preview branch deployment is authorized.
 
 ## Validation and limitations
 
 Targeted tests cover valid tenant rendering and quiz/link destinations, Host spoofing, malformed/unknown hosts, blocked private routes and encoded variants, cross-workspace claim/publication/pointer tampering, provider-scope mismatch and lease expiry, membership downgrade/expiry/revocation, publication removal, independent API enforcement, source/lead attribution and duplicate event handling. Authentication/token-renewal regressions and existing domain tests are run separately. Build checks verify public shell assets and preservation of platform publication entrypoints. Provider/connected-domain records in tests are in-memory synthetic fixtures, never live Firestore records.
 
-Local validation: **105 targeted checks passed**, production build passed (existing Prompterson bundle-size warning only), dependency audit found zero vulnerabilities. Commands:
+Local validation: **108 targeted checks passed**, production build passed (existing Prompterson bundle-size warning only), dependency audit found zero vulnerabilities. Commands:
 
 ```text
 node --test tests/domain-routing.test.js tests/custom-domains.test.js tests/vercel-integration.test.js
 node --test --test-name-pattern="website|publication|published|tenant|lifetime|lead|signed Firebase" tests/backend.test.js
+node --test --test-name-pattern="blog|article" tests/backend.test.js
 npm run build
 node --test tests/domain-routing-build.mjs
 ```

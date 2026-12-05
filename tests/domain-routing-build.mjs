@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,stat,readdir} from 'node:fs/promises';
 import {domainAssets,customerRoute} from '../server/domain-hosts.js';
 
 test('built customer shells reference only allowlisted public assets and never member/dashboard bootstraps',async()=>{
@@ -15,4 +15,7 @@ test('built customer shells reference only allowlisted public assets and never m
   const script=await readFile('dist/domain-assets/public-site.js','utf8');assert.ok(script.includes('asset.publicationId||id'));
   assert.ok((await readFile('dist/p/index.html','utf8')).includes('/member/public-site.js'));
   assert.ok((await readFile('dist/q/index.html','utf8')).includes('/member/public-quiz.js'));
+  const routing=JSON.parse(await readFile('vercel.json','utf8'));
+  assert.deepEqual(routing.rewrites,[{source:'/api/blog',destination:'/api/public?resource=blog'}]);
+  assert.equal((await readdir('api')).filter(file=>file.endsWith('.js')).length+1,12);
 });

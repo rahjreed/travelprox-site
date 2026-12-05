@@ -4,9 +4,15 @@ import {readPublication,recordMarketing,resolveSmartLink} from '../server/public
 import {authenticate} from '../server/identity.js';
 import {hostPublicationStore} from '../server/domain-routing.js';
 import {customerCacheHeaders} from '../server/domain-hosts.js';
+import {readBlog} from '../server/blog.js';
 export const createHandler=({connect=database,identity=authenticate}={})=>{
  const handler=endpoint(['GET','POST'],async req=>{
   const scoped=hostPublicationStore(await connect(),req),db=scoped.db;
+  if(req.query?.resource==='blog'){
+    if(scoped.custom)throw new HttpError(404,'publication-unavailable');
+    if(req.method!=='GET')throw new HttpError(405,'method-not-allowed');
+    return readBlog(db,req.query.slug,req.query.after);
+  }
   if(req.method==='GET'){
     if(req.query?.linkId)return resolveSmartLink(db,req.query.id,req.query.linkId);
     if(scoped.custom&&!req.query?.id){

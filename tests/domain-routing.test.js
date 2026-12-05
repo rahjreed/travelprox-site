@@ -15,6 +15,8 @@ const saved={};before(()=>{for(const [k,v] of Object.entries(env)){saved[k]=proc
 after(()=>{for(const [k,v] of Object.entries(saved)){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
 class Store{
   docs=new Map();queue=Promise.resolve();
+  async get(path){return structuredClone(this.docs.get(path)||null);}
+  async list(collection,{limit=25,after=''}={}){return [...this.docs.entries()].filter(([key])=>key.startsWith(collection+'/')&&key.split('/').length===collection.split('/').length+1).map(([key,data])=>({id:key.split('/').at(-1),data:structuredClone(data)})).filter(row=>!after||row.id>after).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,limit);}
   async runTransaction(fn){const previous=this.queue;let done;this.queue=new Promise(r=>done=r);await previous;const copy=structuredClone(this.docs);let writing=false;try{const result=await fn({get:async key=>{assert.equal(writing,false);return structuredClone(copy.get(key)||null);},set:(key,value,create)=>{writing=true;if(create)assert.equal(copy.has(key),false);copy.set(key,structuredClone(value));},delete:key=>{writing=true;copy.delete(key);}});this.docs=copy;return result;}finally{done();}}
 }
 const quiz={id:'quiz',type:'travel',brand:'Travel agency',title:'Choose a trip',intro:'Your preferences',questions:[{text:'What fits?',options:[{text:'Beach',result:0},{text:'City',result:1}]}],results:[{title:'Beach',description:'Relax'},{title:'City',description:'Explore'}],cta:'Ask your advisor'};
@@ -134,4 +136,14 @@ test('two-host middleware and API requests keep brand, quiz and attribution targ
     assert.equal(new URL(response.headers.get('x-middleware-rewrite')).hostname,tenant.hostname);
     const data=await api(db,tenant.hostname,{query:{id:''}});assert.equal(data.data.quizId,tenant.quizId);assert.equal(data.data.publicationId,tenant.siteId);return data.data.data.brandName;
   }));assert.deepEqual(results,['alice agency','bob agency','alice agency','bob agency']);
+});
+test('consolidated public blog preserves platform list/detail/cursor behavior and rejects customer hosts and writes',async()=>{
+  const {db,a}=await fixture(),post={slug:'news',title:'TPX news',excerpt:'An update',author:'TPX',category:'Company',publishedAt:'2026-12-05',body:'Published article',privateField:'never-public'};
+  db.docs.set('blogPublished/news',post);db.docs.set('blogDrafts/private-draft',{...post,title:'Private draft'});
+  const listing=await api(db,'preview.travelprox.com',{query:{resource:'blog'}});assert.equal(listing.status,200);assert.equal(listing.data.posts.length,1);assert.equal('body' in listing.data.posts[0],false);
+  const article=await api(db,'preview.travelprox.com',{query:{resource:'blog',slug:'news'}});assert.equal(article.status,200);assert.equal(article.data.post.body,post.body);assert.equal('privateField' in article.data.post,false);
+  assert.equal((await api(db,'preview.travelprox.com',{query:{resource:'blog',after:'news'}})).data.posts.length,0);
+  assert.equal((await api(db,'preview.travelprox.com',{query:{resource:'blog',slug:'private-draft'}})).status,404);
+  assert.equal((await api(db,'preview.travelprox.com',{method:'POST',query:{resource:'blog'},body:{}})).status,405);
+  assert.equal((await api(db,a.hostname,{query:{resource:'blog',slug:'news'}})).status,404);
 });
