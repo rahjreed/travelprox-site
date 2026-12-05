@@ -96,7 +96,7 @@ const HomeView = ({ openWaitlist, setView }) => {
           </div>
 
               <p className="text-white text-xl sm:text-3xl md:text-4xl font-black max-w-4xl mx-auto leading-tight drop-shadow-lg opacity-95 mb-8">
-                Congratulations! You just found the last travel marketing software you'll ever need.
+                Built for travel marketers. Engineered for social media.
               </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10 max-w-md sm:max-w-none mx-auto">
@@ -154,15 +154,51 @@ const HomeView = ({ openWaitlist, setView }) => {
         </div>
       </section>
 
-      <section id="insights" className="bg-slate-50 py-20 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto text-center">
-          <p className="text-amber-600 font-black uppercase tracking-widest text-xs mb-3">Tools built for travel entrepreneurs</p>
-          <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Create. Connect. Grow.</h2>
-          <p className="text-slate-600 font-medium max-w-2xl mx-auto mb-10">Create content, generate leads, develop your business and strengthen customer relationships — regardless of your travel company or agency.</p>
-          <div className="grid md:grid-cols-3 gap-5 text-left">
-            {[{title:'Creator Tools',desc:'Use Mr. Prompterson, our free video teleprompter, to record and share better travel content.'},{title:'Marketing No-Crash Course',desc:'Learn practical content, lead-generation, and follow-up basics.'},{title:'Funnel Builder',desc:'Create your own branded travel website, personalized quiz and lead dashboard.'}].map(item=><div key={item.title} className="rounded-3xl bg-white border border-slate-200 p-8 shadow-sm"><h3 className="text-xl font-black uppercase text-slate-950 mb-3">{item.title}</h3><p className="text-slate-600">{item.desc}</p></div>)}
+      <section className="bg-slate-50 py-20 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-3xl mx-auto mb-10">
+            <p className="text-amber-600 font-black uppercase tracking-widest text-xs mb-3">Your marketing journey</p>
+            <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Create. Connect. Grow.</h2>
+            <p className="text-slate-600 font-medium leading-relaxed">Create content, generate leads, develop your business and strengthen customer relationships — regardless of your travel company or agency.</p>
           </div>
-          <a href="/#pricing" className="inline-flex mt-9 rounded-xl bg-slate-950 text-amber-400 font-black uppercase text-xs tracking-widest px-8 py-5">Explore Memberships →</a>
+          <div className="grid md:grid-cols-3 gap-5">
+            {[
+              ['Create.','Create engaging travel content designed to capture attention and spark curiosity on social media.',Camera],
+              ['Connect.','Turn curiosity into meaningful connections through personalized travel quizzes and marketing funnels.',Users],
+              ['Grow.','Stay accountable, build consistency and celebrate your progress with a gamified marketing dashboard designed to keep you moving forward.',TrendingUp]
+            ].map(([title,desc,Icon])=><article key={title} className="rounded-3xl bg-white border border-slate-200 p-7 sm:p-8 shadow-sm">
+              <Icon aria-hidden="true" className="w-10 h-10 text-amber-600 mb-5" strokeWidth={1.7}/>
+              <h3 className="text-3xl font-black uppercase tracking-tight text-slate-950 mb-3">{title}</h3>
+              <p className="text-slate-600 leading-relaxed">{desc}</p>
+            </article>)}
+          </div>
+        </div>
+      </section>
+
+      <section id="insights" className="bg-white py-20 px-4 sm:px-6 scroll-mt-32">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-3xl mx-auto mb-10">
+            <p className="text-amber-600 font-black uppercase tracking-widest text-xs mb-3">Tools built for travel entrepreneurs</p>
+            <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Everything you need to succeed.</h2>
+            <p className="text-slate-600 font-medium leading-relaxed">Discover the tools behind your marketing journey. Feature availability varies by membership.</p>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              ['Creator Tools','Use Mr. Prompterson, our free video teleprompter, to record and share better travel content.',Camera],
+              ['Marketing No-Crash Course','Develop practical content, lead-generation and follow-up skills at your own pace.',Award],
+              ['Funnel Builder','Create interactive travel quizzes that generate leads.',Layout],
+              ['Prompt Studio','Create targeted social media content with AI-ready prompts.',Sparkles],
+              ['Gamified Dashboard','Earn XP, advance through Passport ranks and stay on track with your marketing itinerary.',Ticket],
+              ['Smart Marketing Links','Track where your audience is coming from.',Navigation],
+              ['Brand Studio','Build personalized travel marketing websites.',Wand2],
+              ['Lead Studio','Organize prospects and manage customer relationships.',UserCheck]
+            ].map(([title,desc,Icon])=><article key={title} className="rounded-3xl bg-slate-50 border border-slate-200 p-6 shadow-sm">
+              <Icon aria-hidden="true" className="w-8 h-8 text-amber-600 mb-4" strokeWidth={1.7}/>
+              <h3 className="text-xl font-black uppercase text-slate-950 mb-3">{title}</h3>
+              <p className="text-slate-600 leading-relaxed">{desc}</p>
+            </article>)}
+          </div>
+          <div className="text-center"><a href="/#pricing" className="inline-flex mt-9 rounded-xl bg-slate-950 text-amber-400 font-black uppercase text-xs tracking-widest px-8 py-5">Explore Memberships →</a></div>
         </div>
       </section>
 
