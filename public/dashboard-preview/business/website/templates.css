@@ -17,3 +17,9 @@
 .site-preview[data-template="luxury-escape"] .site-story{background:#e8edf3}.site-preview[data-template="luxury-escape"] .site-learn{background:#f7f9fc}
 .site-preview .site-hero.has-underlay{min-height:clamp(320px,45vw,580px);align-items:center}
 .site-preview .site-hero.has-underlay>div:first-child:not(.story-card){background:none;border:0;padding:0}.site-preview .site-next.has-underlay>h2,.site-preview .site-next.has-underlay>p{background:none;border:0;padding:0}.site-preview .site-hero.has-underlay small{background:none;border:0;padding:0;color:#fff;text-shadow:0 1px 5px #000}
+
+/* Caribbean: generous photographic sections and no individual text boxes. */
+.site-preview[data-template="travel-education"] .site-hero.has-underlay{padding-block:clamp(44px,8vw,94px)}
+.site-preview[data-template="travel-education"] .site-next.has-underlay{padding-block:clamp(64px,10vw,112px)}
+.site-preview[data-template="travel-education"] .site-next.has-underlay>h2,.site-preview[data-template="travel-education"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+.background-actions{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.background-actions button{min-height:44px}.background-actions #removeBackground{background:#1e293b;color:#f8fafc;border:1px solid #64748b}
