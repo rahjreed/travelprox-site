@@ -236,13 +236,18 @@ export async function verifyCustomDomainProvider(db,uid,{hostname,revision},{ver
   });
 }
 export async function resolveConnectedCustomDomain(db,hostname,{projectId,teamId,gitBranch,...options}={}){
+  return db.runTransaction(async tx=>{
+    const result=await resolveConnectedCustomDomainTx(tx,hostname,{projectId,teamId,gitBranch,...options});
+    return result?{publicationId:result.publicationId,publishedUrl:result.publishedUrl}:null;
+  });
+}
+// Public reads/writes can bind host and publication in the same transaction.
+export async function resolveConnectedCustomDomainTx(tx,hostname,{projectId,teamId,gitBranch,...options}={}){
   hostname=normalizeCustomDomain(hostname);const now=clock(options);
   if(!projectId||!teamId||!gitBranch)return null;
-  return db.runTransaction(async tx=>{
     const claim=await tx.get(claimPath(hostname));
     if(!claim||claim.status!=='connected'||!claim.ownershipVerifiedAt||claim.provider?.projectId!==projectId||claim.provider.teamId!==teamId||claim.provider.gitBranch!==gitBranch||!Number.isSafeInteger(claim.provider.validUntil)||claim.provider.validUntil<=now)return null;
     let ctx;try{ctx=await context(tx,claim.ownerUid,{eligible:true,published:true,now});}catch(error){if([403,404,409].includes(error.status))return null;throw error;}
     bound(claim,ctx,claim.ownerUid,hostname);const pointer=await tx.get(pointerPath(ctx.workspaceId));if(pointer?.claimId!==customDomainId(hostname))return null;
-    return {publicationId:ctx.publicationId,publishedUrl:'/p/?id='+ctx.publicationId};
-  });
+    return {publicationId:ctx.publicationId,publishedUrl:'/p/?id='+ctx.publicationId,workspaceId:ctx.workspaceId,ownerUid:claim.ownerUid};
 }

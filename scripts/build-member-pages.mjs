@@ -52,6 +52,24 @@ await mkdir('dist/p',{recursive:true});
 let publicPage=await readFile(target+'/business/website/preview/index.html','utf8');publicPage=publicPage.replace(/<script type="module" src="\/member\/dashboard.js"><\/script>/,'<script type="module" src="/member/public-site.js"></script>').replace('Preview only','Published website');
 publicPage=publicPage.replaceAll('href="../','href="/dashboard/business/website/').replaceAll('src="../','src="/dashboard/business/website/').replace('href="preview.css','href="/dashboard/business/website/preview/preview.css');
 await writeFile('dist/p/index.html',publicPage);await writeFile('dist/member/render-published.js',published);
+// Customer hosts expose only public shells and an explicit asset allowlist.
+// No dashboard routes, member bootstrap, auth or billing scripts are copied.
+await mkdir('dist/domain-assets',{recursive:true});
+for(const file of ['brand.css','background.js','sections.js','templates.css','templates.js','layout.js'])await cp(target+'/business/website/'+file,'dist/domain-assets/'+file);
+await cp(target+'/business/website/preview/preview.css','dist/domain-assets/preview.css');
+for(const file of ['public-site.js','render-published.js','public-quiz.js','visitor.js','smart-link.js'])await cp('dist/member/'+file,'dist/domain-assets/'+file);
+await cp('dist/corporate.css','dist/domain-assets/corporate.css');
+await mkdir('dist/domain-site',{recursive:true});
+await writeFile('dist/domain-site/index.html',publicPage
+  .replace('<link rel="stylesheet" href="/member/management.css">','')
+  .replaceAll('/dashboard/business/website/preview/preview.css','/domain-assets/preview.css')
+  .replaceAll('/dashboard/business/website/','/domain-assets/')
+  .replaceAll('/member/public-site.js','/domain-assets/public-site.js'));
+for(const [original,destination] of [['q','domain-quiz'],['go','domain-link']]){
+  await mkdir('dist/'+destination,{recursive:true});
+  const html=await readFile('dist/'+original+'/index.html','utf8');
+  await writeFile('dist/'+destination+'/index.html',html.replaceAll('/corporate.css','/domain-assets/corporate.css').replaceAll('/member/','/domain-assets/'));
+}
 console.log('Built authenticated member pages from approved dashboard layouts.');
 
 let prompt=await readFile(source+'/studio/prompts/prompt.js','utf8');

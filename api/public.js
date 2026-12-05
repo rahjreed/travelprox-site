@@ -2,12 +2,29 @@ import {endpoint,body,HttpError} from '../server/http.js';
 import {database} from '../server/firestore.js';
 import {readPublication,recordMarketing,resolveSmartLink} from '../server/public-marketing.js';
 import {authenticate} from '../server/identity.js';
-export const createHandler=({connect=database,identity=authenticate}={})=>endpoint(['GET','POST'],async req=>{
-  const db=await connect();
-  if(req.method==='GET')return req.query?.linkId?resolveSmartLink(db,req.query.id,req.query.linkId):readPublication(db,req.query?.id);
+import {hostPublicationStore} from '../server/domain-routing.js';
+import {customerCacheHeaders} from '../server/domain-hosts.js';
+export const createHandler=({connect=database,identity=authenticate}={})=>{
+ const handler=endpoint(['GET','POST'],async req=>{
+  const scoped=hostPublicationStore(await connect(),req),db=scoped.db;
+  if(req.method==='GET'){
+    if(req.query?.linkId)return resolveSmartLink(db,req.query.id,req.query.linkId);
+    if(scoped.custom&&!req.query?.id){
+      return db.runTransaction(async(tx,route)=>{
+        const result=await readPublication({runTransaction:fn=>fn(tx)},route.publicationId);
+        return {...result,publicationId:route.publicationId};
+      });
+    }
+    return readPublication(db,req.query?.id);
+  }
   const input=body(req,['action','id','eventId','source','answers','name','email','contactConsent','marketingConsent'],16000);
   if(!['view','submit'].includes(input.action))throw new HttpError(400,'invalid-action');
   const visitor=req.headers?.authorization?await identity(req):null;
   return recordMarketing(db,input,visitor);
-});
+ });
+ return (req,res)=>{
+   for(const [key,value] of Object.entries(customerCacheHeaders))res.setHeader(key,value);
+   return handler(req,res);
+ };
+};
 export default createHandler();
