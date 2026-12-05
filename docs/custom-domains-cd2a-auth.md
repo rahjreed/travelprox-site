@@ -10,6 +10,12 @@ Enter this exact value in the existing private connectable integration's **Redir
 
 This is the implemented GET callback. It deliberately rejects requests without a one-use session created by an authorized operator. A direct unauthenticated visit returning an error is expected, not an installation test. Only the stable Preview hostname is accepted. Keep the integration slug `tpx-domain-manager`.
 
+### Private installation URL correction
+
+TPX starts authorization at `https://vercel.com/roger-reeds-projects/~/integrations/tpx-domain-manager?state=<one-use-session-nonce>`. This is the private dashboard path shown by the existing Vercel Integration Console. The generic documented external `/integrations/:slug/new` path resolves through the public Marketplace and returns 404 for this Private integration. Do not change visibility to Public or Unlisted to work around it. The existing integration is owned by/eligible for **Roger Reed's projects**; its slug and configured callback were inspected and match TPX. No additional teams, permissions, credentials or environment variables are required for this correction.
+
+On the private page click **Connect Account**, choose **Specific Projects → travelprox**, review the existing permission list, and complete Vercel authorization. The private dashboard may label the callback source `marketplace`, while the external flow uses `external`; either is accepted only with the same matching browser state/cookie, one-use operator session and verified installation/team/project/scopes. Missing state still fails closed. Neither a source label nor browser-supplied membership in a team grants access. No OAuth `client_id`, `redirect_uri`, `response_type`, secret or token is added to the browser URL: this is the integration-installation flow, not Sign in with Vercel. The exact registered callback is used server-side during the code exchange.
+
 Do not use a Native Marketplace product, Base URL, Redirect Login URL, resource import, Vercel Marketplace billing, or customer domain webhooks for this phase. Keep **Private** visibility and no additional Allowed Teams. Keep **Integration Configuration: Read**, **Projects: Read/Write**, **Domains: Read/Write**; all other optional scopes stay None. During installation choose **only** the `travelprox` project, not All Projects. The server rejects broader project grants and extra API scopes.
 
 ## Server environment configuration

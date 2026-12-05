@@ -1,5 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {authorizationDestination} from './destination.js';
 const auth=getAuth(initializeApp({apiKey:'AIzaSyCX68pQOuiP6vzYlkZmzVONFPobDLo7W1U',authDomain:'travel-pro-x-dev.firebaseapp.com',projectId:'travel-pro-x-dev',appId:'1:52799505075:web:fb93763f6399285bcfe6c6'}));
 const status=document.getElementById('status'),install=document.getElementById('install');
 const messages={'super-admin-required':'Super Admin access is required.','vercel-auth-not-configured':'Server credentials are not configured yet.','vercel-installation-start-limited':'Please wait 30 seconds before starting another installation.'};
@@ -17,6 +18,6 @@ onAuthStateChanged(auth,async user=>{
 });
 install.addEventListener('click',async()=>{
   install.disabled=true;status.textContent='Preparing a protected installation session…';
-  try{const result=await api(true);const url=new URL(result.url);if(url.origin!=='https://vercel.com'||url.pathname!=='/integrations/tpx-domain-manager/new')throw new Error('Invalid installation destination.');location.assign(url.href);}
+  try{const result=await api(true);location.assign(authorizationDestination(result.url));}
   catch(error){status.textContent=error.message;install.disabled=false;}
 });

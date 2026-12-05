@@ -4,6 +4,7 @@ import {encode,decode} from '../server/firestore.js';
 import {integrationConfig,integrationCallback,integrationOrigin,vercelScope,installationPath,validateVercelReturn,startVercelInstallation,finishVercelInstallation,integrationAccessToken,vercelInstallationStatus,rejectIntegrationToken} from '../server/vercel-integration.js';
 import {domainAutomationConfig,vercelDomainAdapter} from '../server/domain-verification.js';
 import {createHandler} from '../api/admin.js';
+import {authorizationDestination} from '../public/super-admin/domain-integration/destination.js';
 
 class Store{
   docs=new Map();queue=Promise.resolve();
@@ -56,6 +57,23 @@ test('only Super Admins can start; nonce is hashed, short lived and rate limited
   assert.equal(JSON.stringify([...db.docs]).includes(result.nonce),false);
   await rejected(()=>startVercelInstallation(db,uid,config),'vercel-installation-start-limited');
 });
+test('authorization targets the eligible private team dashboard with state, never a public Marketplace or sign-in-with-Vercel route',async()=>{
+  const result=await startVercelInstallation(fixture(),uid,config),url=new URL(authorizationDestination(result.url));
+  assert.equal(url.pathname,'/roger-reeds-projects/~/integrations/tpx-domain-manager');
+  assert.deepEqual([...url.searchParams],[['state',result.nonce]]);
+  for(const invalid of ['https://vercel.com/integrations/tpx-domain-manager/new?state='+result.nonce,
+    'https://vercel.com/other-team/~/integrations/tpx-domain-manager?state='+result.nonce,
+    'https://vercel.com/roger-reeds-projects/~/integrations/other?state='+result.nonce,
+    result.url+'&state='+result.nonce,result.url+'&redirect_uri=https://evil.test',result.url.replace('vercel.com','vercel.com.evil.test'),result.url+'#fragment',result.url.replace('https://','https://user@')])assert.throws(()=>authorizationDestination(invalid));
+});
+test('private dashboard callback source still requires the same browser state, operator and verified installation binding',async()=>{
+  const db=fixture(),s=await session(db),p=provider();s.query.source='marketplace';
+  await rejected(()=>finishVercelInstallation(db,{...s.query,state:undefined},s.cookie,config,p.request),'invalid-vercel-installation');
+  assert.equal(p.calls.length,0);
+  await finishVercelInstallation(db,s.query,s.cookie,config,p.request);
+  assert.equal(db.docs.get(installationPath).status,'connected');
+  await rejected(()=>finishVercelInstallation(db,s.query,s.cookie,config,p.request),'expired-vercel-installation');
+});
 test('callback verifies exchange, fresh client-credentials token, installation and project; no plaintext token persists',async()=>{
   const {db,p,s}=await installed();assert.equal(p.calls.length,4);assert.equal(db.docs.get(installationPath).status,'connected');
   assert.equal((await vercelInstallationStatus(db,uid,config)).automationEnabled,false);
@@ -68,7 +86,7 @@ test('callback rejects forged, absent, expired, reused sessions and withdrawn op
     const db=fixture(),s=await session(db),p=provider(),path=[...db.docs.keys()].find(k=>k.startsWith('vercelInstallSessions/'));
     if(change==='cookie')s.cookie='wrong';if(change==='state')s.query.state='wrong';
     if(change==='expired')db.docs.get(path).expiresAt=0;if(change==='used')db.docs.get(path).used=true;
-    if(change==='role')db.docs.delete('platformAdmins/'+uid);if(change==='team')s.query.teamId='team_other';if(change==='id')s.query.configurationId='../other';if(change==='source')s.query.source='marketplace';if(change==='next')s.query.next='https://evil.test';
+    if(change==='role')db.docs.delete('platformAdmins/'+uid);if(change==='team')s.query.teamId='team_other';if(change==='id')s.query.configurationId='../other';if(change==='source')s.query.source='deploy-button';if(change==='next')s.query.next='https://evil.test';
     await assert.rejects(()=>finishVercelInstallation(db,s.query,s.cookie,config,p.request));assert.equal(p.calls.length,0);
   }
 });

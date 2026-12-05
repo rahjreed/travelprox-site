@@ -5,6 +5,9 @@ import {requireSuperAdmin,audit} from './admin.js';
 export const vercelScope=Object.freeze({projectId:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',teamId:'team_4DmeYQFJsRmDgmNg1LLsxfid',gitBranch:'preview/multi-tenant-foundation'});
 export const integrationOrigin='https://preview.travelprox.com';
 export const integrationCallback=integrationOrigin+'/api/admin?action=vercel-callback';
+// Private integrations are deliberately hidden by the public Marketplace routes.
+// This is the owner-team dashboard URL advertised by the Integration Console.
+export const integrationAuthorizationPath='/roger-reeds-projects/~/integrations/tpx-domain-manager';
 export const installationPath='platformIntegrations/vercelDomains';
 const tokenEndpoint='https://api.vercel.com/v2/oauth/access_token';
 const requiredScopes=['read:integration-configuration','read-write:project','read-write:domain'];
@@ -83,13 +86,13 @@ export async function startVercelInstallation(db,uid,config){
     tx.set('vercelInstallOperators/'+uid,{nextStartAt:now+30000});
     audit(tx,uid,'vercel-installation-start',config.projectId);
   });
-  return {nonce,url:'https://vercel.com/integrations/tpx-domain-manager/new?'+new URLSearchParams({state:nonce})};
+  return {nonce,url:'https://vercel.com'+integrationAuthorizationPath+'?'+new URLSearchParams({state:nonce})};
 }
 export async function finishVercelInstallation(db,query,cookie,config,request=fetch){
   if(!config)throw fail('vercel-auth-not-configured');
   if(typeof query.state!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(query.state)||query.state!==cookie||
     typeof query.code!=='string'||!/^[A-Za-z0-9_-]{1,2048}$/.test(query.code)||!validInstallation(query.configurationId)||
-    query.teamId!==config.teamId||query.source!=='external')throw new HttpError(400,'invalid-vercel-installation');
+    query.teamId!==config.teamId||!['external','marketplace'].includes(query.source))throw new HttpError(400,'invalid-vercel-installation');
   const next=validateVercelReturn(query.next),sessionPath='vercelInstallSessions/'+hash(query.state);
   const session=await db.runTransaction(async tx=>{
     const current=await tx.get(sessionPath);
