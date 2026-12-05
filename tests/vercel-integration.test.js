@@ -146,3 +146,32 @@ test('existing admin API serves cookie-bound installation callback without addin
   assert.equal((await call({method:'GET',headers:{host:'preview.travelprox.com'},query:{action:'vercel-callback'}})).code,400);
   process.env.VERCEL_ENV='production';assert.equal((await call()).code,404);
 });
+
+test('real private callback construction: a query-bearing Redirect URL swallows code into action; query-free dispatch succeeds without Firebase bearer',async t=>{
+  const old=process.env.VERCEL_ENV;process.env.VERCEL_ENV='preview';t.after(()=>{if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;});
+  const db=fixture(),p=provider(),s=await session(db);let identityCalls=0;
+  const handler=createHandler({identity:async()=>{identityCalls++;throw Object.assign(new Error('unexpected-identity-call'),{status:401});},connect:async()=>db,config:()=>config,request:p.request});
+  const appended=new URLSearchParams({code:'fixture_code',configurationId:id,state:s.cookie,teamId:config.teamId,source:'marketplace',next:'https://vercel.com/roger-reeds-projects/~/integrations/'+id+'/installed'});
+  const original=new URL(integrationOrigin+'/api/admin?action=vercel-callback?'+appended);
+  assert.equal(original.searchParams.has('code'),false);assert.equal(original.searchParams.get('action'),'vercel-callback?code=fixture_code');
+  async function call(query,cookie=s.cookie){const result={headers:{}};const res={setHeader(k,v){result.headers[k]=v;},status(v){result.status=v;return this;},json(v){result.data=v;return this;},end(){return this;}};await handler({method:'GET',headers:{host:'preview.travelprox.com',...(cookie?{cookie:'__Host-tpx-vercel-install='+cookie}:{})},query},res);return result;}
+  const malformed=await call(Object.fromEntries(original.searchParams));assert.equal(malformed.status,400);assert.equal(malformed.data.error,'vercel-callback-url-misconfigured');assert.equal(p.calls.length,0);
+  assert.equal(new URL(integrationCallback).search,'');
+  const corrected=new URL(integrationCallback+'?'+appended),query=Object.fromEntries(corrected.searchParams);
+  const missingCookie=await call(query,'');assert.equal(missingCookie.status,400);assert.equal(p.calls.length,0);
+  const wrongState=await call({...query,state:'a'.repeat(43)});assert.equal(wrongState.status,400);assert.equal(p.calls.length,0);
+  const result=await call(query);assert.equal(result.status,303);assert.equal(identityCalls,0);assert.equal(db.docs.get(installationPath).status,'connected');assert.equal(p.calls.length,4);
+  const exchange=new URLSearchParams(p.calls[0].options.body);assert.equal(exchange.get('redirect_uri'),integrationOrigin+'/api/admin');
+  assert.match(result.headers['Set-Cookie'],/HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=0/);
+  const replay=await call(query);assert.equal(replay.status,400);assert.equal(p.calls.length,4);
+});
+
+test('callback identification never grants normal admin requests a bearer-authentication exemption',async t=>{
+  const old=process.env.VERCEL_ENV;process.env.VERCEL_ENV='preview';t.after(()=>{if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;});
+  const {HttpError}=await import('../server/http.js');let identities=0;
+  const handler=createHandler({identity:async()=>{identities++;throw new HttpError(401,'authentication-required');},connect:()=>assert.fail('must reject before database'),config:()=>config});
+  for(const req of [{method:'GET',query:{}},{method:'GET',query:{action:'session'}},{method:'POST',query:{},body:{action:'membership'}},{method:'GET',query:{action:'directory',code:'injected'}}]){
+    const result={};const res={setHeader(){},status(v){result.status=v;return this;},json(v){result.data=v;return this;}};await handler({...req,headers:{host:'preview.travelprox.com'}},res);assert.equal(result.status,401);
+  }
+  assert.equal(identities,4);
+});

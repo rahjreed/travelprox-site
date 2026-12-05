@@ -4,7 +4,9 @@ import {requireSuperAdmin,audit} from './admin.js';
 
 export const vercelScope=Object.freeze({projectId:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',teamId:'team_4DmeYQFJsRmDgmNg1LLsxfid',gitBranch:'preview/multi-tenant-foundation'});
 export const integrationOrigin='https://preview.travelprox.com';
-export const integrationCallback=integrationOrigin+'/api/admin?action=vercel-callback';
+// Vercel's private dashboard appends ?code=... to the registered Redirect URL.
+// Keep it query-free so code is not swallowed by a pre-existing action value.
+export const integrationCallback=integrationOrigin+'/api/admin';
 // Private integrations are deliberately hidden by the public Marketplace routes.
 // This is the owner-team dashboard URL advertised by the Integration Console.
 export const integrationAuthorizationPath='/roger-reeds-projects/~/integrations/tpx-domain-manager';

@@ -3,7 +3,7 @@ import {authenticate} from '../server/identity.js';
 import {database} from '../server/firestore.js';
 import {adminDirectory,adminSession,manageGrant,inspectGrant} from '../server/admin.js';
 import {readDraft,saveDraft,publishDraft} from '../server/blog.js';
-import {createVercelAuthHandler} from '../server/vercel-integration-http.js';
+import {createVercelAuthHandler,isVercelCallback} from '../server/vercel-integration-http.js';
 
 export const createHandler = ({identity = authenticate, connect = database, ...vercelOptions} = {}) => {
  const vercelHandler=createVercelAuthHandler({identity,connect,...vercelOptions});
@@ -28,6 +28,10 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
   if (input.action === 'publish-post') return publishDraft(db,user.uid,input);
   return manageGrant(db,user.uid,input);
  });
- return (req,res)=>['vercel-integration','vercel-callback'].includes(req.query?.action)?vercelHandler(req,res):adminHandler(req,res);
+ const malformedCallback=endpoint(['GET'],async()=>{throw new HttpError(400,'vercel-callback-url-misconfigured');});
+ return (req,res)=>{
+   if(typeof req.query?.action==='string'&&req.query.action.startsWith('vercel-callback?'))return malformedCallback(req,res);
+   return req.query?.action==='vercel-integration'||isVercelCallback(req)?vercelHandler(req,res):adminHandler(req,res);
+ };
 };
 export default createHandler();

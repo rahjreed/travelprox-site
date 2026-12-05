@@ -3,6 +3,9 @@ import {integrationConfig,integrationOrigin,startVercelInstallation,finishVercel
 
 const cookieName='__Host-tpx-vercel-install';
 const cookie=value=>cookieName+'='+value+'; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age='+(value?'600':'0');
+export const isVercelCallback=req=>req.query?.action==='vercel-callback'||
+  (req.method==='GET'&&req.query&&!Object.hasOwn(req.query,'action')&&
+    ['code','configurationId'].some(key=>Object.hasOwn(req.query,key)));
 export function createVercelAuthHandler({identity,connect,config=integrationConfig,request=fetch}){
   return async (req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -11,7 +14,7 @@ export function createVercelAuthHandler({identity,connect,config=integrationConf
     try{
       previewOnly();
       if(req.headers.host!==new URL(integrationOrigin).host)throw new HttpError(404,'not-found');
-      if(req.query.action==='vercel-callback'){
+      if(isVercelCallback(req)){
         if(req.method!=='GET')throw new HttpError(405,'method-not-allowed');
         const cookies=(req.headers.cookie||'').split(';').map(value=>value.trim()).filter(value=>value.startsWith(cookieName+'='));
         const nonce=cookies.length===1?cookies[0].slice(cookieName.length+1):null;
@@ -31,7 +34,7 @@ export function createVercelAuthHandler({identity,connect,config=integrationConf
       const result=await startVercelInstallation(db,user.uid,config());
       res.setHeader('Set-Cookie',cookie(result.nonce));return res.status(200).json({url:result.url});
     }catch(error){
-      if(req.query.action==='vercel-callback')res.setHeader('Set-Cookie',cookie(''));
+      if(isVercelCallback(req))res.setHeader('Set-Cookie',cookie(''));
       return res.status(error instanceof HttpError?error.status:503).json({error:error instanceof HttpError?error.message:'vercel-auth-unavailable'});
     }
   };

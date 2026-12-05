@@ -4,9 +4,13 @@ This extends CD2A at `519f600`. Domain ownership and workspace checks remain in 
 
 ## Exact Redirect URL
 
-Enter this exact value in the existing private connectable integration's **Redirect URL** field, including the query string:
+Enter this exact, query-free value in the existing private connectable integration's **Redirect URL** field:
 
-`https://preview.travelprox.com/api/admin?action=vercel-callback`
+`https://preview.travelprox.com/api/admin`
+
+The actual private-dashboard callback was observed as `...?action=vercel-callback?code=<redacted>&...`. The dashboard appends a new `?` rather than merging into an existing query. This swallowed `code` into the action value, bypassing callback dispatch and reaching the normal bearer-authenticated admin handler. The corrected URL has no query or fragment; the dispatcher recognizes top-level OAuth `code`/`configurationId` parameters and invokes the same cookie/state/session/installation validations. A query-free admin request with no OAuth parameters still requires normal Firebase authentication. The old malformed shape returns `vercel-callback-url-misconfigured` without logging its value. Do not manually repair or retry an old callback URL/code.
+
+**Manual migration after deployment:** update only the existing integration's Redirect URL to the value above and save. No environment variables or credentials change. Return to the TPX Super Admin integration page in the same browser, start a fresh session, choose Specific Projects → travelprox, and authorize within ten minutes. Check for Installation verified with domain automation disabled. This real-provider cycle remains required for acceptance; an unsolicited callback rejection alone is not proof of successful installation.
 
 This is the implemented GET callback. It deliberately rejects requests without a one-use session created by an authorized operator. A direct unauthenticated visit returning an error is expected, not an installation test. Only the stable Preview hostname is accepted. Keep the integration slug `tpx-domain-manager`.
 
