@@ -1,5 +1,6 @@
 import {HttpError} from './http.js';
 import {normalizeCustomDomain} from './domain-names.js';
+import {isSubscriberHostname} from './subdomain-names.js';
 
 export const routingScope=Object.freeze({projectId:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',teamId:'team_4DmeYQFJsRmDgmNg1LLsxfid',gitBranch:'preview/multi-tenant-foundation'});
 export function customRoutingScope(env=process.env){
@@ -27,7 +28,7 @@ export function requestDestination(req,env=process.env){
     const value=env[key];if(typeof value==='string'&&/^[a-z0-9-]+\.vercel\.app$/i.test(value))platform.add(value.toLowerCase());
   }
   if(platform.has(hostname))return {platform:true,hostname};
-  try{return {platform:false,hostname:normalizeCustomDomain(hostname)};}catch{throw denied();}
+  try{return {platform:false,hostname:isSubscriberHostname(hostname)?hostname:normalizeCustomDomain(hostname)};}catch{throw denied();}
 }
 export const customerCacheHeaders=Object.freeze({'Cache-Control':'private, no-store','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store',Vary:'Host','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'});
 export const domainAssets=Object.freeze(['brand.css','preview.css','background.js','sections.js','templates.css','templates.js','layout.js','public-site.js','render-published.js','public-quiz.js','visitor.js','smart-link.js','corporate.css']);

@@ -4,6 +4,7 @@ import {requireWorkspace,effectiveEntitlements} from './accounts.js';
 import {normalizeCustomDomain,domainTxtPrefix} from './domain-names.js';
 import {isControlledTestHost} from './domain-test-scope.js';
 import {requireSuperAdmin} from './admin.js';
+import {isSubscriberHostname} from './subdomain-names.js';
 
 export const customDomainStates=Object.freeze(['pending','verification_required','connected','failed','disconnected']);
 export const customDomainOrigin='https://preview.travelprox.com';
@@ -15,31 +16,33 @@ export function providerLease(facts,scope,now){
 const ttl=24*3600000;
 const verificationLeaseMs=90000,verificationCooldownMs=30000;
 const digest=value=>createHash('sha256').update(value).digest('hex');
-export const customDomainId=host=>digest(normalizeCustomDomain(host));
+export const registryHostname=host=>isSubscriberHostname(host)?host:normalizeCustomDomain(host);
+export const customDomainId=host=>digest(registryHostname(host));
 const claimPath=host=>'customDomains/'+customDomainId(host);
 const pointerPath=workspace=>'workspaces/'+workspace+'/domains/primary';
 const proofHash=(claim,value)=>digest([claim.hostname,claim.workspaceId,claim.ownerUid,value].join('\n'));
 const clock=options=>options?.now??Date.now();
-async function context(tx,uid,{eligible=false,published=false,now=Date.now()}={}){
+export async function domainContext(tx,uid,{eligible=false,published=false,subscriber=false,now=Date.now()}={}){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');
   const workspaceId=user.personalWorkspaceId;await requireWorkspace(tx,uid,workspaceId);
   const entitlements=await effectiveEntitlements(tx,uid,workspaceId,now);
-  if(eligible&&(!entitlements.active||!entitlements.customDomain||!['business','first'].includes(entitlements.plan)))throw new HttpError(403,'custom-domain-membership-required');
+  if(eligible&&(!entitlements.active||(subscriber?entitlements.funnels<1:!entitlements.customDomain||!['business','first'].includes(entitlements.plan))))throw new HttpError(403,subscriber?'website-membership-required':'custom-domain-membership-required');
   const publicationId=workspaceId+'_site',site=await tx.get('published/'+publicationId);
   const available=site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===uid;
   if(published&&!available)throw new HttpError(409,'published-website-required');
   return {workspaceId,publicationId,site:available?site:null,entitlements};
 }
+const context=domainContext;
 function bound(claim,ctx,uid,hostname){
   if(!claim||claim.hostname!==hostname||claim.workspaceId!==ctx.workspaceId||claim.ownerUid!==uid||claim.publicationId!==ctx.publicationId)throw new HttpError(404,'domain-claim-not-found');
 }
 function currentRevision(claim,revision){if(!Number.isSafeInteger(revision)||revision<1||claim.revision!==revision)throw new HttpError(409,'domain-claim-changed');}
-function publicClaim(claim,ctx,now){
+export function publicClaim(claim,ctx,now){
   if(!claim)return null;
-  const eligible=ctx.entitlements.active&&ctx.entitlements.customDomain===true;
+  const eligible=ctx.entitlements.active&&(claim.kind==='subscriber'?ctx.entitlements.funnels>0:ctx.entitlements.customDomain===true);
   const processing=claim.attempt?.expiresAt>now;
   const provider=claim.integration;
-  const expired=claim.challenge?.expiresAt<=now;
+  const expired=claim.status!=='connected'&&claim.challenge?.expiresAt<=now;
   const showProvider=eligible&&!!ctx.site&&claim.ownershipVerifiedAt&&!expired;
   return {
     hostname:claim.hostname,status:claim.status,revision:claim.revision,eligible,
@@ -50,7 +53,7 @@ function publicClaim(claim,ctx,now){
       expired,ownershipVerified:!!claim.ownershipVerifiedAt
     }:null,
     integration:eligible&&claim.status!=='disconnected'?{
-      status:processing?'checking':expired?'challenge_expired':provider?.status||(claim.challenge?'txt_required':'challenge_required'),
+      status:processing?'checking':expired?'challenge_expired':provider?.status||(claim.kind==='subscriber'?'platform_activation_pending':claim.challenge?'txt_required':'challenge_required'),
       nextCheckAt:claim.attempt?.nextCheckAt>now?new Date(claim.attempt.nextCheckAt).toISOString():null,
       vercelVerified:showProvider?provider?.vercelVerified??null:null,
       dnsConfigured:showProvider?provider?.dnsConfigured??null:null,
@@ -254,12 +257,14 @@ export async function resolveConnectedCustomDomain(db,hostname,{projectId,teamId
 }
 // Public reads/writes can bind host and publication in the same transaction.
 export async function resolveConnectedCustomDomainTx(tx,hostname,{projectId,teamId,gitBranch,allowExpiredProvider=false,...options}={}){
-  hostname=normalizeCustomDomain(hostname);const now=clock(options);
+  hostname=registryHostname(hostname);const now=clock(options);
   if(!projectId||!teamId||!gitBranch)return null;
     const claim=await tx.get(claimPath(hostname));
+    const subscriber=isSubscriberHostname(hostname);
+    if(subscriber!==(claim?.kind==='subscriber'))return null;
     if(!claim||claim.status!=='connected'||!claim.ownershipVerifiedAt||claim.provider?.projectId!==projectId||claim.provider.teamId!==teamId||claim.provider.gitBranch!==gitBranch||!Number.isSafeInteger(claim.provider.validUntil)||(!allowExpiredProvider&&claim.provider.validUntil<=now))return null;
     if(!allowExpiredProvider&&claim.provider.schemaVersion===2&&(claim.provider.tlsReady!==true||claim.provider.tlsExpiresAt<=now))return null;
-    let ctx;try{ctx=await context(tx,claim.ownerUid,{eligible:true,published:true,now});}catch(error){if([403,404,409].includes(error.status))return null;throw error;}
-    bound(claim,ctx,claim.ownerUid,hostname);const pointer=await tx.get(pointerPath(ctx.workspaceId));if(pointer?.claimId!==customDomainId(hostname))return null;
+    let ctx;try{ctx=await context(tx,claim.ownerUid,{eligible:true,published:true,subscriber,now});}catch(error){if([403,404,409].includes(error.status))return null;throw error;}
+    bound(claim,ctx,claim.ownerUid,hostname);const pointer=await tx.get(subscriber?'workspaces/'+ctx.workspaceId+'/domains/subscriber':pointerPath(ctx.workspaceId));if(pointer?.claimId!==customDomainId(hostname))return null;
     return {publicationId:ctx.publicationId,publishedUrl:'/p/?id='+ctx.publicationId,workspaceId:ctx.workspaceId,ownerUid:claim.ownerUid};
 }

@@ -26,11 +26,13 @@ try {
   else if(path.includes('/business/analytics/'))await import('./analytics.js');
   else if(path.includes('/account/'))await import('./profile.js');
   else if(path.includes('/business/links/'))await import('./links.js');
+  else if(path.includes('/business/domains/'))await import('./domains.js');
   else if(path.includes('/business/organization/'))await import('./organization.js');
   const main=document.querySelector('main');
   if(main&&account.entitlements.funnels>0){
     const links=document.createElement('p');links.className='notice';for(const [text,url]of[['Smart Marketing Links','links'],['Private Jet organization','organization']]){const a=document.createElement('a');a.href='/dashboard/business/'+url+'/';a.className='textlink';a.textContent=text;links.append(a,document.createTextNode(' · '));}main.append(links);
     if(path.includes('/business/website/')&&!path.includes('/preview/')){
+      const destinations=document.createElement('a');destinations.href='/dashboard/business/domains/';destinations.className='textlink';destinations.textContent='Manage domains & your TPX address';main.prepend(destinations);
       const panel=document.createElement('section');panel.className='panel';const publish=document.createElement('button');publish.textContent='Publish saved website';const unpublish=document.createElement('button');unpublish.textContent='Unpublish website';const status=document.createElement('p');status.role='status';
       for(const [button,on]of[[publish,true],[unpublish,false]])button.onclick=async()=>{if(!confirm(on?'Publish your saved website configuration?':'Unpublish this website?'))return;try{const result=await request('/api/member',{action:'publish',type:'site',publish:on});status.replaceChildren();if(result.url){const link=document.createElement('a');link.href=result.url;link.className='textlink';link.textContent=location.origin+result.url;status.append(link);}else status.textContent='Website unpublished.';}catch(error){status.textContent=error.message;}};panel.append(publish,unpublish,status);main.append(panel);
     }

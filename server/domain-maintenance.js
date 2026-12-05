@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {integrationConfig,integrationAccessToken,rejectIntegrationToken} from './vercel-integration.js';
 import {vercelDomainAdapter,trustedTxtResolver} from './domain-verification.js';
-import {customDomainId,checkProof,providerLease,resolveConnectedCustomDomainTx} from './custom-domains.js';
+import {customDomainId,checkProof,providerLease,resolveConnectedCustomDomainTx,registryHostname} from './custom-domains.js';
 import {customRoutingScope} from './domain-hosts.js';
 
 // Traffic-driven periodic checks avoid paid scheduling and Preview cron limits.
@@ -22,10 +22,10 @@ export async function ensureDomainFresh(db,hostname,{env=process.env,now=Date.no
     tx.set(path,{...candidate,revalidation:{...candidate.revalidation,token,leaseUntil:now()+60000}});return candidate;
   });
   if(!claim)return current.provider?.schemaVersion===2&&current.provider.validUntil>now();
-  const adapter=verify||vercelDomainAdapter({...scope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true});
+  const adapter=verify||vercelDomainAdapter({...scope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,normalizeHost:registryHostname});
   let facts,failure=null;
   try{
-    failure=await checkProof(claim,resolveTxt||trustedTxtResolver());
+    failure=claim.kind==='subscriber'?null:await checkProof(claim,resolveTxt||trustedTxtResolver());
     if(!failure){facts=await adapter(hostname,()=>{throw new Error('read-only-revalidation');});
       if(facts.hostname!==hostname||Object.entries(scope).some(([key,value])=>facts[key]!==value)||facts.verified!==true||facts.configured!==true)failure='vercel-domain-invalid';
       else if(facts.tlsReady!==true)failure=facts.failure||'tls-not-ready';

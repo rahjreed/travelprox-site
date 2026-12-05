@@ -2,6 +2,7 @@ import {lookup} from 'node:dns/promises';
 import {connect,checkServerIdentity} from 'node:tls';
 import {BlockList,isIP} from 'node:net';
 import {normalizeCustomDomain} from './domain-names.js';
+import {isSubscriberHostname} from './subdomain-names.js';
 
 const blocked=new BlockList();
 for(const [network,prefix] of [['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],['127.0.0.0',8],['169.254.0.0',16],['172.16.0.0',12],['192.0.0.0',24],['192.0.2.0',24],['192.88.99.0',24],['192.168.0.0',16],['198.18.0.0',15],['198.51.100.0',24],['203.0.113.0',24],['224.0.0.0',4],['240.0.0.0',4]])blocked.addSubnet(network,prefix,'ipv4');
@@ -13,7 +14,7 @@ export function publicTlsAddress(address){
 }
 export function tlsReadiness({resolve=host=>lookup(host,{all:true,verbatim:true}),dial=connect,now=Date.now,timeoutMs=3500}={}){
   return async hostname=>{
-    hostname=normalizeCustomDomain(hostname);let records,timer;
+    hostname=isSubscriberHostname(hostname)?hostname:normalizeCustomDomain(hostname);let records,timer;
     try{records=await Promise.race([resolve(hostname),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),timeoutMs);})]);}
     catch{return {tlsReady:false,failure:'tls-dns-unavailable'};}finally{clearTimeout(timer);}
     if(!Array.isArray(records)||!records.length||records.length>16||records.some(row=>!row||!publicTlsAddress(row.address)))return {tlsReady:false,failure:'tls-address-rejected'};

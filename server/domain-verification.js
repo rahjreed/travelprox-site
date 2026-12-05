@@ -86,7 +86,7 @@ function ownershipRecords(domain){
     .map(record=>({type:'TXT',name:record.domain,value:record.value}));
 }
 
-export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTls=verifyTls,canMutate=mutationWindow}={}){
+export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTls=verifyTls,canMutate=mutationWindow,normalizeHost=normalizeCustomDomain}={}){
   if(typeof config.getAccessToken!=='function')throw providerFailure('domain-automation-not-configured');
   if(config.projectId!==projectId||config.teamId!==teamId||config.gitBranch!==gitBranch)throw providerFailure('domain-automation-not-configured');
   const routes='/projects/'+projectId+'/domains';
@@ -107,7 +107,7 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTl
     return result;
   }
   const verifyDomain=async function(hostname,beforeMutation){
-    hostname=normalizeCustomDomain(hostname);
+    hostname=normalizeHost(hostname);
     const domainPath='/v9'+routes+'/'+encodeURIComponent(hostname);
     function bound(data){
       if(data?.projectId!==projectId||data.name!==hostname||data.gitBranch!==gitBranch||
@@ -154,6 +154,7 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTl
     return {projectId,teamId,gitBranch,hostname,verified:domain.verified,ownershipRecords:ownershipRecords(domain),...dns,...tls};
   };
   verifyDomain.remove=async(hostname,beforeMutation)=>{
+    if(readOnly)throw providerFailure('vercel-read-only-adapter');
     hostname=normalizeCustomDomain(hostname);
     if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
     const path='/v9'+routes+'/'+encodeURIComponent(hostname),current=await api(path);
@@ -170,6 +171,13 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTl
     return {removed:true};
   };
   return verifyDomain;
+}
+
+// Member verification can inspect existing assignments while all writes remain
+// disabled. It cannot attach, reassign, verify with POST, or remove a hostname.
+export function readOnlyDomainAdapters(db,env=process.env,normalizeHost=normalizeCustomDomain){
+ const auth=integrationConfig(env);if(!auth)return null;
+ return {resolveTxt:trustedTxtResolver(),scope:vercelScope,verifyDomain:vercelDomainAdapter({...vercelScope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,normalizeHost})};
 }
 
 export function domainVerificationAdapters(config,db){
