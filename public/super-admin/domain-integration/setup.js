@@ -12,9 +12,21 @@ async function api(start=false){
 }
 onAuthStateChanged(auth,async user=>{
   install.hidden=true;
+  document.getElementById('domainTest').hidden=true;
   if(!user){status.textContent='Sign in with a verified Super Admin account, then return to this page.';return;}
-  try{const result=await api();status.textContent=!result.configured?'Server credentials are not configured yet.':result.connected?'Installation verified. Domain automation remains disabled.':'Installation status: '+result.status+'. Domain automation remains disabled.';install.hidden=!result.configured;}
+  try{const result=await api();const mode=result.automationEnabled?'Temporary controlled domain automation is enabled.':'Domain automation remains disabled.';status.textContent=!result.configured?'Server credentials are not configured yet.':(result.connected?'Installation verified. ':'Installation status: '+result.status+'. ')+mode;install.hidden=!result.configured;}
   catch(error){status.textContent=error.message;}
+  document.getElementById('domainTest').hidden=install.hidden;
+});
+document.getElementById('testActions').addEventListener('click',async event=>{
+  const operation=event.target.dataset.operation;if(!operation||!auth.currentUser)return;
+  const output=document.getElementById('testResult'),buttons=[...document.querySelectorAll('#testActions button')];buttons.forEach(b=>b.disabled=true);output.textContent='Running '+operation+'…';
+  try{
+    if(location.origin!=='https://preview.travelprox.com')throw new Error('Use the stable Preview origin.');
+    const response=await fetch('/api/admin?action=domain-test',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({operation})});
+    const data=await response.json();output.textContent=JSON.stringify(data,null,2);
+  }catch{output.textContent='The test operation could not finish. No automatic mutation retry was sent.';}
+  finally{buttons.forEach(b=>b.disabled=false);}
 });
 install.addEventListener('click',async()=>{
   install.disabled=true;status.textContent='Preparing a protected installation session…';

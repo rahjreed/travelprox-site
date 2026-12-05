@@ -44,9 +44,10 @@ export class Firestore {
     for (let attempt = 0; attempt < 5; attempt++) {
       const {transaction} = await this.call(root + ':beginTransaction', {method:'POST',body:{options:{readWrite:{}}}});
       const writes = [];
+      const reads = new Map(); // Per attempt/snapshot only; never shared between requests.
       let writing = false;
       const tx = {
-        get: path => { if (writing) throw new Error('reads-before-writes'); return this.get(path,transaction); },
+        get: path => { if (writing) throw new Error('reads-before-writes'); if(!reads.has(path))reads.set(path,this.get(path,transaction));return reads.get(path).then(value=>structuredClone(value)); },
         list: (collection, options) => { if (writing) throw new Error('reads-before-writes'); return this.list(collection,{...options,transaction}); },
         set: (path, data, create = false) => { writing = true; writes.push({update:{name:root + '/' + path,fields:encode(data).mapValue.fields}, ...(create ? {currentDocument:{exists:false}} : {})}); },
         delete: path => { writing = true; writes.push({delete:root + '/' + path}); }

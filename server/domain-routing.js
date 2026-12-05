@@ -1,6 +1,7 @@
 import {HttpError} from './http.js';
 import {requestDestination,customRoutingScope} from './domain-hosts.js';
 import {resolveConnectedCustomDomainTx} from './custom-domains.js';
+import {ensureDomainFresh} from './domain-maintenance.js';
 
 // The transaction wrapper rechecks ownership, eligibility and publication
 // before each public operation. No host->tenant cache or browser override.
@@ -9,7 +10,9 @@ export function hostPublicationStore(db,req,{env=process.env}={}){
   if(destination.platform)return {db,custom:false};
   const scope=customRoutingScope(env);
   if(!scope)throw new HttpError(404,'publication-unavailable');
-  const scoped={runTransaction:fn=>db.runTransaction(async tx=>{
+  const scoped={runTransaction:async fn=>{
+   if(!await ensureDomainFresh(db,destination.hostname,{env}))throw new HttpError(404,'publication-unavailable');
+   return db.runTransaction(async tx=>{
     let route;
     try{route=await resolveConnectedCustomDomainTx(tx,destination.hostname,scope);}catch(error){
       if([400,403,404,409].includes(error.status))throw new HttpError(404,'publication-unavailable');throw error;
@@ -23,6 +26,7 @@ export function hostPublicationStore(db,req,{env=process.env}={}){
       return value;
     }};
     return fn(guarded,route);
-  })};
+   });
+  }};
   return {db:scoped,custom:true};
 }

@@ -8,7 +8,8 @@ import {readPublication} from '../server/public-marketing.js';
 import {encode,decode} from '../server/firestore.js';
 import {createHandler} from '../api/member.js';
 import {HttpError} from '../server/http.js';
-import {domainAutomationConfig,trustedTxtResolver,vercelDomainAdapter} from '../server/domain-verification.js';
+import {domainAutomationConfig,trustedTxtResolver,vercelDomainAdapter as runtimeDomainAdapter} from '../server/domain-verification.js';
+const vercelDomainAdapter=(config,request)=>runtimeDomainAdapter(config,request,{canMutate:()=>true,checkTls:async()=>({tlsReady:false})});
 class Store {
   docs=new Map();queue=Promise.resolve();
   async runTransaction(fn){const previous=this.queue;let done;this.queue=new Promise(r=>done=r);await previous;const copy=structuredClone(this.docs);let writing=false;try{const result=await fn({get:async key=>{assert.equal(writing,false);return structuredClone(copy.get(key)||null);},set:(key,value,create)=>{writing=true;if(create)assert.equal(copy.has(key),false);copy.set(key,structuredClone(value));},delete:key=>{writing=true;copy.delete(key);}});this.docs=copy;return result;}finally{done();}}
@@ -116,6 +117,7 @@ test('member API enforces authentication, preview scope, origin, exact fields an
 const previewEnv={
   VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/multi-tenant-foundation',
   TPX_CUSTOM_DOMAIN_AUTOMATION:'true',TPX_CUSTOM_DOMAIN_GIT_BRANCH:'preview/multi-tenant-foundation',
+  TPX_CUSTOM_DOMAIN_TEST_HOSTNAME:'travel.example.com',TPX_CUSTOM_DOMAIN_MUTATIONS_UNTIL:new Date(Date.now()+600000).toISOString(),
   TPX_CUSTOM_DOMAIN_PROJECT_ID:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',
   TPX_CUSTOM_DOMAIN_TEAM_ID:'team_4DmeYQFJsRmDgmNg1LLsxfid',
   TPX_VERCEL_INTEGRATION_AUTH_ENABLED:'true',TPX_VERCEL_INTEGRATION_CLIENT_ID:'oac_fixture',
@@ -332,8 +334,7 @@ test('CD2A serializes checks and blocks stale worker writes after lease expiry a
   const disconnect=()=>customDomainAction(f.db,owner.uid,{
     action:'domain',operation:'disconnect',hostname:host,revision:issued.domain.revision
   },{now});
-  await reject(disconnect,'domain-verification-in-progress');
-  now+=91000;
+  // Disconnect is an immediate kill switch, including an in-flight verifier.
   assert.equal((await disconnect()).domain.status,'disconnected');
   release();
   await reject(()=>pending,'domain-claim-changed');

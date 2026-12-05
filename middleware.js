@@ -2,18 +2,21 @@ import {next,rewrite} from '@vercel/functions';
 import {database} from './server/firestore.js';
 import {requestDestination,customRoutingScope,customerRoute,customerCacheHeaders} from './server/domain-hosts.js';
 import {resolveConnectedCustomDomain} from './server/custom-domains.js';
+import {ensureDomainFresh} from './server/domain-maintenance.js';
 
 export const config={runtime:'nodejs',matcher:'/:path*'};
-export function createMiddleware({connect=database,env=process.env}={}){
+export function createMiddleware({connect=database,env=process.env,refresh=ensureDomainFresh}={}){
   return async request=>{
     try{
       const destination=requestDestination(request,env);
       if(destination.platform)return next();
       const scope=customRoutingScope(env),url=new URL(request.url),route=customerRoute(url.pathname,request.method);
       if(!scope||!route)return unavailable();
-      if(!await resolveConnectedCustomDomain(await connect(),destination.hostname,scope))return unavailable();
-      if(route.target){url.pathname=route.target;return rewrite(url,{headers:customerCacheHeaders});}
-      return next({headers:customerCacheHeaders});
+      const started=performance.now(),db=await connect();
+      if(!await refresh(db,destination.hostname,{env})||!await resolveConnectedCustomDomain(db,destination.hostname,scope))return unavailable();
+      const headers={...customerCacheHeaders,'Server-Timing':'tpx-route;dur='+(performance.now()-started).toFixed(1)};
+      if(route.target){url.pathname=route.target;return rewrite(url,{headers});}
+      return next({headers});
     }catch{return unavailable();}
   };
 }

@@ -2,12 +2,14 @@ import {isIP} from 'node:net';
 import {HttpError} from './http.js';
 import {domainTxtPrefix,normalizeCustomDomain} from './domain-names.js';
 import {integrationConfig,integrationAccessToken,rejectIntegrationToken,vercelScope} from './vercel-integration.js';
+import {mutationWindow} from './domain-test-scope.js';
+import {verifyTls} from './domain-tls.js';
 
 const {projectId,teamId,gitBranch}=vercelScope;
 
 export function domainAutomationConfig(env=process.env){
   const auth=integrationConfig(env);
-  if(!auth||env.TPX_CUSTOM_DOMAIN_AUTOMATION!=='true')return null;
+  if(!auth||!mutationWindow(env.TPX_CUSTOM_DOMAIN_TEST_HOSTNAME,env))return null;
   return {...vercelScope,auth};
 }
 
@@ -84,7 +86,7 @@ function ownershipRecords(domain){
     .map(record=>({type:'TXT',name:record.domain,value:record.value}));
 }
 
-export function vercelDomainAdapter(config,request=fetch){
+export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTls=verifyTls,canMutate=mutationWindow}={}){
   if(typeof config.getAccessToken!=='function')throw providerFailure('domain-automation-not-configured');
   if(config.projectId!==projectId||config.teamId!==teamId||config.gitBranch!==gitBranch)throw providerFailure('domain-automation-not-configured');
   const routes='/projects/'+projectId+'/domains';
@@ -104,7 +106,7 @@ export function vercelDomainAdapter(config,request=fetch){
     if([401,403].includes(result.status)&&config.rejectAccessToken)await config.rejectAccessToken(token);
     return result;
   }
-  return async function verifyDomain(hostname,beforeMutation){
+  const verifyDomain=async function(hostname,beforeMutation){
     hostname=normalizeCustomDomain(hostname);
     const domainPath='/v9'+routes+'/'+encodeURIComponent(hostname);
     function bound(data){
@@ -123,6 +125,8 @@ export function vercelDomainAdapter(config,request=fetch){
     }
     let domain=await read();
     if(!domain){
+      if(readOnly)throw providerFailure('vercel-domain-missing',409);
+      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
       await beforeMutation();
       const {status,data,retryAfter}=await api('/v10'+routes,{method:'POST',body:{name:hostname,gitBranch}});
       if(status===200||status===201)domain=bound(data);
@@ -133,7 +137,8 @@ export function vercelDomainAdapter(config,request=fetch){
         if(!domain)throw responseError(status,retryAfter);
       }else throw responseError(status,retryAfter);
     }
-    if(!domain.verified){
+    if(!domain.verified&&!readOnly){
+      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
       await beforeMutation();
       const {status,data,retryAfter}=await api(domainPath+'/verify',{method:'POST'});
       if(status===200)domain=bound(data);
@@ -145,8 +150,26 @@ export function vercelDomainAdapter(config,request=fetch){
     }
     const result=await api('/v6/domains/'+encodeURIComponent(hostname)+'/config',{query:{projectIdOrName:projectId}});
     if(result.status!==200)throw responseError(result.status,result.retryAfter);
-    return {projectId,teamId,gitBranch,hostname,verified:domain.verified,ownershipRecords:ownershipRecords(domain),...dnsConfiguration(result.data)};
+    const dns=dnsConfiguration(result.data),tls=domain.verified&&dns.configured?await checkTls(hostname):{tlsReady:false};
+    return {projectId,teamId,gitBranch,hostname,verified:domain.verified,ownershipRecords:ownershipRecords(domain),...dns,...tls};
   };
+  verifyDomain.remove=async(hostname,beforeMutation)=>{
+    hostname=normalizeCustomDomain(hostname);
+    if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
+    const path='/v9'+routes+'/'+encodeURIComponent(hostname),current=await api(path);
+    if(current.status===404)return {removed:true};
+    if(current.status!==200)throw responseError(current.status,current.retryAfter);
+    const data=current.data;
+    if(data?.name!==hostname||data.projectId!==projectId||data.gitBranch!==gitBranch||data.redirect!=null||data.customEnvironmentId!=null||(data.teamId!=null&&data.teamId!==teamId))throw providerFailure('vercel-domain-scope-mismatch',409);
+    await beforeMutation();
+    if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
+    const removed=await api(path,{method:'DELETE'});
+    if(removed.status!==200&&removed.status!==204&&removed.status!==404&&!transient(removed.status))throw responseError(removed.status,removed.retryAfter);
+    const after=await api(path);
+    if(after.status!==404)throw providerFailure('vercel-cleanup-not-confirmed');
+    return {removed:true};
+  };
+  return verifyDomain;
 }
 
 export function domainVerificationAdapters(config,db){

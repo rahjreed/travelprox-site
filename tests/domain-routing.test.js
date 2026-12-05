@@ -30,7 +30,7 @@ async function fixture(){
     await customDomainAction(db,uid,{action:'domain',operation:'claim',hostname});
     const claimPath='customDomains/'+customDomainId(hostname),claim=db.docs.get(claimPath);
     // Synthetic trusted-provider outcome only; never writes to live Firestore.
-    db.docs.set(claimPath,{...claim,status:'connected',ownershipVerifiedAt:Date.now(),provider:{...routingScope,verifiedAt:Date.now(),validUntil:Date.now()+86400000}});
+    db.docs.set(claimPath,{...claim,status:'connected',ownershipVerifiedAt:Date.now(),provider:{...routingScope,schemaVersion:2,tlsReady:true,tlsExpiresAt:Date.now()+86400000,nextCheckAt:Date.now()+300000,verifiedAt:Date.now(),validUntil:Date.now()+600000}});
     db.docs.set(path+'/state/links',{data:[{id:'campaign',name:'Gold campaign',type:'quiz',quizId:'quiz'}]});
     tenants.push({uid,workspaceId,path,hostname,claimPath,siteId:workspaceId+'_site',quizId:workspaceId+'_quiz'});
   }

@@ -2,9 +2,16 @@ import {createHash,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {HttpError} from './http.js';
 import {requireWorkspace,effectiveEntitlements} from './accounts.js';
 import {normalizeCustomDomain,domainTxtPrefix} from './domain-names.js';
+import {isControlledTestHost} from './domain-test-scope.js';
+import {requireSuperAdmin} from './admin.js';
 
 export const customDomainStates=Object.freeze(['pending','verification_required','connected','failed','disconnected']);
 export const customDomainOrigin='https://preview.travelprox.com';
+export const providerLeaseMs=600000;
+export function providerLease(facts,scope,now){
+  if(facts.tlsReady!==true||!Number.isSafeInteger(facts.tlsExpiresAt)||facts.tlsExpiresAt<=now+providerLeaseMs)throw new HttpError(409,'domain-tls-not-ready');
+  return {...scope,schemaVersion:2,verifiedAt:now,validUntil:Math.min(now+providerLeaseMs,facts.tlsExpiresAt-30000),nextCheckAt:now+300000,tlsReady:true,tlsExpiresAt:facts.tlsExpiresAt};
+}
 const ttl=24*3600000;
 const verificationLeaseMs=90000,verificationCooldownMs=30000;
 const digest=value=>createHash('sha256').update(value).digest('hex');
@@ -47,6 +54,7 @@ function publicClaim(claim,ctx,now){
       nextCheckAt:claim.attempt?.nextCheckAt>now?new Date(claim.attempt.nextCheckAt).toISOString():null,
       vercelVerified:showProvider?provider?.vercelVerified??null:null,
       dnsConfigured:showProvider?provider?.dnsConfigured??null:null,
+      tlsReady:showProvider?provider?.tlsReady??null:null,
       ownershipRecords:showProvider?provider?.ownershipRecords||[]:[],
       dnsRecords:showProvider?provider?.dnsRecords||[]:[],
       checkedAt:provider?.checkedAt||null
@@ -70,6 +78,7 @@ export async function readCustomDomain(db,uid,options={}){
 export async function customDomainAction(db,uid,input,options={}){
   if(!input||input.action!=='domain'||!['claim','challenge','disconnect','verify'].includes(input.operation)||Object.keys(input).some(k=>!['action','operation','hostname','revision'].includes(k)))throw new HttpError(400,'invalid-domain-action');
   const hostname=normalizeCustomDomain(input.hostname),now=clock(options);
+  if(isControlledTestHost(hostname))await db.runTransaction(tx=>requireSuperAdmin(tx,options.operatorUid||uid));
   if(input.operation==='verify')return verifyCustomDomain(db,uid,hostname,input.revision,options);
   return db.runTransaction(async tx=>{
     const ctx=await context(tx,uid,{eligible:input.operation!=='disconnect',published:input.operation!=='disconnect',now});
@@ -86,9 +95,9 @@ export async function customDomainAction(db,uid,input,options={}){
     if(pointer?.claimId!==customDomainId(hostname))throw new HttpError(409,'domain-pointer-mismatch');
     if(input.operation==='disconnect'&&claim.status==='disconnected')return {domain:publicClaim(claim,ctx,now)};
     currentRevision(claim,input.revision);
-    if(claim.attempt?.expiresAt>now)throw new HttpError(409,'domain-verification-in-progress');
+    if(input.operation!=='disconnect'&&claim.attempt?.expiresAt>now)throw new HttpError(409,'domain-verification-in-progress');
     if(input.operation==='disconnect'){
-      const next={...claim,status:'disconnected',challenge:null,ownershipVerifiedAt:null,failure:null,revision:claim.revision+1,updatedAt:new Date(now).toISOString()};
+      const next={...claim,status:'disconnected',challenge:null,ownershipVerifiedAt:null,failure:null,attempt:null,revalidation:null,revision:claim.revision+1,updatedAt:new Date(now).toISOString()};
       // Keep the global reservation and any provider metadata for safe CD2 cleanup.
       write(tx,next,'domain-disconnected',now);return {domain:publicClaim(next,ctx,now)};
     }
@@ -104,7 +113,7 @@ function canCheckProof(claim,now){
   return ['verification_required','failed','connected'].includes(claim.status)&&claim.challenge&&
     (claim.status==='connected'||claim.challenge.expiresAt>now);
 }
-async function checkProof(claim,resolveTxt){
+export async function checkProof(claim,resolveTxt){
   try{
     const records=await resolveTxt(domainTxtPrefix+'.'+claim.hostname);
     if(!Array.isArray(records)||records.length>50)return 'dns-lookup-failed';
@@ -125,6 +134,7 @@ async function verifyCustomDomain(db,uid,hostname,revision,options){
   const path=claimPath(hostname);
   async function load(tx){
     const now=clock(options);
+    if(isControlledTestHost(hostname))await requireSuperAdmin(tx,options.operatorUid||uid);
     const ctx=await context(tx,uid,{eligible:true,published:true,now});
     const [pointer,claim]=await Promise.all([tx.get(pointerPath(ctx.workspaceId)),tx.get(path)]);
     bound(claim,ctx,uid,hostname);
@@ -179,10 +189,11 @@ async function verifyCustomDomain(db,uid,hostname,revision,options){
       const status=failure?(failure==='txt-not-found'?'txt_required':'verification_failed'):
         providerFailure?'verification_failed':
         !provider.verified?'vercel_ownership_required':
-        !provider.configured?'dns_configuration_required':'provider_verified';
+        !provider.configured?'dns_configuration_required':provider.tlsReady===true?'connected':provider.tlsReady===false?'tls_required':'provider_verified';
       const integration={status,checkedAt,scope:provider?automation.scope:null,vercelVerified:provider?.verified??null,
-        dnsConfigured:provider?.configured??null,ownershipRecords:provider?.ownershipRecords||[],dnsRecords:(provider?.records||[]).map(record=>({...record,name:hostname}))};
-      const next={...claim,status:status==='verification_failed'?'failed':'verification_required',
+        dnsConfigured:provider?.configured??null,tlsReady:provider?.tlsReady??null,ownershipRecords:provider?.ownershipRecords||[],dnsRecords:(provider?.records||[]).map(record=>({...record,name:hostname}))};
+      const next={...claim,status:status==='connected'?'connected':status==='verification_failed'?'failed':'verification_required',
+        provider:status==='connected'?providerLease(provider,automation.scope,now):claim.provider,
         ownershipVerifiedAt,integration,
         failure:failure||providerFailure||(status==='vercel_ownership_required'&&!integration.ownershipRecords.length?'vercel-verification-record-unavailable':null),
         attempt:{token:null,expiresAt:0,nextCheckAt:now+retryAfterMs},
@@ -242,11 +253,12 @@ export async function resolveConnectedCustomDomain(db,hostname,{projectId,teamId
   });
 }
 // Public reads/writes can bind host and publication in the same transaction.
-export async function resolveConnectedCustomDomainTx(tx,hostname,{projectId,teamId,gitBranch,...options}={}){
+export async function resolveConnectedCustomDomainTx(tx,hostname,{projectId,teamId,gitBranch,allowExpiredProvider=false,...options}={}){
   hostname=normalizeCustomDomain(hostname);const now=clock(options);
   if(!projectId||!teamId||!gitBranch)return null;
     const claim=await tx.get(claimPath(hostname));
-    if(!claim||claim.status!=='connected'||!claim.ownershipVerifiedAt||claim.provider?.projectId!==projectId||claim.provider.teamId!==teamId||claim.provider.gitBranch!==gitBranch||!Number.isSafeInteger(claim.provider.validUntil)||claim.provider.validUntil<=now)return null;
+    if(!claim||claim.status!=='connected'||!claim.ownershipVerifiedAt||claim.provider?.projectId!==projectId||claim.provider.teamId!==teamId||claim.provider.gitBranch!==gitBranch||!Number.isSafeInteger(claim.provider.validUntil)||(!allowExpiredProvider&&claim.provider.validUntil<=now))return null;
+    if(!allowExpiredProvider&&claim.provider.schemaVersion===2&&(claim.provider.tlsReady!==true||claim.provider.tlsExpiresAt<=now))return null;
     let ctx;try{ctx=await context(tx,claim.ownerUid,{eligible:true,published:true,now});}catch(error){if([403,404,409].includes(error.status))return null;throw error;}
     bound(claim,ctx,claim.ownerUid,hostname);const pointer=await tx.get(pointerPath(ctx.workspaceId));if(pointer?.claimId!==customDomainId(hostname))return null;
     return {publicationId:ctx.publicationId,publishedUrl:'/p/?id='+ctx.publicationId,workspaceId:ctx.workspaceId,ownerUid:claim.ownerUid};
