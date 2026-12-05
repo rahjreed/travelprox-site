@@ -10,3 +10,5 @@ Existing template identifiers and layouts are retained. Built-in photographs use
 Photo pages identify them as free under the Unsplash License. Images are decorative, not promises of specific itineraries or availability. Existing custom images take precedence. Remote image delivery and rendered appearance require browser verification.
 
 Caribbean legacy `none` background settings are migrated to theme defaults at render time; explicit solid color now uses `solid`. Existing uploaded and selected stock photos are preserved. Back to Default restores both background locations, template photos, overlay color/opacity and positioning. It does not reset text or other brand settings.
+
+Mountain Retreat refinement: separate scenic hero and quiz photographs, forest-toned reset defaults (40% overlay), and legacy missing/none background migration. Existing explicit solid, stock and uploaded backgrounds remain selectable. Image URLs require live visual verification.

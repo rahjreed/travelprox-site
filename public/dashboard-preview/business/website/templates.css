@@ -23,3 +23,9 @@
 .site-preview[data-template="travel-education"] .site-next.has-underlay{padding-block:clamp(64px,10vw,112px)}
 .site-preview[data-template="travel-education"] .site-next.has-underlay>h2,.site-preview[data-template="travel-education"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
 .background-actions{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.background-actions button{min-height:44px}.background-actions #removeBackground{background:#1e293b;color:#f8fafc;border:1px solid #64748b}
+
+/* Mountain Retreat: scenic editorial layout; keep the approved Caribbean styles intact. */
+.site-preview[data-template="personal-brand"] .site-hero.has-underlay{padding-block:clamp(48px,8vw,100px);gap:clamp(24px,4vw,48px)}
+.site-preview[data-template="personal-brand"] .site-next.has-underlay{padding-block:clamp(68px,10vw,116px)}
+.site-preview[data-template="personal-brand"] .site-next.has-underlay>h2,.site-preview[data-template="personal-brand"] .site-next.has-underlay>p{max-width:760px;margin-inline:auto}
+.site-preview[data-template="personal-brand"] .site-learn small,.site-preview[data-template="personal-brand"] .site-story small,.site-preview[data-template="personal-brand"] .site-compare small{color:#315646}
