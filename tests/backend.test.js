@@ -615,3 +615,12 @@ test('Dubai Royale website can be saved and published',async()=>{
  assert.equal((await readMemberState(db,'alice')).website.data.template,'dubai-royale');
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
 });
+
+
+test('Thai Paradise website can be saved and published',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'thai-paradise',brandName:'Thailand Travel',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#123c38',overlayOpacity:'45',backgroundPosition:'center',backgroundApply:'both'};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ assert.equal((await readMemberState(db,'alice')).website.data.template,'thai-paradise');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+});

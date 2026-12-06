@@ -152,3 +152,18 @@
 .site-preview[data-template="dubai-royale"] .site-story .story-media,.site-preview[data-template="dubai-royale"] .story-card{border-radius:12px}
 .site-preview[data-template="dubai-royale"] .site-next.has-underlay{padding-block:clamp(76px,12vw,144px)}
 .site-preview[data-template="dubai-royale"] .site-next.has-underlay>h2,.site-preview[data-template="dubai-royale"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Thai Paradise — tropical coast, jade and gold. */
+.site-preview[data-template="thai-paradise"]{background:#f9fbf5;color:#193f3b}
+.site-preview[data-template="thai-paradise"] .site-hero{padding-block:clamp(68px,11vw,132px);min-height:clamp(380px,50vw,640px)}
+.site-preview[data-template="thai-paradise"] .site-hero h2{font-family:Georgia,serif;font-size:clamp(36px,6vw,76px);letter-spacing:-.035em;text-transform:none;font-weight:500;line-height:1.08}
+.site-preview[data-template="thai-paradise"] .site-top{border-bottom:3px solid #c6a354}
+.site-preview[data-template="thai-paradise"] #learn,.site-preview[data-template="thai-paradise"] .site-compare{background:#f9fbf5}
+.site-preview[data-template="thai-paradise"] .site-story{background:#e4f3e9}
+.site-preview[data-template="thai-paradise"] .layout-video{background:#f5e9d3}
+.site-preview[data-template="thai-paradise"] #learn small,.site-preview[data-template="thai-paradise"] .site-story small,.site-preview[data-template="thai-paradise"] .site-compare small{color:#08776d}
+.site-preview[data-template="thai-paradise"] .site-cards article{background:#fffdf8;border:1px solid #d5e6d9;border-top:3px solid #08776d;border-radius:16px;box-shadow:0 8px 24px #193f3b0b}
+.site-preview[data-template="thai-paradise"] .site-cards article>b{background:#e4f3e9;color:#08776d;border-color:#b8d8c8;border-radius:50%}
+.site-preview[data-template="thai-paradise"] .site-story .story-media,.site-preview[data-template="thai-paradise"] .story-card{border-radius:20px}
+.site-preview[data-template="thai-paradise"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
+.site-preview[data-template="thai-paradise"] .site-next.has-underlay>h2,.site-preview[data-template="thai-paradise"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
