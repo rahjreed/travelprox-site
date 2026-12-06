@@ -624,3 +624,12 @@ test('Thai Paradise website can be saved and published',async()=>{
  assert.equal((await readMemberState(db,'alice')).website.data.template,'thai-paradise');
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
 });
+
+
+test('Pacific Mexico website can be saved and published',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'pacific-mexico',brandName:'Puerto Vallarta Travel',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#163d4d',overlayOpacity:'45',backgroundPosition:'center',backgroundApply:'both'};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ assert.equal((await readMemberState(db,'alice')).website.data.template,'pacific-mexico');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+});

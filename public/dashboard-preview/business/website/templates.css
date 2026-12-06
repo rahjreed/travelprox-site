@@ -167,3 +167,19 @@
 .site-preview[data-template="thai-paradise"] .site-story .story-media,.site-preview[data-template="thai-paradise"] .story-card{border-radius:20px}
 .site-preview[data-template="thai-paradise"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
 .site-preview[data-template="thai-paradise"] .site-next.has-underlay>h2,.site-preview[data-template="thai-paradise"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Pacific Mexico — Puerto Vallarta coastal warmth. */
+.site-preview[data-template="pacific-mexico"]{background:#fffaf2;color:#233e47}
+.site-preview[data-template="pacific-mexico"] .site-hero{padding-block:clamp(68px,11vw,132px);min-height:clamp(380px,50vw,640px)}
+.site-preview[data-template="pacific-mexico"] .site-hero h2{font-family:Georgia,serif;font-size:clamp(36px,6vw,76px);letter-spacing:-.035em;text-transform:none;font-weight:500;line-height:1.08}
+.site-preview[data-template="pacific-mexico"] .site-top{border-bottom:3px solid #bf633f}
+.site-preview[data-template="pacific-mexico"] #learn,.site-preview[data-template="pacific-mexico"] .site-compare{background:#fffaf2}
+.site-preview[data-template="pacific-mexico"] .site-story{background:#f5e6ce}
+.site-preview[data-template="pacific-mexico"] .layout-video{background:#e5f1f0}
+.site-preview[data-template="pacific-mexico"] #learn small,.site-preview[data-template="pacific-mexico"] .site-story small,.site-preview[data-template="pacific-mexico"] .site-compare small{color:#984b30}
+.site-preview[data-template="pacific-mexico"] .site-cards article{background:#fffdf8;border:1px solid #e6d5c1;border-top:3px solid #bf633f;border-radius:16px;box-shadow:0 8px 24px #233e470b}
+.site-preview[data-template="pacific-mexico"] .site-cards article:nth-child(2){border-top-color:#167e92}.site-preview[data-template="pacific-mexico"] .site-cards article:nth-child(3){border-top-color:#dba852}
+.site-preview[data-template="pacific-mexico"] .site-cards article>b{background:#f5e6ce;color:#984b30;border-color:#e5c7ad;border-radius:50%}
+.site-preview[data-template="pacific-mexico"] .site-story .story-media,.site-preview[data-template="pacific-mexico"] .story-card{border-radius:20px}
+.site-preview[data-template="pacific-mexico"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
+.site-preview[data-template="pacific-mexico"] .site-next.has-underlay>h2,.site-preview[data-template="pacific-mexico"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
