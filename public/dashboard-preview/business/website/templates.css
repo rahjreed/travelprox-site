@@ -37,3 +37,14 @@
 .site-preview[data-template="travel-entrepreneur"] .site-learn small,.site-preview[data-template="travel-entrepreneur"] .site-story small,.site-preview[data-template="travel-entrepreneur"] .site-compare small{color:#713d78}
 .site-preview[data-template="travel-entrepreneur"] .site-cards article{border-radius:18px;border-top:3px solid #a65b88}
 .site-preview[data-template="travel-entrepreneur"] .site-story .story-media{border-radius:20px}
+
+/* Ocean Voyage: maritime editorial style, scoped to the cruise template. */
+.site-preview[data-template="luxury-escape"] .site-hero.has-underlay{padding-block:clamp(64px,10vw,128px);min-height:clamp(370px,49vw,640px)}
+.site-preview[data-template="luxury-escape"] .site-hero.has-underlay h2{font-size:clamp(36px,6vw,76px);text-transform:none;font-weight:400;letter-spacing:-.035em}
+.site-preview[data-template="luxury-escape"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
+.site-preview[data-template="luxury-escape"] .site-next.has-underlay>h2,.site-preview[data-template="luxury-escape"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+.site-preview[data-template="luxury-escape"] .site-learn small,.site-preview[data-template="luxury-escape"] .site-story small,.site-preview[data-template="luxury-escape"] .site-compare small{color:#1c4671}
+.site-preview[data-template="luxury-escape"] .site-story .story-media{border-radius:12px}
+.site-preview[data-template="luxury-escape"] .site-cards article{border-top:1px solid #ad9566;padding-block:24px}
+.site-preview[data-template="luxury-escape"] .site-cards article>b{display:inline-grid;color:#1c4671;background:#e9eff5;border:1px solid #c8d7e4;border-radius:50%}
+.site-preview[data-template="luxury-escape"] .layout-video{background:#e8edf3}

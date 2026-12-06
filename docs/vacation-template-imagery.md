@@ -5,7 +5,7 @@ Existing template identifiers and layouts are retained. Built-in photographs use
 - Caribbean Escape: [tropical resort photograph](https://images.unsplash.com/photo-1540541338287-41700207dee6) and [beach at sunset](https://images.unsplash.com/photo-1507525428034-b723cf961d3e). These are illustrative travel scenes, not verified Caribbean properties.
 - Mountain Retreat: [Ryan Stone — Lake Louise](https://unsplash.com/photos/bXGUdxFeQUQ)
 - Theme Park Adventure: [Branden Skeli — amusement park](https://unsplash.com/photos/1e-_0Qqp2qg) and [Nathan Dumlao — roller coaster](https://unsplash.com/photos/h61o0gEWJfI), both listed as free under the Unsplash License.
-- Ocean Voyage: [Wolfgang Hasselmann — cruise ship](https://unsplash.com/photos/fjkNbUr0bkg); [Ethan Nguyen — deck at sunset](https://unsplash.com/photos/z0ZPPqGVEIU)
+- Ocean Voyage: [Michael J. Vega — aerial cruise ship](https://unsplash.com/photos/an-aerial-view-of-a-cruise-ship-in-the-ocean-afGavfBCB_8) and [Ethan Nguyen — cruise deck at golden hour](https://unsplash.com/photos/cruise-ship-deck-at-golden-hour-z0ZPPqGVEIU), both listed as free under the Unsplash License. CDN image identifiers were obtained from the source pages; live image delivery is not yet verified.
 
 Photo pages identify them as free under the Unsplash License. Images are decorative, not promises of specific itineraries or availability. Existing custom images take precedence. Remote image delivery and rendered appearance require browser verification.
 
@@ -14,3 +14,5 @@ Caribbean legacy `none` background settings are migrated to theme defaults at re
 Mountain Retreat refinement: separate scenic hero and quiz photographs, forest-toned reset defaults (40% overlay), and legacy missing/none background migration. Existing explicit solid, stock and uploaded backgrounds remain selectable. Image URLs require live visual verification.
 
 Theme Park refinement: distinct hero and supporting photographs, 50% deep indigo overlay on reset, and legacy missing/none background migration for this template. Existing explicit solid, stock and uploaded backgrounds remain available. Source photo pages were checked; CDN delivery and browser appearance remain unverified.
+
+Ocean Voyage refinement: distinct aerial ship and sunset deck photography, deep maritime navy 45% overlay on reset, legacy missing/none background migration, scoped editorial typography and nautical icon styling. Existing explicit solid, selected stock and uploaded images remain supported.
