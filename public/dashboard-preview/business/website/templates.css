@@ -76,3 +76,18 @@
 .site-preview[data-template="vegas-nights"] .site-story .story-media,.site-preview[data-template="vegas-nights"] .story-card{border-radius:16px}
 .site-preview[data-template="vegas-nights"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
 .site-preview[data-template="vegas-nights"] .site-next.has-underlay>h2,.site-preview[data-template="vegas-nights"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* African Horizons — warm safari-inspired editorial design. */
+.site-preview[data-template="african-horizons"]{background:#faf6ed;color:#352c22}
+.site-preview[data-template="african-horizons"] .site-hero{padding-block:clamp(64px,10vw,128px);min-height:clamp(365px,49vw,640px)}
+.site-preview[data-template="african-horizons"] .site-hero h2{font-family:Georgia,serif;font-size:clamp(36px,6vw,76px);letter-spacing:-.035em;text-transform:none;font-weight:500;line-height:1.08}
+.site-preview[data-template="african-horizons"] .site-top{border-bottom:1px solid #b18a54}
+.site-preview[data-template="african-horizons"] .site-learn,.site-preview[data-template="african-horizons"] .site-compare{background:#faf6ed}
+.site-preview[data-template="african-horizons"] .site-story{background:#eee2ca}
+.site-preview[data-template="african-horizons"] .layout-video{background:#e8e6d5}
+.site-preview[data-template="african-horizons"] .site-learn small,.site-preview[data-template="african-horizons"] .site-story small,.site-preview[data-template="african-horizons"] .site-compare small{color:#78502c}
+.site-preview[data-template="african-horizons"] .site-cards article{background:#fffdf7;border:1px solid #dfd3bc;border-top:3px solid #8b5e35;border-radius:14px}
+.site-preview[data-template="african-horizons"] .site-cards article>b{background:#f2e7d0;color:#78502c;border-color:#d9c6a2;border-radius:50%}
+.site-preview[data-template="african-horizons"] .site-story .story-media,.site-preview[data-template="african-horizons"] .story-card{border-radius:16px}
+.site-preview[data-template="african-horizons"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
+.site-preview[data-template="african-horizons"] .site-next.has-underlay>h2,.site-preview[data-template="african-horizons"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}

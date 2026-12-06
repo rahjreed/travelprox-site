@@ -570,3 +570,12 @@ test('Vegas Nights website can be saved and published',async()=>{
  assert.equal((await readMemberState(db,'alice')).website.data.template,'vegas-nights');
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
 });
+
+
+test('African Horizons website can be saved and published',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'african-horizons',brandName:'Safari Travel',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#352518',overlayOpacity:'45',backgroundPosition:'center',backgroundApply:'both'};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ assert.equal((await readMemberState(db,'alice')).website.data.template,'african-horizons');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+});
