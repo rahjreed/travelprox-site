@@ -117,7 +117,7 @@ export class Game {
     this.events.push(item==='o'?'drink':'nut');
     if(item==='o') {
       this.power=POWER_TICKS; this.combo=0; this.signalReverse();
-      for(const b of this.bosses) b.scared=this.power>0 && b.state!=='returning';
+      for(const b of this.bosses) b.scared=this.power>0 && b.state!=='returning' && b.state!=='held';
     }
   }
   clocks() {
@@ -129,7 +129,9 @@ export class Game {
   }
   bossDirection(b,tile) {
     if(b.state==='returning' && index(tile)===index(BASE)) {
-      b.state='exiting'; b.scared=false;
+      b.scared=false;
+      if(this.power>0) {b.state='held';return null;}
+      b.state='exiting';
     }
     if(b.state==='exiting' && index(tile)===index(GATE)) b.state='active';
     const inHouse=b.state!=='active';
@@ -149,6 +151,10 @@ export class Game {
     return options.sort((a,c)=>squared(a.next,target)-squared(c.next,target))[0].dir;
   }
   moveBoss(b) {
+    if(b.state==='held') {
+      if(this.power>0) return;
+      b.state='exiting';b.scared=false;
+    }
     if(b.state==='waiting') {
       if(this.age<b.release || (this.eaten<b.dots && this.age<b.release+240)) return;
       b.state='exiting';

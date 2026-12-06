@@ -104,11 +104,33 @@ test('release, captures and uncapturable return to the resort',()=>{
     assert.equal(g.score-old,[200,400,800,1600][id]);assert.equal(b.state,'returning');
     g.contact(b);assert.equal(g.lives,3);
     let home=false;
-    for(let i=0;i<1200&&b.state!=='active';i++){
+    for(let i=0;i<1200&&b.state!=='held';i++){
       g.moveBoss(b);if(index(tileOf(b))===index(BASE))home=true;
     }
-    assert.ok(home);assert.equal(b.state,'active');assert.ok(!b.scared);
+    assert.ok(home);assert.equal(b.state,'held');assert.ok(!b.scared);
   }
+});
+test('captured bosses remain in the holding tank until all drink power expires',()=>{
+  const g=play(),b=g.bosses[0];
+  g.power=10*HZ;
+  Object.assign(b,BASE,{state:'returning',scared:false,reverse:false});
+  g.moveBoss(b);
+  assert.equal(b.state,'held');
+  const position={x:b.x,y:b.y,distance:b.distance};
+  for(let i=0;i<120;i++){g.clocks();g.moveBoss(b);}
+  assert.equal(b.state,'held');
+  assert.deepEqual({x:b.x,y:b.y,distance:b.distance},position);
+  Object.assign(g.player,{x:1,y:1});g.collect();
+  assert.equal(g.power,10*HZ);assert.equal(b.scared,false);
+  for(let i=0;i<10*HZ-1;i++){g.clocks();g.moveBoss(b);}
+  assert.equal(b.state,'held');
+  g.clocks();g.moveBoss(b);
+  assert.equal(b.state,'exiting');assert.equal(b.scared,false);
+  for(let i=0;i<1200&&b.state!=='active';i++)g.moveBoss(b);
+  assert.equal(b.state,'active');
+  // If the drink expires before a captured boss gets home, it may exit normally.
+  Object.assign(b,BASE,{state:'returning',scared:false});
+  g.moveBoss(b);assert.equal(b.state,'exiting');
 });
 test('collisions, life restart, game over, level clear and pause',()=>{
   const g=play(),p=g.player;
