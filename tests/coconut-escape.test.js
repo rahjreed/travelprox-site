@@ -172,10 +172,10 @@ test('fruit milestones, points, timeout, optional pickup and level reset',()=>{
   const fruit=g.fruit;g.resetActors();assert.equal(g.fruit,fruit);assert.equal(g.fruitMilestones,1);
 });
 
-test('thirteen vacation destinations rotate independently of the four unchanged mazes',()=>{
+test('fourteen vacation destinations rotate independently of the four unchanged mazes',()=>{
   const g=play();
-  assert.deepEqual(DESTINATIONS,['Aruba','Jamaica','Bermuda','Bahama','Key Largo','Montego','Kokomo','Florida Keys','Sunset Key','Coral Cove','Palm Panic','Resort Run','Midnight Marina']);
-  for(let level=1;level<=27;level++){
+  assert.deepEqual(DESTINATIONS,['Aruba','Jamaica','Bermuda','Bahama','Key Largo','Montego','Kokomo','Florida Keys','Sunset Key','Coral Cove','Palm Panic','Resort Run','Cruise Craze','Midnight Marina']);
+  for(let level=1;level<=29;level++){
     g.level=level;g.loadLevel();
     assert.equal(g.destination,DESTINATIONS[(level-1)%DESTINATIONS.length]);
     assert.equal(g.layout,LEVELS[(level-1)%4]);
