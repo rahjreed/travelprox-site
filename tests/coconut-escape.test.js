@@ -41,8 +41,8 @@ test('all levels share the same pace, opening schedule, releases and power durat
   for(const level of [1,2,5,21]) {
     g.level=level;
     g.loadLevel();
-    assert.deepEqual(g.waves,[7,20,7,20,5,20,5,Infinity].map(s=>s*HZ));
-    assert.deepEqual(g.bosses.map(({release,dots})=>[release,dots]),[[0,0],[85,0],[220,18],[385,42]]);
+    assert.deepEqual(g.waves,[12,10,12,10,12,10,12,10].map(s=>s*HZ));
+    assert.deepEqual(g.bosses.map(({release,dots})=>[release,dots]),[[0,0],[360,0],[720,18],[1080,42]]);
     g.movePlayer();
     assert.ok(Math.abs(g.player.distance*HZ-5.8)<1e-7);
     for(const items of [g.items,new Map([[index({x:1,y:1}),'o']])]) {
@@ -50,13 +50,13 @@ test('all levels share the same pace, opening schedule, releases and power durat
       for(const b of g.bosses) {
         Object.assign(b,{x:5.4,y:3,dir:'right',state:'active',distance:0});
         g.moveBoss(b);
-        assert.ok(Math.abs(b.distance*HZ-7.25*.42)<1e-7);
+        assert.ok(Math.abs(b.distance*HZ-7.25*.336)<1e-7);
         Object.assign(b,{x:.2,y:TUNNEL,dir:'right',distance:0});
         g.moveBoss(b);
-        assert.ok(Math.abs(b.distance*HZ-7.25*.224)<1e-7);
+        assert.ok(Math.abs(b.distance*HZ-7.25*.1792)<1e-7);
         Object.assign(b,{x:5.4,y:3,dir:'right',distance:0,scared:true});
         g.moveBoss(b);
-        assert.ok(Math.abs(b.distance*HZ-7.25*.28)<1e-7);
+        assert.ok(Math.abs(b.distance*HZ-7.25*.224)<1e-7);
         b.scared=false;
       }
     }

@@ -34,7 +34,7 @@
             <div><small>Lives</small><span class="life"><canvas width="16" height="20" id="head" aria-hidden="true"></canvas><strong id="lives">3</strong></span></div>
           </div>
           <div class="screen" id="surface">
-            <canvas width="368" height="368" id="maze" tabindex="0" aria-label="Sunset Key maze. Use arrows, WASD, swipe or the arcade joystick to turn."></canvas>
+            <canvas width="368" height="368" id="maze" tabindex="0" aria-label="Sunset Key maze. Use arrows, WASD, swipe or the arcade touch pad to turn."></canvas>
             <div class="titles" id="titles"><div class="island"><i></i> SUNSET KEY <i></i></div>
               <div class="logo" aria-label="Coconut Escape"><span>COCONUT</span><span>ESCAPE</span></div>
             </div>
@@ -43,11 +43,13 @@
           </div>
           <div class="deck"><div class="readout"><span></span><output id="status">Ready to play</output></div>
             <div class="deck-tools"><button id="restart" type="button" hidden>Restart</button> <button id="pause" type="button" disabled>Pause</button></div></div>
-          <div class="stick-deck" id="stickDeck" hidden>
-            <div class="stick-caption"><b>ARCADE STICK</b><span>Drag to steer · release to center</span></div>
-            <div class="stick" id="stick" role="group" aria-label="Four-direction arcade joystick">
-              <span class="stick-arrow up" aria-hidden="true">▲</span><span class="stick-arrow down" aria-hidden="true">▼</span><span class="stick-arrow left" aria-hidden="true">◀</span><span class="stick-arrow right" aria-hidden="true">▶</span>
-              <span class="stick-socket" aria-hidden="true"></span><svg class="stick-shaft" viewBox="0 0 140 116" aria-hidden="true"><line id="stickShaft" x1="70" y1="78" x2="70" y2="43" stroke="#b9c1cd" stroke-width="12" stroke-linecap="round"/></svg><span class="stick-ball" id="stickBall" aria-hidden="true"></span>
+          <div class="pad-deck" id="padDeck" hidden>
+            <div class="pad-caption"><b>ARCADE PAD</b><span>Tap a slice or swipe</span></div>
+            <div class="arcade-pad" id="arcadePad" role="group" aria-label="Four-direction arcade touch pad">
+              <button type="button" data-direction="up" aria-label="Move up">▲</button>
+              <button type="button" data-direction="right" aria-label="Move right">▶</button>
+              <button type="button" data-direction="down" aria-label="Move down">▼</button>
+              <button type="button" data-direction="left" aria-label="Move left">◀</button>
             </div>
           </div>
         </section>
@@ -66,7 +68,7 @@
           </ul></section>
         </aside>
       </div>
-      <footer><span class="keyboard"><kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd> Move <i>·</i> <kbd>Space</kbd> Pause</span><span class="swipe">Drag the arcade stick or swipe the maze to turn.</span><span>High scores saved on this device.</span></footer>
+      <footer><span class="keyboard"><kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd> Move <i>·</i> <kbd>Space</kbd> Pause</span><span class="swipe">Tap or swipe the arcade pad. Maze swipes also work.</span><span>High scores saved on this device.</span></footer>
     </main>
   </div>
 </body>

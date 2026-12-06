@@ -8,8 +8,8 @@ const HOME_DISTANCE = distancesFrom(BASE);
 const EXIT_DISTANCE = distancesFrom(GATE);
 export const ROLES = ['Manager','Supervisor','Executive','Director'];
 const CORNERS = [{x:23,y:-2},{x:-1,y:-2},{x:23,y:24},{x:-1,y:24}];
-const WAVES = Object.freeze([7,20,7,20,5,20,5,Infinity].map(s=>s*HZ));
-const RATES = Object.freeze({player:.8,powered:.9,boss:.42,scared:.28,tunnel:.224,scaredTunnel:.224});
+const WAVES = Object.freeze([12,10,12,10,12,10,12,10].map(s=>s*HZ));
+const RATES = Object.freeze({player:.8,powered:.9,boss:.336,scared:.224,tunnel:.1792,scaredTunnel:.1792});
 const POWER_TICKS = 10 * HZ;
 export const POWER_WARNING_TICKS = 3 * HZ;
 export function targetFor(id, player, manager, boss, scatter) {
@@ -62,7 +62,7 @@ export class Game {
     this.player={...actor(SPAWN,'left'),want:null,align:null,delay:0};
     this.bosses=[GATE,{x:11,y:11},{x:10,y:11},{x:12,y:11}].map((pos,id)=>({
       ...actor(pos,'left'),id,state:id===0?'active':'waiting',reverse:false,scared:false,
-      release:[0,85,220,385][id],dots:[0,0,18,42][id],
+      release:[0,360,720,1080][id],dots:[0,0,18,42][id],
     }));
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=WAVES;
@@ -124,7 +124,7 @@ export class Game {
     if(this.power>0) {
       if(--this.power===0) for(const b of this.bosses) b.scared=false;
     } else if(++this.waveTime>=this.waves[this.wave]) {
-      this.waveTime=0; this.wave++; this.signalReverse();
+      this.waveTime=0; this.wave=(this.wave+1)%this.waves.length; this.signalReverse();
     }
   }
   bossDirection(b,tile) {

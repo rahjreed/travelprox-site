@@ -33,13 +33,19 @@ footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:w
 
 /* Isolated arcade controls. */
 .start-select{margin:0 0 12px;max-width:100%}.start-select .choices button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px}.start-select .choices canvas{width:62px}.start-select h2{margin-bottom:8px}
-.stick-deck{display:none}
+
+.pad-deck{display:none}
 @media (pointer:coarse),(max-width:720px){
-.stick-deck{display:flex;align-items:center;justify-content:center;gap:14px;margin:5px 0 2px;padding:5px 8px 3px;border:1px solid #555c70;border-radius:7px;background:linear-gradient(150deg,#30374a,#1b2031);box-shadow:inset 0 1px #8a91a333}
-.stick-caption{display:grid;gap:5px;max-width:110px}.stick-caption b{font:10px/1.5 var(--pixel);color:var(--mint)}.stick-caption span{font-size:10px;color:var(--dim)}
-.stick{position:relative;flex:0 0 140px;width:140px;height:116px;touch-action:none;user-select:none;border-radius:50%;background:radial-gradient(ellipse at center,#222a3b 0 49%,#101421 50% 66%,transparent 67%);cursor:grab}
-.stick:active{cursor:grabbing}.stick-arrow{position:absolute;color:#7dc8b9;font-size:11px;line-height:1}.stick-arrow.up{top:3px;left:50%;transform:translateX(-50%)}.stick-arrow.down{bottom:3px;left:50%;transform:translateX(-50%)}.stick-arrow.left{left:7px;top:49%}.stick-arrow.right{right:7px;top:49%}
-.stick-socket{position:absolute;left:50%;top:78px;width:66px;height:33px;transform:translate(-50%,-50%);border:3px solid #606a79;border-radius:50%;background:#080c15;box-shadow:0 3px 4px #0008}
-.stick-shaft{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.stick-ball{position:absolute;left:50%;top:43px;width:49px;height:49px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 34% 25%,#ffc2b7 0%,#f96463 17%,#e33143 46%,#a51630 80%);border:1px solid #ff8a87;box-shadow:0 3px 5px #090c16aa;pointer-events:none}
+.pad-deck{display:flex;align-items:center;justify-content:center;gap:16px;margin:5px 0 2px;padding:7px 8px;border:1px solid #555c70;border-radius:7px;background:linear-gradient(150deg,#30374a,#1b2031);box-shadow:inset 0 1px #8a91a333}
+.pad-caption{display:grid;gap:5px;max-width:100px}.pad-caption b{font:10px/1.5 var(--pixel);color:var(--mint)}.pad-caption span{font-size:11px;color:var(--dim)}
+.arcade-pad{position:relative;width:156px;height:156px;flex:0 0 156px;border-radius:50%;overflow:hidden;touch-action:none;user-select:none;background:#101421;border:3px solid #76828d;box-shadow:0 4px 0 #090c16,inset 0 0 8px #000}
+.arcade-pad button{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:#344c56;color:#adf4dd;font-size:28px;font-weight:bold;padding:0;touch-action:none}
+.arcade-pad button[data-direction=up]{clip-path:polygon(0 0,100% 0,50% 49%);padding-bottom:94px}
+.arcade-pad button[data-direction=right]{clip-path:polygon(100% 0,100% 100%,51% 50%);padding-left:94px}
+.arcade-pad button[data-direction=down]{clip-path:polygon(0 100%,100% 100%,50% 51%);padding-top:94px}
+.arcade-pad button[data-direction=left]{clip-path:polygon(0 0,49% 50%,0 100%);padding-right:94px}
+.arcade-pad[data-active=up] button[data-direction=up],.arcade-pad[data-active=right] button[data-direction=right],.arcade-pad[data-active=down] button[data-direction=down],.arcade-pad[data-active=left] button[data-direction=left]{background:#fbbf24;color:#172333}
+.arcade-pad button:focus-visible{background:#528176;outline:none}
+.arcade-pad:after{content:'';position:absolute;width:18px;height:18px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#101421;border:2px solid #76828d;pointer-events:none}
 .playing .mast{margin:7px 1px 8px}.playing .topbar{height:39px}.playing aside,.playing footer{display:none}
 }
