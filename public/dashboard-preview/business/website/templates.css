@@ -48,3 +48,16 @@
 .site-preview[data-template="luxury-escape"] .site-cards article{border-top:1px solid #ad9566;padding-block:24px}
 .site-preview[data-template="luxury-escape"] .site-cards article>b{display:inline-grid;color:#1c4671;background:#e9eff5;border:1px solid #c8d7e4;border-radius:50%}
 .site-preview[data-template="luxury-escape"] .layout-video{background:#e8edf3}
+
+/* Metropolitan Escape — New York editorial city style. */
+.site-preview[data-template="metropolitan-escape"]{background:#f7f8fa;color:#182335}
+.site-preview[data-template="metropolitan-escape"] .site-hero{padding-block:clamp(64px,10vw,128px);min-height:clamp(360px,48vw,620px)}
+.site-preview[data-template="metropolitan-escape"] .site-hero h2{font-size:clamp(36px,6vw,76px);letter-spacing:-.055em;text-transform:none;font-weight:850;line-height:1.04}
+.site-preview[data-template="metropolitan-escape"] .site-top{border-bottom:1px solid #b9c4d3}
+.site-preview[data-template="metropolitan-escape"] .site-learn{background:#f8fafc}
+.site-preview[data-template="metropolitan-escape"] .site-story,.site-preview[data-template="metropolitan-escape"] .layout-video{background:#e9eef4}
+.site-preview[data-template="metropolitan-escape"] .site-learn small,.site-preview[data-template="metropolitan-escape"] .site-story small,.site-preview[data-template="metropolitan-escape"] .site-compare small{color:#344c68}
+.site-preview[data-template="metropolitan-escape"] .site-cards article{background:white;border-radius:10px;border-top:3px solid #344c68;box-shadow:0 8px 24px #1823350a}
+.site-preview[data-template="metropolitan-escape"] .story-media,.site-preview[data-template="metropolitan-escape"] .story-card{border-radius:12px}
+.site-preview[data-template="metropolitan-escape"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
+.site-preview[data-template="metropolitan-escape"] .site-next.has-underlay>h2,.site-preview[data-template="metropolitan-escape"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}

@@ -16,3 +16,5 @@ Mountain Retreat refinement: separate scenic hero and quiz photographs, forest-t
 Theme Park refinement: distinct hero and supporting photographs, 50% deep indigo overlay on reset, and legacy missing/none background migration for this template. Existing explicit solid, stock and uploaded backgrounds remain available. Source photo pages were checked; CDN delivery and browser appearance remain unverified.
 
 Ocean Voyage refinement: distinct aerial ship and sunset deck photography, deep maritime navy 45% overlay on reset, legacy missing/none background migration, scoped editorial typography and nautical icon styling. Existing explicit solid, selected stock and uploaded images remain supported.
+
+Metropolitan Escape: New York City images (Unsplash CDN identifiers `1519501025264-65ba15a82390` and `1485871981521-5b1fd3805eee`), 50% midnight-blue overlay, skyline/compass/ticket icons, separate default hero and quiz imagery. Source attribution, actual photo content and delivery require verification. Five selectable templates now supported by the editor, public renderer and server allowlist; remaining six are not yet selectable.

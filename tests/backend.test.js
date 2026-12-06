@@ -551,3 +551,13 @@ test('manual recording confirmation advances itinerary without creating verified
   assert.ok(!(await journey(db,'bob')).completed.record);
   const ledger=db.docs.get('workspaces/'+a+'/state/accomplishments');assert.ok(!ledger.achievements.record);
 });
+
+
+test('Metropolitan Escape website can be saved and published; unknown template is rejected',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'metropolitan-escape',brandName:'City Travel',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#111c30',overlayOpacity:'50',backgroundPosition:'center',backgroundApply:'both'};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ const state=await readMemberState(db,'alice');assert.equal(state.website.data.template,'metropolitan-escape');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+ await assert.rejects(()=>saveMemberState(db,'alice',{resource:'website',data:{...site,template:'unknown-template'},revision:1}),e=>e.status===400);
+});
