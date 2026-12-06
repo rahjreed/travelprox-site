@@ -588,3 +588,12 @@ test('China Discovery website can be saved and published',async()=>{
  assert.equal((await readMemberState(db,'alice')).website.data.template,'china-discovery');
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
 });
+
+
+test('Aqua Adventure website can be saved and published',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'aqua-adventure',brandName:'Water Park Travel',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#064454',overlayOpacity:'45',backgroundPosition:'center',backgroundApply:'both'};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ assert.equal((await readMemberState(db,'alice')).website.data.template,'aqua-adventure');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+});

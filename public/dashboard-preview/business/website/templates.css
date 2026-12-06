@@ -106,3 +106,19 @@
 .site-preview[data-template="china-discovery"] .site-story .story-media,.site-preview[data-template="china-discovery"] .story-card{border-radius:12px}
 .site-preview[data-template="china-discovery"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
 .site-preview[data-template="china-discovery"] .site-next.has-underlay>h2,.site-preview[data-template="china-discovery"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Aqua Adventure — bright aquatic resort recreation. */
+.site-preview[data-template="aqua-adventure"]{background:#f5fcfd;color:#123e49}
+.site-preview[data-template="aqua-adventure"] .site-hero{padding-block:clamp(64px,10vw,128px);min-height:clamp(365px,49vw,640px)}
+.site-preview[data-template="aqua-adventure"] .site-hero h2{font-family:inherit;font-size:clamp(36px,6vw,76px);letter-spacing:-.045em;text-transform:none;font-weight:850;line-height:1.04}
+.site-preview[data-template="aqua-adventure"] .site-top{border-bottom:3px solid #ff785c}
+.site-preview[data-template="aqua-adventure"] #learn,.site-preview[data-template="aqua-adventure"] .site-compare{background:#f5fcfd}
+.site-preview[data-template="aqua-adventure"] .site-story{background:#dff6f9}
+.site-preview[data-template="aqua-adventure"] .layout-video{background:#fff0dd}
+.site-preview[data-template="aqua-adventure"] #learn small,.site-preview[data-template="aqua-adventure"] .site-story small,.site-preview[data-template="aqua-adventure"] .site-compare small{color:#096b7d}
+.site-preview[data-template="aqua-adventure"] .site-cards article{background:#fff;border:1px solid #d1eef2;border-top:4px solid #087e91;border-radius:18px;box-shadow:0 8px 24px #087e9110}
+.site-preview[data-template="aqua-adventure"] .site-cards article:nth-child(2){border-top-color:#ff785c}.site-preview[data-template="aqua-adventure"] .site-cards article:nth-child(3){border-top-color:#f4c84e}
+.site-preview[data-template="aqua-adventure"] .site-cards article>b{background:#e2f8fb;color:#096b7d;border-color:#bce9ee;border-radius:50%}
+.site-preview[data-template="aqua-adventure"] .site-story .story-media,.site-preview[data-template="aqua-adventure"] .story-card{border-radius:22px}
+.site-preview[data-template="aqua-adventure"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
+.site-preview[data-template="aqua-adventure"] .site-next.has-underlay>h2,.site-preview[data-template="aqua-adventure"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
