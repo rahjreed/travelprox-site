@@ -61,7 +61,9 @@ function update() {
   $('restart').hidden=!paused;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
   const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:matchMedia('(pointer:coarse)').matches?'Tap or swipe the pad':'Arrows or WASD to steer',clear:'Next: new island',death:'Caught by a boss'};
-  setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.fruit?'Fruit +'+game.fruit.points+' · '+game.items.size+' left':game.items.size+' left'));
+  setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
+  const notice=$('fruitNotice');notice.hidden=!game.fruit||title||over;
+  if(game.fruit)setText(notice,game.fruit.name+' +'+game.fruit.points+' · below the boss house · '+Math.ceil(game.fruit.ticks/HZ)+'s');
 }
 function resetClock(){lastTime=null;debt=0;dirty=true;}
 function pause() {game.pause();audio.stop();resetClock();update();}

@@ -23,7 +23,7 @@ for(const file of arcadeFiles)await cp(arcadeSource+'/'+file,arcadeTarget+'/'+fi
 let arcade=await readFile(arcadeTarget+'/index.html','utf8');
 arcade=arcade.replace('<title>Coconut Escape | Travel Studio Arcade</title>','<title>Coconut Escape Arcade</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script type="module" src="./pwa.js"></script>');
 arcade=arcade.replace(/<a class="back"[^>]*>[\s\S]*?<\/a>/,'<span class="back">TPX ARCADE · DEMO</span>');
-arcade=arcade.replace('<div class="sound-tools">','<div class="sound-tools"><button id="installArcade" type="button" hidden>Install</button>');
+arcade=arcade.replace('<div class="sound-tools">','<div class="sound-tools"><button id="installArcade" type="button" hidden>Install</button><button id="updateArcade" type="button" hidden>Update</button>');
 await writeFile(arcadeTarget+'/index.html',arcade);
 for(const file of ['manifest.webmanifest','icon.svg','pwa.js','sw.js'])await cp('public/arcade-pwa/'+file,arcadeTarget+'/'+file);
 const {deflateSync}=await import('node:zlib');

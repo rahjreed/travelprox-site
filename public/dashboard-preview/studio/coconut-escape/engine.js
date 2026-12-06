@@ -81,7 +81,6 @@ export class Game {
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=WAVES;
     this.seed=1979; this.popup=null; this.captureFreeze=0; this.events=[];
-    this.fruit=null;
   }
   get powerExpiring() { return this.power>0 && this.power<=POWER_WARNING_TICKS; }
   input(dir) {
@@ -150,6 +149,7 @@ export class Game {
     if(!this.fruit&&this.fruitPending>0){
       this.fruitPending--;
       this.fruit={...FRUIT_TILE,...FRUITS[Math.min(this.level-1,FRUITS.length-1)],ticks:FRUIT_TICKS};
+      this.events.push('fruitSpawn');
     }
   }
   clocks() {

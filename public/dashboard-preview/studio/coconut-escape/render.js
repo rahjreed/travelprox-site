@@ -54,8 +54,9 @@ export function createRenderer(canvas) {
     }
     if(game.fruit){
       const f=game.fruit,x=center(f.x),y=center(f.y);
-      c.fillStyle='#423043';c.fillRect(x-7,y-7,14,14);
-      if(f.ticks>180||Math.floor(f.ticks/10)%2===0)fruit(c,x,y,f.kind);
+      c.fillStyle='#423043';c.fillRect(x-8,y-8,16,16);
+      c.strokeStyle=f.ticks<=180&&Math.floor(f.ticks/10)%2===0?'#ff896e':'#ffe6a3';c.lineWidth=1;c.strokeRect(x-7.5,y-7.5,15,15);
+      fruit(c,x,y,f.kind);
     }
     function drawActor(a,options) {
       const px=center(a.x),py=center(a.y),frame=Math.floor(a.distance*2.6);

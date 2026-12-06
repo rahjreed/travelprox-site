@@ -169,5 +169,5 @@ test('fruit milestones, points, timeout, optional pickup and level reset',()=>{
   assert.equal(g.fruit,null);assert.equal(g.fruitMilestones,2);
   g.level=2;g.loadLevel();assert.equal(g.fruitMilestones,0);g.coconuts=Math.ceil(g.totalCoconuts*.30);g.updateFruit();assert.equal(g.fruit.kind,'strawberry');assert.equal(g.fruit.points,300);
   g.level=3;g.loadLevel();g.coconuts=Math.ceil(g.totalCoconuts*.30);g.updateFruit();assert.equal(g.fruit.kind,'peach');assert.equal(g.fruit.points,500);
-  g.resetActors();g.updateFruit();assert.equal(g.fruit,null);assert.equal(g.fruitMilestones,1);
+  const fruit=g.fruit;g.resetActors();assert.equal(g.fruit,fruit);assert.equal(g.fruitMilestones,1);
 });
