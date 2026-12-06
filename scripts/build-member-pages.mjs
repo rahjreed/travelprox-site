@@ -58,14 +58,14 @@ await writeFile('dist/p/index.html',publicPage);await writeFile('dist/member/ren
 await mkdir('dist/domain-assets',{recursive:true});
 for(const file of ['brand.css','background.js','sections.js','templates.css','templates.js','layout.js'])await cp(target+'/business/website/'+file,'dist/domain-assets/'+file);
 await cp(target+'/business/website/preview/preview.css','dist/domain-assets/preview.css');
-for(const file of ['public-site.js','render-published.js','public-quiz.js','visitor.js','smart-link.js'])await cp('dist/member/'+file,'dist/domain-assets/'+file);
+for(const file of ['public-site.js','render-published.js','public-quiz.js','visitor.js','smart-link.js','universal-quiz.js','universal-quiz.css'])await cp('dist/member/'+file,'dist/domain-assets/'+file);
 await cp('dist/corporate.css','dist/domain-assets/corporate.css');
 await mkdir('dist/domain-site',{recursive:true});
 await writeFile('dist/domain-site/index.html',publicPage
   .replace('<link rel="stylesheet" href="/member/management.css">','')
   .replaceAll('/dashboard/business/website/preview/preview.css','/domain-assets/preview.css')
   .replaceAll('/dashboard/business/website/','/domain-assets/')
-  .replaceAll('/member/public-site.js','/domain-assets/public-site.js'));
+  .replaceAll('/member/public-site.js','/domain-assets/public-site.js').replaceAll('/member/universal-quiz','/domain-assets/universal-quiz'));
 for(const [original,destination] of [['q','domain-quiz'],['go','domain-link']]){
   await mkdir('dist/'+destination,{recursive:true});
   const html=await readFile('dist/'+original+'/index.html','utf8');

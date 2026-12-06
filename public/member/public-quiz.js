@@ -1,4 +1,5 @@
-const app=document.getElementById('quiz'),params=new URLSearchParams(location.search),id=params.get('id'),source=(params.get('utm_source')||'direct').slice(0,80),eventId=crypto.randomUUID();
+import './universal-quiz.js';
+const ui=window.tpxQuizUI;const app=document.getElementById('quiz'),params=new URLSearchParams(location.search),id=params.get('id'),source=(params.get('utm_source')||'direct').slice(0,80),eventId=crypto.randomUUID();
 const el=(tag,text,parent=app,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
 let quiz,step=0,answers=[],draft={name:'',email:'',contact:false,marketing:false},busy=false,pending=null;
 function button(text,fn,parent=app,cls='quiz-primary'){const b=el('button',text,parent,cls);b.type='button';b.onclick=fn;return b;}
@@ -15,15 +16,14 @@ function draw(){
   progress(body,step,'Question '+(step+1)+' of '+quiz.questions.length);
   const q=quiz.questions[step],heading=el('h2',q.text,body,'quiz-question'),choices=el('div',undefined,body,'quiz-choices');
   q.options.forEach((option,index)=>{
-   const b=button(undefined,()=>{answers=answers.slice(0,step);answers[step]=index;step++;draw();},choices,'quiz-option');
-   const marker=el('span',String.fromCharCode(65+index),b,'quiz-letter');marker.setAttribute('aria-hidden','true');el('span',option,b,'quiz-option-text');
+   ui.option(choices,option,answers[step]===index,()=>{answers=answers.slice(0,step);answers[step]=index;step++;draw();});
   });
   if(step)button('← Previous question',()=>{step--;draw();},body,'quiz-back');
   el('p','Your name, email and permission for quiz-related follow-up are required to view your result. Promotional emails are optional.',body,'quiz-note');
   focusHeading(heading);return;
  }
  progress(body,quiz.questions.length,'Questions complete');
- const heading=el('h2','Your result is ready!',body,'quiz-question');
+ el('span','✓',body,'quiz-result-mark');const heading=el('h2',quiz.type==='business'?'Unlock your business profile':'Unlock your travel profile',body,'quiz-question');
  el('p','Enter your name and email to view your personalized result and allow the quiz host to follow up about your answers.',body,'quiz-intro');
  const form=el('form',undefined,body,'quiz-contact-form'),fields=el('div',undefined,form,'quiz-fields');
  const name=el('input',undefined,el('label','Your name (required)',fields));name.name='name';name.autocomplete='name';name.maxLength=150;name.required=true;name.value=draft.name;name.placeholder='Full name';
@@ -31,7 +31,7 @@ function draw(){
  const contactLabel=el('label',undefined,form,'quiz-consent'),contact=el('input',undefined,contactLabel);contact.type='checkbox';contact.required=true;contact.checked=draft.contact;contactLabel.append(document.createTextNode(' I agree to be contacted by '+(quiz.brand||'the quiz host')+' about my quiz and travel or business interests (required).'));
  const marketingLabel=el('label',undefined,form,'quiz-consent'),marketing=el('input',undefined,marketingLabel);marketing.type='checkbox';marketing.checked=draft.marketing;marketingLabel.append(document.createTextNode(' I separately agree to receive marketing emails (optional).'));
  function remember(){draft={name:name.value,email:email.value,contact:contact.checked,marketing:marketing.checked};}
- const submit=el('button','View My Result →',form,'quiz-primary');submit.type='submit';
+ const submit=el('button','Show my results ↗',form,'quiz-primary');submit.type='submit';
  const status=el('p','',form,'quiz-feedback');status.role='status';status.setAttribute('aria-live','polite');
  const back=button('← Previous question',()=>{remember();step--;draw();},body,'quiz-back');
  form.onsubmit=async event=>{
@@ -56,7 +56,7 @@ function draw(){
 }
 try{
  const response=await fetch('/api/public?id='+encodeURIComponent(id||''),{cache:'no-store'});if(!response.ok)throw Error('This quiz is not currently available.');
- const data=await response.json();if(data.type!=='quiz')throw Error('Quiz unavailable.');quiz=data.data;
+ const data=await response.json();if(data.type!=='quiz')throw Error('Quiz unavailable.');quiz=data.data;app.classList.add('universal-quiz');ui.colors(app,quiz.primary,quiz.accent);
  document.getElementById('quizBrand').textContent=quiz.brand||'Travel quiz';document.getElementById('quizCredit').hidden=quiz.whiteLabel===true;
  document.title=quiz.title+(quiz.brand?' | '+quiz.brand:'');draw();
  fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'view',id,eventId:crypto.randomUUID(),source})}).catch(()=>{});
