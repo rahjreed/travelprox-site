@@ -8,7 +8,7 @@ const CUES = {
 };
 
 export class ArcadeAudio {
-  sound=false;
+  sound=true;
   cue=null;
   siren=null;
 

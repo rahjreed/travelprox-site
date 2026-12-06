@@ -49,6 +49,9 @@ function update() {
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   $('titles').hidden=!title&&!over;
+  $('travelerSelect').hidden=!title&&!over;
+  $('stickDeck').hidden=!['play','ready','paused'].includes(phase);
+  if(!['play','ready'].includes(phase))resetStick();
   const banner={ready:'Ready!',paused:'Game paused',clear:'Island cleared!',over:'Game over',death:game.lives?'Caught!':'Last life lost'}[phase];
   $('banner').hidden=!banner;
   if(banner)setText($('banner'),banner);
@@ -56,7 +59,7 @@ function update() {
   setText($('action').querySelector('b'),paused?'Resume':over?'Play again':'Start game');
   $('restart').hidden=!paused;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
-  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:matchMedia('(pointer:coarse)').matches?'Swipe to steer':'Arrows or WASD to steer',clear:'Next island ahead',death:'Caught by a boss'};
+  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:matchMedia('(pointer:coarse)').matches?'Drag joystick to steer':'Arrows or WASD to steer',clear:'Next island ahead',death:'Caught by a boss'};
   setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
 }
 function resetClock(){lastTime=null;debt=0;dirty=true;}
@@ -90,6 +93,21 @@ document.addEventListener('keydown',e=>{
   }
 });
 let contact=null;
+const stick=$('stick'),ball=$('stickBall'),shaft=$('stickShaft');
+let stickContact=null,stickDirection=null;
+function resetStick(){stickContact=null;stickDirection=null;ball.style.transform='translate(-50%,-50%)';shaft.setAttribute('x2','70');shaft.setAttribute('y2','43');}
+function steerStick(e){
+  if(stickContact!==e.pointerId||!['play','ready'].includes(game.phase))return;
+  const r=stick.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)*140/r.width,dy=(e.clientY-r.top-r.height*43/116)*116/r.height;
+  const mag=Math.hypot(dx,dy),factor=mag>27?27/mag:1,x=dx*factor,y=dy*factor;
+  ball.style.transform='translate(calc(-50% + '+x+'px),calc(-50% + '+y+'px))';shaft.setAttribute('x2',String(70+x));shaft.setAttribute('y2',String(43+y));
+  if(mag<9){stickDirection=null;return;}
+  const dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+  if(dir!==stickDirection){stickDirection=dir;game.input(dir);}
+}
+stick.addEventListener('pointerdown',e=>{if(stickContact!==null||e.button!==0||!['play','ready'].includes(game.phase))return;e.preventDefault();stickContact=e.pointerId;stick.setPointerCapture(e.pointerId);steerStick(e);});
+stick.addEventListener('pointermove',steerStick);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,e=>{if(e.pointerId===stickContact)resetStick();});
 const surface=$('surface');
 surface.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||!['play','ready'].includes(game.phase))return;

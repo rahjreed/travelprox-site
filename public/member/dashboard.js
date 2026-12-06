@@ -3,7 +3,9 @@ document.documentElement.style.visibility='hidden';
 const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[plan];
 try {
   const account=await ready;window.tpxAccount=account;
-  if(location.pathname==='/dashboard/account/'){
+  if(location.pathname==='/dashboard/studio/coconut-escape/'||location.pathname==='/dashboard/studio/coconut-escape'){
+    // The arcade requires sign-in but no marketing workspace reads or chrome.
+  }else if(location.pathname==='/dashboard/account/'){
     await import('./profile.js');
   }else if(location.pathname==='/dashboard/business/domains/'){
     await import('./domains.js');
