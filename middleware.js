@@ -9,7 +9,11 @@ export function createMiddleware({connect=database,env=process.env,refresh=ensur
   return async request=>{
     try{
       const destination=requestDestination(request,env);
-      if(destination.platform)return next();
+      if(destination.platform){
+        const pathname=new URL(request.url).pathname;
+        if((pathname==='/coconut-escape'||pathname.startsWith('/coconut-escape/')||pathname==='/arcade-pwa'||pathname.startsWith('/arcade-pwa/'))&&env.VERCEL_ENV==='production')return unavailable();
+        return next();
+      }
       const scope=customRoutingScope(env),url=new URL(request.url),route=customerRoute(url.pathname,request.method);
       if(!scope||!route)return unavailable();
       const started=performance.now(),db=await connect();
