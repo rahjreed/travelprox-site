@@ -137,3 +137,18 @@
 .site-preview[data-template="mediterranean-escape"] .site-story .story-media,.site-preview[data-template="mediterranean-escape"] .story-card{border-radius:22px}
 .site-preview[data-template="mediterranean-escape"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
 .site-preview[data-template="mediterranean-escape"] .site-next.has-underlay>h2,.site-preview[data-template="mediterranean-escape"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Dubai Royale — modern luxury, skyline and desert warmth. */
+.site-preview[data-template="dubai-royale"]{background:#faf7f0;color:#172236}
+.site-preview[data-template="dubai-royale"] .site-hero{padding-block:clamp(72px,11vw,144px);min-height:clamp(380px,52vw,680px)}
+.site-preview[data-template="dubai-royale"] .site-hero h2{font-family:Georgia,serif;font-size:clamp(36px,6.3vw,80px);letter-spacing:-.04em;text-transform:none;font-weight:500;line-height:1.06}
+.site-preview[data-template="dubai-royale"] .site-top{border-bottom:3px solid #c9a45b}
+.site-preview[data-template="dubai-royale"] #learn,.site-preview[data-template="dubai-royale"] .site-compare{background:#faf7f0}
+.site-preview[data-template="dubai-royale"] .site-story{background:#efe3cd}
+.site-preview[data-template="dubai-royale"] .layout-video{background:#e7ecf3}
+.site-preview[data-template="dubai-royale"] #learn small,.site-preview[data-template="dubai-royale"] .site-story small,.site-preview[data-template="dubai-royale"] .site-compare small{color:#85602e}
+.site-preview[data-template="dubai-royale"] .site-cards article{background:#fffdf8;border:1px solid #e0d4be;border-top:3px solid #c9a45b;border-radius:8px;box-shadow:0 10px 30px #1722360b}
+.site-preview[data-template="dubai-royale"] .site-cards article>b{background:#f5ead5;color:#85602e;border-color:#d9bf8e;border-radius:50%}
+.site-preview[data-template="dubai-royale"] .site-story .story-media,.site-preview[data-template="dubai-royale"] .story-card{border-radius:12px}
+.site-preview[data-template="dubai-royale"] .site-next.has-underlay{padding-block:clamp(76px,12vw,144px)}
+.site-preview[data-template="dubai-royale"] .site-next.has-underlay>h2,.site-preview[data-template="dubai-royale"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
