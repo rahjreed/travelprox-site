@@ -1,5 +1,12 @@
 // The explicitly authorized temporary exception never includes the apex/wildcard.
 export const controlledTestHostname='tpx-test.callistadigital.com';
+export const subscriberAuditHostname='tpx-audit.travelprox.com';
+export function subscriberAuditEnabled(env=process.env,now=Date.now()){
+ const until=Date.parse(env.TPX_SUBSCRIBER_DOMAIN_AUDIT_UNTIL||'');
+ return env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='preview/multi-tenant-foundation'&&
+  env.TPX_CUSTOM_DOMAIN_PROJECT_ID==='prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn'&&env.TPX_CUSTOM_DOMAIN_TEAM_ID==='team_4DmeYQFJsRmDgmNg1LLsxfid'&&
+  env.TPX_CUSTOM_DOMAIN_GIT_BRANCH==='preview/multi-tenant-foundation'&&Number.isFinite(until)&&until>now&&until<=now+7200000;
+}
 export function isControlledTestHost(host,env=process.env){
   return host===controlledTestHostname&&env.VERCEL_ENV==='preview'&&
     env.VERCEL_GIT_COMMIT_REF==='preview/multi-tenant-foundation'&&env.TPX_CUSTOM_DOMAIN_TEST_HOSTNAME===host;

@@ -12,9 +12,9 @@ async function api(start=false){
 }
 onAuthStateChanged(auth,async user=>{
   install.hidden=true;
-  document.getElementById('domainTest').hidden=true;
+  document.getElementById('domainTest').hidden=true;document.getElementById('subscriberAudit').hidden=true;
   if(!user){status.textContent='Sign in with a verified Super Admin account, then return to this page.';return;}
-  try{const result=await api();const mode=result.automationEnabled?'Temporary controlled domain automation is enabled.':'Domain automation remains disabled.';status.textContent=!result.configured?'Server credentials are not configured yet.':(result.connected?'Installation verified. ':'Installation status: '+result.status+'. ')+mode;install.hidden=!result.configured;}
+  try{const result=await api();const mode=result.automationEnabled?'Temporary controlled domain automation is enabled.':'Domain automation remains disabled.';status.textContent=!result.configured?'Server credentials are not configured yet.':(result.connected?'Installation verified. ':'Installation status: '+result.status+'. ')+mode;install.hidden=!result.configured;document.getElementById('subscriberAudit').hidden=!result.connected;document.getElementById('subscriberAuditMode').textContent=result.subscriberAuditEnabled?'Exact-host fixture preparation window is open. General domain automation remains disabled.':'Fixture preparation is disabled. Existing test inspection, disconnection and cleanup remain available.';document.querySelectorAll('#subscriberAuditActions [data-window]').forEach(b=>{b.disabled=!result.subscriberAuditEnabled;b.dataset.locked=String(!result.subscriberAuditEnabled);});}
   catch(error){status.textContent=error.message;}
   document.getElementById('domainTest').hidden=install.hidden;
 });
@@ -32,4 +32,10 @@ install.addEventListener('click',async()=>{
   install.disabled=true;status.textContent='Preparing a protected installation session…';
   try{const result=await api(true);location.assign(authorizationDestination(result.url));}
   catch(error){status.textContent=error.message;install.disabled=false;}
+});
+
+document.getElementById('subscriberAuditActions').addEventListener('click',async event=>{
+ const operation=event.target.dataset.operation;if(!operation||!auth.currentUser)return;
+ const output=document.getElementById('subscriberAuditResult'),buttons=[...document.querySelectorAll('#subscriberAuditActions button')];buttons.forEach(b=>b.disabled=true);output.textContent='Running '+operation+'…';
+ try{if(location.origin!=='https://preview.travelprox.com')throw Error('Preview only');const response=await fetch('/api/admin?action=subscriber-domain-test',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({operation})});const result=await response.json();output.textContent=JSON.stringify(result,null,2);}catch{output.textContent='Audit operation unavailable. No automatic retry was sent.';}finally{buttons.forEach(b=>b.disabled=b.dataset.locked==='true');}
 });

@@ -5,10 +5,12 @@ import {adminDirectory,adminSession,manageGrant,inspectGrant} from '../server/ad
 import {readDraft,saveDraft,publishDraft} from '../server/blog.js';
 import {createVercelAuthHandler,isVercelCallback} from '../server/vercel-integration-http.js';
 import {createDomainTestHandler} from '../server/domain-test.js';
+import {createSubscriberDomainTestHandler} from '../server/subscriber-domain-test.js';
 
 export const createHandler = ({identity = authenticate, connect = database, ...vercelOptions} = {}) => {
  const vercelHandler=createVercelAuthHandler({identity,connect,...vercelOptions});
  const domainTestHandler=createDomainTestHandler({identity,connect});
+ const subscriberDomainTestHandler=createSubscriberDomainTestHandler({identity,connect});
  const adminHandler=endpoint(['GET','POST'],async req => {
   const user = await identity(req), db = await connect();
   if (req.method === 'GET') {
@@ -33,6 +35,7 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
  const malformedCallback=endpoint(['GET'],async()=>{throw new HttpError(400,'vercel-callback-url-misconfigured');});
  return (req,res)=>{
    if(req.query?.action==='domain-test')return domainTestHandler(req,res);
+   if(req.query?.action==='subscriber-domain-test')return subscriberDomainTestHandler(req,res);
    if(typeof req.query?.action==='string'&&req.query.action.startsWith('vercel-callback?'))return malformedCallback(req,res);
    return req.query?.action==='vercel-integration'||isVercelCallback(req)?vercelHandler(req,res):adminHandler(req,res);
  };
