@@ -53,7 +53,7 @@ function update() {
   $('travelerSelect').hidden=!title&&!over;
   $('padDeck').hidden=title||over;
   if(!['play','ready'].includes(phase))resetPad();
-  const banner={ready:'Ready!',paused:'Game paused',clear:'Island cleared!',over:'Game over',death:game.lives?'Caught!':'Last life lost'}[phase];
+  const banner={ready:'Ready!',paused:'Game paused',clear:'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
   $('banner').hidden=!banner;
   if(banner)setText($('banner'),banner);
   $('action').hidden=!title&&!over&&!paused;
