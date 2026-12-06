@@ -122,3 +122,18 @@
 .site-preview[data-template="aqua-adventure"] .site-story .story-media,.site-preview[data-template="aqua-adventure"] .story-card{border-radius:22px}
 .site-preview[data-template="aqua-adventure"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
 .site-preview[data-template="aqua-adventure"] .site-next.has-underlay>h2,.site-preview[data-template="aqua-adventure"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Mediterranean Escape — whitewashed Cycladic architecture and Aegean blue. */
+.site-preview[data-template="mediterranean-escape"]{background:#fffdf8;color:#173753}
+.site-preview[data-template="mediterranean-escape"] .site-hero{padding-block:clamp(68px,11vw,132px);min-height:clamp(380px,50vw,640px)}
+.site-preview[data-template="mediterranean-escape"] .site-hero h2{font-family:Georgia,serif;font-size:clamp(36px,6vw,76px);letter-spacing:-.035em;text-transform:none;font-weight:500;line-height:1.08}
+.site-preview[data-template="mediterranean-escape"] .site-top{border-bottom:3px solid #245d94}
+.site-preview[data-template="mediterranean-escape"] #learn,.site-preview[data-template="mediterranean-escape"] .site-compare{background:#fffdf8}
+.site-preview[data-template="mediterranean-escape"] .site-story{background:#eaf3f8}
+.site-preview[data-template="mediterranean-escape"] .layout-video{background:#f5eddf}
+.site-preview[data-template="mediterranean-escape"] #learn small,.site-preview[data-template="mediterranean-escape"] .site-story small,.site-preview[data-template="mediterranean-escape"] .site-compare small{color:#245d94}
+.site-preview[data-template="mediterranean-escape"] .site-cards article{background:white;border:1px solid #d6e5ef;border-top:3px solid #245d94;border-radius:14px;box-shadow:0 8px 24px #1737530a}
+.site-preview[data-template="mediterranean-escape"] .site-cards article>b{background:#e9f3fa;color:#245d94;border-color:#c8ddeb;border-radius:50%}
+.site-preview[data-template="mediterranean-escape"] .site-story .story-media,.site-preview[data-template="mediterranean-escape"] .story-card{border-radius:22px}
+.site-preview[data-template="mediterranean-escape"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
+.site-preview[data-template="mediterranean-escape"] .site-next.has-underlay>h2,.site-preview[data-template="mediterranean-escape"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
