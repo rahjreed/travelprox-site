@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,HZ,targetFor} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
-import {LEVELS,COLS,MAZE,SPAWN,TUNNEL,BASE,ORDER,neighbor,tileOf,index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
+import {LEVELS,DESTINATIONS,COLS,MAZE,SPAWN,TUNNEL,BASE,ORDER,neighbor,tileOf,index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
 
 const play=()=>{const g=new Game();g.start();for(let i=0;i<90;i++)g.step();return g;};
 test('every collectible, tunnel and public lane belongs to a connected loop',()=>{
@@ -170,4 +170,15 @@ test('fruit milestones, points, timeout, optional pickup and level reset',()=>{
   g.level=2;g.loadLevel();assert.equal(g.fruitMilestones,0);g.coconuts=Math.ceil(g.totalCoconuts*.30);g.updateFruit();assert.equal(g.fruit.kind,'strawberry');assert.equal(g.fruit.points,300);
   g.level=3;g.loadLevel();g.coconuts=Math.ceil(g.totalCoconuts*.30);g.updateFruit();assert.equal(g.fruit.kind,'peach');assert.equal(g.fruit.points,500);
   const fruit=g.fruit;g.resetActors();assert.equal(g.fruit,fruit);assert.equal(g.fruitMilestones,1);
+});
+
+test('eight vacation destinations rotate independently of the four unchanged mazes',()=>{
+  const g=play();
+  assert.deepEqual(DESTINATIONS,['Aruba','Jamaica','Bermuda','Bahama','Key Largo','Montego','Kokomo','Florida Keys']);
+  for(let level=1;level<=17;level++){
+    g.level=level;g.loadLevel();
+    assert.equal(g.destination,DESTINATIONS[(level-1)%8]);
+    assert.equal(g.layout,LEVELS[(level-1)%4]);
+  }
+  g.start();assert.equal(g.destination,'Aruba');
 });

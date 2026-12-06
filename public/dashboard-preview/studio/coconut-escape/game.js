@@ -46,7 +46,9 @@ function update() {
     best=game.score;try{localStorage.setItem(bestKey,String(best));}catch{}
   }
   setText($('best'),pad(best,6));setText($('level'),pad(game.level,2));setText($('lives'),String(game.lives));
-  setText($('islandName'),game.layout.name.toUpperCase());
+  setText($('islandName'),game.destination.toUpperCase());
+  setText($('titleIslandName'),game.destination.toUpperCase());
+  canvas.setAttribute('aria-label',game.destination+' maze. Use arrows, WASD, swipe or the arcade touch pad to turn.');
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   $('titles').hidden=!title&&!over;

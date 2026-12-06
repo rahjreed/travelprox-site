@@ -1,4 +1,4 @@
-import {LEVELS,COLS,BASE,GATE,SPAWN,TUNNEL,ORDER,OPPOSITE,VECTORS,wrap,neighbor,tileOf,index,squared,distancesFrom} from './maze.js';
+import {LEVELS,DESTINATIONS,COLS,BASE,GATE,SPAWN,TUNNEL,ORDER,OPPOSITE,VECTORS,wrap,neighbor,tileOf,index,squared,distancesFrom} from './maze.js';
 
 export const HZ = 60;
 // Scale every movement mode from the same base pace, in tiles per tick.
@@ -63,6 +63,7 @@ export class Game {
   start() { this.score=0; this.lives=3; this.level=1; this.loadLevel(); }
   loadLevel() {
     this.layout=LEVELS[(this.level-1)%LEVELS.length];
+    this.destination=DESTINATIONS[(this.level-1)%DESTINATIONS.length];
     this.homeDistance=distancesFrom(BASE,this.layout.rows);this.exitDistance=distancesFrom(GATE,this.layout.rows);
     this.items=new Map();
     this.layout.rows.forEach((row,y)=>[...row].forEach((item,x)=>{

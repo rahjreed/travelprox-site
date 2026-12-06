@@ -1,6 +1,6 @@
 import {palm} from './sprites.js';
 
-// A hand-built postcard of Sunset Key, in a 368-pixel square.
+// A hand-built tropical vacation postcard, in a 368-pixel square.
 export function postcard(c) {
   let seed=127;
   const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n);};
