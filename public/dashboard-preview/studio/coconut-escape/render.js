@@ -1,5 +1,5 @@
 import {POWER_WARNING_TICKS} from './engine.js';
-import {MAZE,COLS,ROWS,TUNNEL} from './maze.js';
+import {COLS,ROWS,TUNNEL} from './maze.js';
 import {palm,coconut,drink} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
 import {postcard} from './scenery.js';
@@ -9,15 +9,15 @@ function layer(paint) {
   const image=document.createElement('canvas');image.width=SIZE;image.height=ROWS*TILE;
   paint(image.getContext('2d'));return image;
 }
-function walls(c,lit) {
+function walls(c,lit,layout) {
   const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
   r(0,0,SIZE,ROWS*TILE,'#16192f');
-  const wall=(x,y)=>MAZE[y]?.[x]==='#';
+  const wall=(x,y)=>layout.rows[y]?.[x]==='#';
   for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++) {
     const px=x*TILE,py=y*TILE;
     if(!wall(x,y)) continue;
-    r(px,py,TILE,TILE,lit?'#70597c':'#204654');
-    const edge=lit?'#ffe4ad':'#69cbbb',shade=lit?'#eebc97':'#378982';
+    r(px,py,TILE,TILE,lit?'#70597c':layout.palette.wall);
+    const edge=lit?'#ffe4ad':layout.palette.edge,shade=lit?'#eebc97':layout.palette.shade;
     if(!wall(x,y-1)){r(px,py,TILE,2,edge);r(px,py+2,TILE,1,shade);}
     if(!wall(x-1,y)){r(px,py,2,TILE,shade);r(px+2,py+2,1,TILE-3,'#457878');}
     if(!wall(x+1,y))r(px+TILE-2,py,2,TILE,shade);
@@ -38,9 +38,10 @@ function walls(c,lit) {
 }
 export function createRenderer(canvas) {
   const c=canvas.getContext('2d',{alpha:false});c.imageSmoothingEnabled=false;
-  const beach=layer(postcard), board=layer(c=>walls(c,false)),lit=layer(c=>walls(c,true));
+  const beach=layer(postcard);let current=null,board,lit;
   return (game,style,time)=>{
     if(game.phase==='title'||game.phase==='over'){c.drawImage(beach,0,0);return;}
+    if(current!==game.layout){current=game.layout;board=layer(c=>walls(c,false,current));lit=layer(c=>walls(c,true,current));}
     const phase=game.phase==='paused'?game.beforePause:game.phase;
     c.drawImage(phase==='clear' && Math.floor(game.timer/9)%2?lit:board,0,0);
     for(const [key,item] of game.items) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,HZ,targetFor} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
-import {COLS,MAZE,SPAWN,TUNNEL,BASE,ORDER,neighbor,tileOf,index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
+import {LEVELS,COLS,MAZE,SPAWN,TUNNEL,BASE,ORDER,neighbor,tileOf,index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
 
 const play=()=>{const g=new Game();g.start();for(let i=0;i<90;i++)g.step();return g;};
 test('every collectible, tunnel and public lane belongs to a connected loop',()=>{
@@ -38,7 +38,7 @@ test('pickups apply one and three frames of hit stop',()=>{
 });
 test('all levels share the same pace, opening schedule, releases and power duration',()=>{
   const g=play();
-  for(const level of [1,2,5,21]) {
+  for(const level of [1,5,9,21]) {
     g.level=level;
     g.loadLevel();
     assert.deepEqual(g.waves,[12,10,12,10,12,10,12,10].map(s=>s*HZ));
@@ -143,6 +143,16 @@ test('collisions, life restart, game over, level clear and pause',()=>{
   assert.equal(g.phase,'over');g.start();g.phase='play';
   const startItems=g.items.size;
   g.items=new Map([[index(SPAWN),'.']]);g.step();assert.equal(g.phase,'clear');
-  while(g.phase==='clear')g.step();assert.equal(g.level,2);assert.equal(g.items.size,startItems);
+  while(g.phase==='clear')g.step();assert.equal(g.level,2);assert.equal(g.layout,LEVELS[1]);assert.equal(g.items.size,g.layout.rows.join('').split('').filter(c=>c==='.'||c==='o').length);
   assert.equal(g.score,10);assert.equal(g.lives,3);
+});
+
+test('all four mazes are distinct, connected, and keep the boss house and tunnel usable',()=>{
+  assert.equal(LEVELS.length,4);assert.equal(new Set(LEVELS.map(l=>l.rows.join(''))).size,4);
+  const g=play();for(let level=1;level<=8;level++){
+    g.level=level;g.loadLevel();const rows=g.layout.rows;assert.equal(g.layout,LEVELS[(level-1)%4]);
+    const q=[SPAWN],seen=new Set([index(SPAWN)]);for(const tile of q){const ns=ORDER.map(d=>neighbor(tile,d,false,rows)).filter(Boolean);assert.ok(ns.length>=2);for(const n of ns)if(!seen.has(index(n))){seen.add(index(n));q.push(n);}}
+    assert.equal(rows.length,23);rows.forEach((row,y)=>{assert.equal(row.length,COLS);[...row].forEach((c,x)=>{if('.o '.includes(c)){assert.ok(seen.has(index({x,y})));assert.ok(g.homeDistance.has(index({x,y})));}});});
+    assert.equal(rows.join('').split('o').length-1,4);assert.equal(neighbor({x:0,y:TUNNEL},'left',false,rows).x,COLS-1);assert.equal(g.exitDistance.get(index(BASE)),2);
+  }
 });

@@ -46,6 +46,7 @@ function update() {
     best=game.score;try{localStorage.setItem(bestKey,String(best));}catch{}
   }
   setText($('best'),pad(best,6));setText($('level'),pad(game.level,2));setText($('lives'),String(game.lives));
+  setText($('islandName'),game.layout.name.toUpperCase());
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   $('titles').hidden=!title&&!over;
@@ -59,7 +60,7 @@ function update() {
   setText($('action').querySelector('b'),paused?'Resume':over?'Play again':'Start game');
   $('restart').hidden=!paused;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
-  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:matchMedia('(pointer:coarse)').matches?'Tap or swipe the pad':'Arrows or WASD to steer',clear:'Next island ahead',death:'Caught by a boss'};
+  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:matchMedia('(pointer:coarse)').matches?'Tap or swipe the pad':'Arrows or WASD to steer',clear:'Next: new island',death:'Caught by a boss'};
   setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
 }
 function resetClock(){lastTime=null;debt=0;dirty=true;}

@@ -1,11 +1,9 @@
-import {MAZE,COLS,BASE,GATE,SPAWN,TUNNEL,ORDER,OPPOSITE,VECTORS,wrap,neighbor,tileOf,index,squared,distancesFrom} from './maze.js';
+import {LEVELS,COLS,BASE,GATE,SPAWN,TUNNEL,ORDER,OPPOSITE,VECTORS,wrap,neighbor,tileOf,index,squared,distancesFrom} from './maze.js';
 
 export const HZ = 60;
 // Scale every movement mode from the same base pace, in tiles per tick.
 const FULL_SPEED = 7.25 / HZ;
 const EPS = 1e-7;
-const HOME_DISTANCE = distancesFrom(BASE);
-const EXIT_DISTANCE = distancesFrom(GATE);
 export const ROLES = ['Manager','Supervisor','Executive','Director'];
 const CORNERS = [{x:23,y:-2},{x:-1,y:-2},{x:23,y:24},{x:-1,y:24}];
 const WAVES = Object.freeze([12,10,12,10,12,10,12,10].map(s=>s*HZ));
@@ -52,8 +50,10 @@ export class Game {
   constructor() { this.start(); this.phase='title'; }
   start() { this.score=0; this.lives=3; this.level=1; this.loadLevel(); }
   loadLevel() {
+    this.layout=LEVELS[(this.level-1)%LEVELS.length];
+    this.homeDistance=distancesFrom(BASE,this.layout.rows);this.exitDistance=distancesFrom(GATE,this.layout.rows);
     this.items=new Map();
-    MAZE.forEach((row,y)=>[...row].forEach((item,x)=>{
+    this.layout.rows.forEach((row,y)=>[...row].forEach((item,x)=>{
       if (item==='.' || item==='o') this.items.set(index({x,y}),item);
     }));
     this.eaten=0; this.rates=RATES; this.resetActors();
@@ -83,8 +83,8 @@ export class Game {
     if(p.delay>0) {p.delay--; return;}
     const speed=FULL_SPEED*(this.power?this.rates.powered:this.rates.player);
     if (p.want===OPPOSITE[p.dir]) {p.dir=p.want; p.want=null;}
-    const tile=tileOf(p);
-    if (!p.align && p.want && p.want!==p.dir && neighbor(tile,p.want)) {
+    const tile=tileOf(p), rows=this.layout.rows;
+    if (!p.align && p.want && p.want!==p.dir && neighbor(tile,p.want,false,rows)) {
       const axis=VECTORS[p.dir][0]?'x':'y';
       let offset=tile[axis]-p[axis];
       if (axis==='x' && Math.abs(offset)>COLS/2) offset+=offset>0?-COLS:COLS;
@@ -104,8 +104,8 @@ export class Game {
       advance(p,speed-step,choose);
     } else advance(p,speed,choose);
     function choose(t) {
-      if(p.want && neighbor(t,p.want)) {const dir=p.want; p.want=null; return dir;}
-      return neighbor(t,p.dir) && p.dir;
+      if(p.want && neighbor(t,p.want,false,rows)) {const dir=p.want; p.want=null; return dir;}
+      return neighbor(t,p.dir,false,rows) && p.dir;
     }
   }
   signalReverse() { for(const b of this.bosses) if(b.state==='active') b.reverse=true; }
@@ -135,9 +135,9 @@ export class Game {
     }
     if(b.state==='exiting' && index(tile)===index(GATE)) b.state='active';
     const inHouse=b.state!=='active';
-    let options=ORDER.map(dir=>({dir,next:neighbor(tile,dir,inHouse)})).filter(o=>o.next);
+    let options=ORDER.map(dir=>({dir,next:neighbor(tile,dir,inHouse,this.layout.rows)})).filter(o=>o.next);
     if(inHouse) {
-      const field=b.state==='returning'?HOME_DISTANCE:EXIT_DISTANCE;
+      const field=b.state==='returning'?this.homeDistance:this.exitDistance;
       return options.sort((a,c)=>field.get(index(a.next))-field.get(index(c.next)))[0].dir;
     }
     const back=OPPOSITE[b.dir];
