@@ -91,3 +91,18 @@
 .site-preview[data-template="african-horizons"] .site-story .story-media,.site-preview[data-template="african-horizons"] .story-card{border-radius:16px}
 .site-preview[data-template="african-horizons"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
 .site-preview[data-template="african-horizons"] .site-next.has-underlay>h2,.site-preview[data-template="african-horizons"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* China Discovery — heritage-inspired jade, lacquer red and ivory. */
+.site-preview[data-template="china-discovery"]{background:#faf6ee;color:#29372f}
+.site-preview[data-template="china-discovery"] .site-hero{padding-block:clamp(64px,10vw,128px);min-height:clamp(365px,49vw,640px)}
+.site-preview[data-template="china-discovery"] .site-hero h2{font-family:Georgia,serif;font-size:clamp(36px,6vw,76px);letter-spacing:-.035em;text-transform:none;font-weight:500;line-height:1.08}
+.site-preview[data-template="china-discovery"] .site-top{border-bottom:2px solid #9b3335}
+.site-preview[data-template="china-discovery"] .site-learn,.site-preview[data-template="china-discovery"] .site-compare{background:#faf6ee}
+.site-preview[data-template="china-discovery"] .site-story{background:#e1e9df}
+.site-preview[data-template="china-discovery"] .layout-video{background:#f0e4d4}
+.site-preview[data-template="china-discovery"] .site-learn small,.site-preview[data-template="china-discovery"] .site-story small,.site-preview[data-template="china-discovery"] .site-compare small{color:#8e3033}
+.site-preview[data-template="china-discovery"] .site-cards article{background:#fffdf8;border:1px solid #dfd5c2;border-top:3px solid #9b3335;border-radius:10px}
+.site-preview[data-template="china-discovery"] .site-cards article>b{background:#e6eee3;color:#35594a;border-color:#bdcdbd;border-radius:50%}
+.site-preview[data-template="china-discovery"] .site-story .story-media,.site-preview[data-template="china-discovery"] .story-card{border-radius:12px}
+.site-preview[data-template="china-discovery"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
+.site-preview[data-template="china-discovery"] .site-next.has-underlay>h2,.site-preview[data-template="china-discovery"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
