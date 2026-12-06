@@ -651,3 +651,12 @@ test('Travelpreneur website can be saved and published with recruiting content',
  const state=await readMemberState(db,'alice');assert.equal(state.website.data.template,'travelpreneur');assert.equal(state.website.data.sections.quizTitle,'Find your business fit');
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
 });
+
+
+test('Travel Collective website can be saved and published with recruiting content',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'travel-collective',brandName:'Travel Team',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#172033',overlayOpacity:'50',backgroundPosition:'center',backgroundApply:'both',sections:{quizTitle:'Find your business team fit',disclosure:'Earnings are not guaranteed.'}};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ const state=await readMemberState(db,'alice');assert.equal(state.website.data.template,'travel-collective');assert.equal(state.website.data.sections.quizTitle,'Find your business team fit');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+});

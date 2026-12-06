@@ -213,3 +213,18 @@
 .site-preview[data-template="travelpreneur"] .site-story .story-media,.site-preview[data-template="travelpreneur"] .story-card{border-radius:16px}
 .site-preview[data-template="travelpreneur"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
 .site-preview[data-template="travelpreneur"] .site-next.has-underlay>h2,.site-preview[data-template="travelpreneur"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Travel Collective — professional teamwork and mentorship. */
+.site-preview[data-template="travel-collective"]{background:#fafbfd;color:#172033}
+.site-preview[data-template="travel-collective"] .site-hero{padding-block:clamp(68px,11vw,132px);min-height:clamp(380px,50vw,640px)}
+.site-preview[data-template="travel-collective"] .site-hero h2{font-size:clamp(34px,5.8vw,74px);letter-spacing:-.045em;font-weight:850;line-height:1.08;text-transform:none}
+.site-preview[data-template="travel-collective"] .site-top{border-bottom:3px solid #2855b8}
+.site-preview[data-template="travel-collective"] #learn,.site-preview[data-template="travel-collective"] .site-compare{background:#fafbfd}
+.site-preview[data-template="travel-collective"] .site-story{background:#e8eef8}
+.site-preview[data-template="travel-collective"] .layout-video{background:#dde3ec}
+.site-preview[data-template="travel-collective"] #learn small,.site-preview[data-template="travel-collective"] .site-story small,.site-preview[data-template="travel-collective"] .site-compare small{color:#2855b8}
+.site-preview[data-template="travel-collective"] .site-cards article{background:white;border:1px solid #d6dfed;border-top:3px solid #2855b8;border-radius:10px;box-shadow:0 8px 24px #1720330b}
+.site-preview[data-template="travel-collective"] .site-cards article>b{background:#e8eef8;color:#2855b8;border-color:#c4d3ed;border-radius:12px}
+.site-preview[data-template="travel-collective"] .site-story .story-media,.site-preview[data-template="travel-collective"] .story-card{border-radius:12px}
+.site-preview[data-template="travel-collective"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
+.site-preview[data-template="travel-collective"] .site-next.has-underlay>h2,.site-preview[data-template="travel-collective"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
