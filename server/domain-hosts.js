@@ -31,7 +31,7 @@ export function requestDestination(req,env=process.env){
   try{return {platform:false,hostname:isSubscriberHostname(hostname)?hostname:normalizeCustomDomain(hostname)};}catch{throw denied();}
 }
 export const customerCacheHeaders=Object.freeze({'Cache-Control':'private, no-store','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store',Vary:'Host','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'});
-export const domainAssets=Object.freeze(['brand.css','preview.css','background.js','sections.js','templates.css','templates.js','layout.js','public-site.js','render-published.js','public-quiz.js','visitor.js','smart-link.js','corporate.css']);
+export const domainAssets=Object.freeze(['brand.css','preview.css','background.js','sections.js','templates.css','templates.js','layout.js','public-site.js','render-published.js','public-quiz.js','visitor.js','smart-link.js','universal-quiz.js','universal-quiz.css','corporate.css']);
 export function customerRoute(pathname,method){
   if(pathname==='/api/public'&&['GET','POST'].includes(method))return {kind:'api'};
   if(!['GET','HEAD'].includes(method))return null;
