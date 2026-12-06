@@ -42,3 +42,7 @@
 @media(prefers-reduced-motion:reduce){.universal-quiz *{transition:none!important;animation:none!important}}
 
 .quiz-result-extras{margin:24px 0 12px;display:grid;gap:14px;min-width:0}.quiz-result-extras h3{margin:0;font-size:18px;color:var(--uq-heading,#082f63)}.quiz-result-video{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#0f172a}.quiz-result-link{display:block;text-decoration:none;box-sizing:border-box;overflow-wrap:anywhere}.universal-quiz .quiz-result-link{margin-top:0}.quiz-result-editor{border:1px solid #475569;padding:14px;border-radius:12px;margin:16px 0}.quiz-result-editor summary{cursor:pointer;font-weight:700}.quiz-result-editor label{display:block;margin:12px 0}.quiz-result-editor input{width:100%;box-sizing:border-box}
+/* The public result card is navy; its headings must not inherit the dark
+   heading color intended for the white question/contact panels. */
+.public-quiz-page .universal-quiz .quiz-result{--uq-heading:#f8fafc}
+.public-quiz-page .universal-quiz .quiz-result .quiz-result-mark{background:#fbbf24;color:#0f172a}

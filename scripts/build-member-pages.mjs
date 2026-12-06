@@ -11,6 +11,8 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
   });
   text=text.replace('Design preview · Sample account · No live subscriber data','Your private Travel Pro X workspace');
   text=text.replaceAll('Change your demo plan in Account.','Your membership is managed by Travel Pro X.');
+  text=text.replace('Domain setup and publishing are not connected. Use sample information only.','Manage domain ownership, DNS and SSL in Domains & Publishing. Publish your saved changes using Website actions below.');
+  text=text.replace(/<button\b[^>]*\bdisabled\b[^>]*>Publish Website \(coming soon\)<\/button>/g,'');
   text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css"><style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
   await writeFile(file,text);
 }}}
@@ -81,7 +83,7 @@ quiz=replace(quiz,"$('startQuiz').onclick=()=>{","$('startQuiz').onclick=async()
 quiz=replace(quiz,"$('editor').onsubmit=e=>{","$('editor').onsubmit=async e=>{");quiz=replace(quiz,"textContent=persist(next)?","textContent=await persist(next)?");
 quiz=quiz.replaceAll('Draft saved on this browser.','Draft saved to your private workspace.').replaceAll('your demo membership','your membership').replaceAll('Change your demo plan in Account.','Your quiz limit follows your membership.');
 quiz=replace(quiz,"row.className='saved-row';","row.className='saved-row';row.dataset.quizId=q.id;");
-quiz=replace(quiz,"$('closePreview').onclick=()=>{$('player').hidden=true};library();","window.tpxRenderQuizLibrary=library;$('closePreview').onclick=()=>{$('player').hidden=true};library();");
+quiz=replace(quiz,"$('closePreview').onclick=()=>{$('player').hidden=true;$('playContent').replaceChildren()};library();","window.tpxRenderQuizLibrary=library;$('closePreview').onclick=()=>{$('player').hidden=true;$('playContent').replaceChildren()};library();");
 await writeFile(target+'/business/funnels/builder.js',quiz);
 let preview=await readFile(source+'/business/website/preview/preview.js','utf8');
 preview=preview.replaceAll('localStorage.getItem','window.tpxMemberStorage.getItem');
