@@ -486,7 +486,7 @@ test('earned XP lessons require timed correct answers and do not reward repeated
     await activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+1000});
     await activity(db,'alice',{...base,operation:'finish',token:session.token,answer:checks[lesson].answer},{now:start+21000});
   }
-  const result=await journey(db,'alice');assert.equal(result.lessons.travel.length,5);assert.equal(result.xp,25);assert.ok(result.completed.brief);
+  const result=await journey(db,'alice');assert.equal(result.lessons.travel.length,6);assert.ok(result.lessons.travel.includes('relationship'));assert.equal(result.xp,25);assert.ok(result.completed.brief);
 });
 test('earned XP recording rejects short, premature, repaired and foreign-session claims',async()=>{
   const {activity}=await import('../server/activity.js');const {journey}=await import('../server/journey.js');const {db,a,b}=await fixture();grant(db,a);grant(db,b);
