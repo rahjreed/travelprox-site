@@ -61,3 +61,18 @@
 .site-preview[data-template="metropolitan-escape"] .story-media,.site-preview[data-template="metropolitan-escape"] .story-card{border-radius:12px}
 .site-preview[data-template="metropolitan-escape"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
 .site-preview[data-template="metropolitan-escape"] .site-next.has-underlay>h2,.site-preview[data-template="metropolitan-escape"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Vegas Nights — upscale entertainment and resort travel, scoped to this template. */
+.site-preview[data-template="vegas-nights"]{background:#faf7f2;color:#261e2c}
+.site-preview[data-template="vegas-nights"] .site-hero{padding-block:clamp(64px,10vw,128px);min-height:clamp(365px,49vw,640px)}
+.site-preview[data-template="vegas-nights"] .site-hero h2{font-size:clamp(36px,6vw,74px);letter-spacing:-.045em;text-transform:none;font-weight:850;line-height:1.06}
+.site-preview[data-template="vegas-nights"] .site-top{border-bottom:1px solid #b18a4c}
+.site-preview[data-template="vegas-nights"] .site-learn,.site-preview[data-template="vegas-nights"] .site-compare{background:#fbf8f3}
+.site-preview[data-template="vegas-nights"] .site-story{background:#f3e9dc}
+.site-preview[data-template="vegas-nights"] .layout-video{background:#eee5ef}
+.site-preview[data-template="vegas-nights"] .site-learn small,.site-preview[data-template="vegas-nights"] .site-story small,.site-preview[data-template="vegas-nights"] .site-compare small{color:#815b26}
+.site-preview[data-template="vegas-nights"] .site-cards article{background:white;border:1px solid #e3d2b8;border-top:3px solid #b18a4c;border-radius:14px;box-shadow:0 8px 24px #261e2c0b}
+.site-preview[data-template="vegas-nights"] .site-cards article>b{background:#faf0df;color:#815b26;border-color:#e3d2b8;border-radius:50%}
+.site-preview[data-template="vegas-nights"] .site-story .story-media,.site-preview[data-template="vegas-nights"] .story-card{border-radius:16px}
+.site-preview[data-template="vegas-nights"] .site-next.has-underlay{padding-block:clamp(72px,11vw,128px)}
+.site-preview[data-template="vegas-nights"] .site-next.has-underlay>h2,.site-preview[data-template="vegas-nights"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}

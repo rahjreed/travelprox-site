@@ -561,3 +561,12 @@ test('Metropolitan Escape website can be saved and published; unknown template i
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
  await assert.rejects(()=>saveMemberState(db,'alice',{resource:'website',data:{...site,template:'unknown-template'},revision:1}),e=>e.status===400);
 });
+
+
+test('Vegas Nights website can be saved and published',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'vegas-nights',brandName:'City Travel',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#211528',overlayOpacity:'50',backgroundPosition:'center',backgroundApply:'both'};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ assert.equal((await readMemberState(db,'alice')).website.data.template,'vegas-nights');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+});
