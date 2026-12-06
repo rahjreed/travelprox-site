@@ -10,6 +10,18 @@ const WAVES = Object.freeze([12,10,12,10,12,10,12,10].map(s=>s*HZ));
 const RATES = Object.freeze({player:.8,powered:.9,boss:.336,scared:.224,tunnel:.1792,scaredTunnel:.1792});
 const POWER_TICKS = 10 * HZ;
 export const POWER_WARNING_TICKS = 3 * HZ;
+export const FRUITS=Object.freeze([
+  {kind:'cherries',name:'Cherries',points:100},
+  {kind:'strawberry',name:'Strawberry',points:300},
+  {kind:'peach',name:'Peach',points:500},
+  {kind:'pineapple',name:'Pineapple',points:700},
+  {kind:'mango',name:'Mango',points:1000},
+  {kind:'watermelon',name:'Watermelon',points:2000},
+  {kind:'grapes',name:'Grapes',points:3000},
+  {kind:'dragonfruit',name:'Dragon fruit',points:5000},
+].map(Object.freeze));
+const FRUIT_TICKS=12*HZ;
+const FRUIT_TILE={x:11,y:17};
 export function targetFor(id, player, manager, boss, scatter) {
   const tile = tileOf(player);
   if (scatter || (id===3 && squared(tileOf(boss),tile)<64)) return CORNERS[id];
@@ -56,7 +68,9 @@ export class Game {
     this.layout.rows.forEach((row,y)=>[...row].forEach((item,x)=>{
       if (item==='.' || item==='o') this.items.set(index({x,y}),item);
     }));
-    this.eaten=0; this.rates=RATES; this.resetActors();
+    this.eaten=0;this.coconuts=0;this.totalCoconuts=[...this.items.values()].filter(item=>item==='.').length;
+    this.fruit=null;this.fruitMilestones=0;this.fruitPending=0;
+    this.rates=RATES; this.resetActors();
   }
   resetActors() {
     this.player={...actor(SPAWN,'left'),want:null,align:null,delay:0};
@@ -67,6 +81,7 @@ export class Game {
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=WAVES;
     this.seed=1979; this.popup=null; this.captureFreeze=0; this.events=[];
+    this.fruit=null;
   }
   get powerExpiring() { return this.power>0 && this.power<=POWER_WARNING_TICKS; }
   input(dir) {
@@ -112,12 +127,29 @@ export class Game {
   collect() {
     const key=index(tileOf(this.player)), item=this.items.get(key);
     if(!item) return;
-    this.items.delete(key); this.eaten++; this.score+=item==='o'?50:10;
+    this.items.delete(key); this.eaten++;if(item==='.')this.coconuts++; this.score+=item==='o'?50:10;
     this.player.delay=item==='o'?3:1;
     this.events.push(item==='o'?'drink':'nut');
     if(item==='o') {
       this.power=POWER_TICKS; this.combo=0; this.signalReverse();
       for(const b of this.bosses) b.scared=this.power>0 && b.state!=='returning' && b.state!=='held';
+    }
+  }
+  updateFruit() {
+    const thresholds=[.30,.70];
+    while(this.fruitMilestones<2 && this.coconuts>=Math.ceil(this.totalCoconuts*thresholds[this.fruitMilestones])){
+      this.fruitMilestones++;this.fruitPending++;
+    }
+    if(this.fruit){
+      const f=this.fruit;
+      if(index(tileOf(this.player))===index(f)){
+        this.score+=f.points;this.popup={x:f.x,y:f.y,points:f.points,ticks:42};
+        this.events.push('fruit');this.fruit=null;
+      }else if(--f.ticks<=0)this.fruit=null;
+    }
+    if(!this.fruit&&this.fruitPending>0){
+      this.fruitPending--;
+      this.fruit={...FRUIT_TILE,...FRUITS[Math.min(this.level-1,FRUITS.length-1)],ticks:FRUIT_TICKS};
     }
   }
   clocks() {
@@ -190,7 +222,7 @@ export class Game {
       return;
     }
     if(this.captureFreeze>0) {this.captureFreeze--; return;}
-    this.age++; this.clocks(); this.movePlayer(); this.collect();
+    this.age++; this.clocks(); this.movePlayer(); this.collect();this.updateFruit();
     if(!this.items.size) {this.phase='clear'; this.timer=108; this.events.push('clear'); return;}
     if(this.popup && --this.popup.ticks===0) this.popup=null;
     for(const boss of this.bosses) {

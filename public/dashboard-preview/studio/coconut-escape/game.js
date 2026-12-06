@@ -1,6 +1,6 @@
 import {Game,HZ} from './engine.js';
 import {createRenderer} from './render.js';
-import {palm,coconut,drink} from './sprites.js';
+import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
 import {ArcadeAudio} from './audio.js';
 
@@ -30,7 +30,7 @@ for(const el of document.querySelectorAll('[data-boss]')) {
   headshot(el,{id:Number(el.dataset.boss)});
 }
 for(const el of document.querySelectorAll('[data-item]')) {
-  (el.dataset.item==='nut'?coconut:drink)(el.getContext('2d'),9,8);
+  (el.dataset.item==='nut'?coconut:el.dataset.item==='fruit'?fruit:drink)(el.getContext('2d'),9,8);
 }
 headshot($('head'),{style});
 const logo=$('mark').getContext('2d');
@@ -61,7 +61,7 @@ function update() {
   $('restart').hidden=!paused;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
   const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:matchMedia('(pointer:coarse)').matches?'Tap or swipe the pad':'Arrows or WASD to steer',clear:'Next: new island',death:'Caught by a boss'};
-  setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
+  setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.fruit?'Fruit +'+game.fruit.points+' · '+game.items.size+' left':game.items.size+' left'));
 }
 function resetClock(){lastTime=null;debt=0;dirty=true;}
 function pause() {game.pause();audio.stop();resetClock();update();}

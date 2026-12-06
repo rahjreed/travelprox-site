@@ -1,6 +1,6 @@
 import {POWER_WARNING_TICKS} from './engine.js';
 import {COLS,ROWS,TUNNEL} from './maze.js';
-import {palm,coconut,drink} from './sprites.js';
+import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
 import {postcard} from './scenery.js';
 const TILE=16, SIZE=COLS*TILE;
@@ -51,6 +51,11 @@ export function createRenderer(canvas) {
         c.fillStyle=Math.floor(time/250)%2?'#5e394d':'#463249';c.fillRect(x-7,y-7,14,14);
         drink(c,x,y-1);
       }
+    }
+    if(game.fruit){
+      const f=game.fruit,x=center(f.x),y=center(f.y);
+      c.fillStyle='#423043';c.fillRect(x-7,y-7,14,14);
+      if(f.ticks>180||Math.floor(f.ticks/10)%2===0)fruit(c,x,y,f.kind);
     }
     function drawActor(a,options) {
       const px=center(a.x),py=center(a.y),frame=Math.floor(a.distance*2.6);

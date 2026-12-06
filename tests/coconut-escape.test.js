@@ -156,3 +156,18 @@ test('all four mazes are distinct, connected, and keep the boss house and tunnel
     assert.equal(rows.join('').split('o').length-1,4);assert.equal(neighbor({x:0,y:TUNNEL},'left',false,rows).x,COLS-1);assert.equal(g.exitDistance.get(index(BASE)),2);
   }
 });
+
+test('fruit milestones, points, timeout, optional pickup and level reset',()=>{
+  const g=play();const total=g.totalCoconuts;
+  g.coconuts=Math.ceil(total*.30)-1;g.updateFruit();assert.equal(g.fruit,null);
+  g.coconuts++;g.updateFruit();assert.equal(g.fruit.kind,'cherries');assert.equal(g.fruit.ticks,12*HZ);
+  const items=g.items.size,score=g.score;Object.assign(g.player,{x:g.fruit.x,y:g.fruit.y});
+  g.updateFruit();assert.equal(g.score,score+100);assert.equal(g.items.size,items);assert.equal(g.fruit,null);assert.ok(g.events.includes('fruit'));
+  g.updateFruit();assert.equal(g.fruit,null);
+  g.coconuts=Math.ceil(total*.70);g.updateFruit();assert.ok(g.fruit);Object.assign(g.player,{x:1,y:1});
+  for(let i=0;i<12*HZ;i++)g.updateFruit();
+  assert.equal(g.fruit,null);assert.equal(g.fruitMilestones,2);
+  g.level=2;g.loadLevel();assert.equal(g.fruitMilestones,0);g.coconuts=Math.ceil(g.totalCoconuts*.30);g.updateFruit();assert.equal(g.fruit.kind,'strawberry');assert.equal(g.fruit.points,300);
+  g.level=3;g.loadLevel();g.coconuts=Math.ceil(g.totalCoconuts*.30);g.updateFruit();assert.equal(g.fruit.kind,'peach');assert.equal(g.fruit.points,500);
+  g.resetActors();g.updateFruit();assert.equal(g.fruit,null);assert.equal(g.fruitMilestones,1);
+});
