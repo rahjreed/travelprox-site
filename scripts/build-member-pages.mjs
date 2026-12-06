@@ -23,7 +23,7 @@ launcher=launcher.replace('href="/prompterson/"','href="/prompterson/?itinerary=
 await writeFile(target+'/studio/prompterson/index.html',launcher);
 await mkdir(target+'/business/links',{recursive:true});await cp(target+'/business/analytics/index.html',target+'/business/links/index.html');
 await mkdir(target+'/business/organization',{recursive:true});await cp(target+'/business/analytics/index.html',target+'/business/organization/index.html');
-await mkdir(target+'/business/domains',{recursive:true});await cp(target+'/business/analytics/index.html',target+'/business/domains/index.html');
+await mkdir(target+'/business/domains',{recursive:true});await writeFile(target+'/business/domains/index.html',(await readFile(target+'/business/analytics/index.html','utf8')).replace('<title>My Performance | Travel Pro X</title>','<title>Domains &amp; publishing | Travel Pro X</title>'));
 const replace=(text,old,value)=>{if(!text.includes(old))throw Error('Member adapter needs review: '+old.slice(0,70));return text.replaceAll(old,value);};
 let brand=await readFile(source+'/business/website/brand.js','utf8');
 brand=brand.replaceAll('localStorage.getItem','window.tpxMemberStorage.getItem');
