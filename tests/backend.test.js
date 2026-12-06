@@ -642,3 +642,12 @@ test('Grand Resort Escape website can be saved and published',async()=>{
  assert.equal((await readMemberState(db,'alice')).website.data.template,'grand-resort-escape');
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
 });
+
+
+test('Travelpreneur website can be saved and published with recruiting content',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const site={template:'travelpreneur',brandName:'Travel Business',primary:'#112233',accent:'#aabbcc',quiz:'',backgroundSource:'theme',overlayColor:'#0f172a',overlayOpacity:'50',backgroundPosition:'center',backgroundApply:'both',sections:{quizTitle:'Find your business fit',disclosure:'Earnings are not guaranteed.'}};
+ await saveMemberState(db,'alice',{resource:'website',data:site,revision:0});
+ const state=await readMemberState(db,'alice');assert.equal(state.website.data.template,'travelpreneur');assert.equal(state.website.data.sections.quizTitle,'Find your business fit');
+ await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
+});
