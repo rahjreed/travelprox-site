@@ -4,7 +4,7 @@ Existing template identifiers and layouts are retained. Built-in photographs use
 
 - Caribbean Escape: [tropical resort photograph](https://images.unsplash.com/photo-1540541338287-41700207dee6) and [beach at sunset](https://images.unsplash.com/photo-1507525428034-b723cf961d3e). These are illustrative travel scenes, not verified Caribbean properties.
 - Mountain Retreat: [Ryan Stone — Lake Louise](https://unsplash.com/photos/bXGUdxFeQUQ)
-- Theme Park Adventure: [Anastasia Vikhareva — Yokohama Cosmo World](https://unsplash.com/photos/hY4SnkE6H0k)
+- Theme Park Adventure: [Branden Skeli — amusement park](https://unsplash.com/photos/1e-_0Qqp2qg) and [Nathan Dumlao — roller coaster](https://unsplash.com/photos/h61o0gEWJfI), both listed as free under the Unsplash License.
 - Ocean Voyage: [Wolfgang Hasselmann — cruise ship](https://unsplash.com/photos/fjkNbUr0bkg); [Ethan Nguyen — deck at sunset](https://unsplash.com/photos/z0ZPPqGVEIU)
 
 Photo pages identify them as free under the Unsplash License. Images are decorative, not promises of specific itineraries or availability. Existing custom images take precedence. Remote image delivery and rendered appearance require browser verification.
@@ -12,3 +12,5 @@ Photo pages identify them as free under the Unsplash License. Images are decorat
 Caribbean legacy `none` background settings are migrated to theme defaults at render time; explicit solid color now uses `solid`. Existing uploaded and selected stock photos are preserved. Back to Default restores both background locations, template photos, overlay color/opacity and positioning. It does not reset text or other brand settings.
 
 Mountain Retreat refinement: separate scenic hero and quiz photographs, forest-toned reset defaults (40% overlay), and legacy missing/none background migration. Existing explicit solid, stock and uploaded backgrounds remain selectable. Image URLs require live visual verification.
+
+Theme Park refinement: distinct hero and supporting photographs, 50% deep indigo overlay on reset, and legacy missing/none background migration for this template. Existing explicit solid, stock and uploaded backgrounds remain available. Source photo pages were checked; CDN delivery and browser appearance remain unverified.

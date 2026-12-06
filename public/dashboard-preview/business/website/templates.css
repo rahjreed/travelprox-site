@@ -29,3 +29,11 @@
 .site-preview[data-template="personal-brand"] .site-next.has-underlay{padding-block:clamp(68px,10vw,116px)}
 .site-preview[data-template="personal-brand"] .site-next.has-underlay>h2,.site-preview[data-template="personal-brand"] .site-next.has-underlay>p{max-width:760px;margin-inline:auto}
 .site-preview[data-template="personal-brand"] .site-learn small,.site-preview[data-template="personal-brand"] .site-story small,.site-preview[data-template="personal-brand"] .site-compare small{color:#315646}
+
+/* Theme Park Adventure: bold photography, warm family-vacation accents. */
+.site-preview[data-template="travel-entrepreneur"] .site-hero.has-underlay{padding-block:clamp(48px,8vw,104px)}
+.site-preview[data-template="travel-entrepreneur"] .site-next.has-underlay{padding-block:clamp(68px,10vw,116px);border-block:0}
+.site-preview[data-template="travel-entrepreneur"] .site-next.has-underlay>h2,.site-preview[data-template="travel-entrepreneur"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+.site-preview[data-template="travel-entrepreneur"] .site-learn small,.site-preview[data-template="travel-entrepreneur"] .site-story small,.site-preview[data-template="travel-entrepreneur"] .site-compare small{color:#713d78}
+.site-preview[data-template="travel-entrepreneur"] .site-cards article{border-radius:18px;border-top:3px solid #a65b88}
+.site-preview[data-template="travel-entrepreneur"] .site-story .story-media{border-radius:20px}
