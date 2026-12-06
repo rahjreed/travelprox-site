@@ -660,3 +660,15 @@ test('Travel Collective website can be saved and published with recruiting conte
  const state=await readMemberState(db,'alice');assert.equal(state.website.data.template,'travel-collective');assert.equal(state.website.data.sections.quizTitle,'Find your business team fit');
  await publishAsset(db,'alice',{type:'site',publish:true});assert.equal((await readMemberState(db,'alice')).publications.site,true);
 });
+
+
+test('quiz result video and destination survive publication and scoring',async()=>{
+ const {db,a}=await fixture();grant(db,a);
+ const q={id:'result-media-test',type:'travel',brand:'Travel Brand',title:'Travel quiz',intro:'Explore',cta:'Next step',questions:[{text:'Choose',options:[{text:'A',result:0},{text:'B',result:1}]}],results:[{title:'A',description:'First result',videoUrl:'https://www.youtube.com/watch?v=abcdefghijk',buttonText:'Explore my options',buttonUrl:'https://example.com/referral'},{title:'B',description:'Second result'}]};
+ await saveMemberState(db,'alice',{resource:'quizzes',data:[q],revision:0});
+ const pub=await publishAsset(db,'alice',{type:'quiz',quizId:q.id,publish:true});
+ const submission=await recordMarketing(db,{action:'submit',id:pub.id,eventId:'result-media-submission',source:'direct',answers:[0],name:'Sample Lead',email:'sample@example.com',contactConsent:true,marketingConsent:false});
+ assert.equal(submission.result.videoUrl,q.results[0].videoUrl);assert.equal(submission.result.buttonUrl,q.results[0].buttonUrl);assert.equal(submission.result.buttonText,q.results[0].buttonText);
+ const invalid={...q,results:[{...q.results[0],buttonUrl:'javascript:alert(1)'},q.results[1]]};
+ await assert.rejects(()=>saveMemberState(db,'alice',{resource:'quizzes',data:[invalid],revision:1}),e=>e.status===400);
+});

@@ -48,7 +48,7 @@ function draw(){
    if(!response.ok){if(response.status===400)pending=null;throw Error(data.error==='invalid-contact'?'Enter a valid name and email address.':data.error==='contact-consent-required'?'Please confirm contact permission.':'Your result could not be saved. Please try again.');}
    app.replaceChildren();const result=el('div',undefined,app,'quiz-result');const check=el('span','✓',result,'quiz-result-mark');check.setAttribute('aria-hidden','true');el('p','YOUR PERSONALIZED RESULT',result,'quiz-kicker');const resultHeading=el('h1',data.result.title,result);el('p',data.result.description,result,'quiz-result-description');
    if(data.result.cta){const next=el('div',undefined,app,'quiz-next');el('h2','Your next step',next);el('p',data.result.cta,next);}
-   el('p','Thank you! Your answers and contact permission were recorded.',app,'quiz-success');focusHeading(resultHeading);
+   ui.resultExtras(result,data.result);el('p','Thank you! Your answers and contact permission were recorded.',app,'quiz-success');focusHeading(resultHeading);
   }catch(error){status.textContent=error.message;submit.disabled=false;back.disabled=false;for(const input of form.querySelectorAll('input'))input.disabled=false;}
   finally{busy=false;}
  };
