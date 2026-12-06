@@ -1,6 +1,7 @@
 import {Game,HZ} from './engine.js';
 import {createRenderer} from './render.js';
-import {person,palm,coconut,drink} from './sprites.js';
+import {palm,coconut,drink} from './sprites.js';
+import {CHARACTER_SIZE,person} from './characters.js';
 import {ArcadeAudio} from './audio.js';
 
 const $=id=>document.getElementById(id);
@@ -10,13 +11,14 @@ let best=0, style='man', lastTime=null, debt=0, dirty=true;
 try {best=Math.max(0,parseInt(localStorage.getItem(bestKey),10)||0);} catch {}
 const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
 const pad=(n,len)=>String(n).padStart(len,'0');
-function headshot(canvas,options,scale=1) {
+function headshot(canvas,options) {
   const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);
-  c.save();c.translate(canvas.width/2,canvas.height/2+1);c.scale(scale,scale);
+  const scale=Math.min(canvas.width/CHARACTER_SIZE.width,canvas.height/CHARACTER_SIZE.height);
+  c.save();c.translate(canvas.width/2,canvas.height/2+scale);c.scale(scale,scale);
   person(c,0,0,options);c.restore();
 }
 for(const b of document.querySelectorAll('[data-style]')) {
-  headshot(b.querySelector('canvas'),{style:b.dataset.style},1.65);
+  headshot(b.querySelector('canvas'),{style:b.dataset.style});
   b.onclick=()=>{
     style=b.dataset.style;
     document.querySelectorAll('[data-style]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
@@ -24,7 +26,7 @@ for(const b of document.querySelectorAll('[data-style]')) {
   };
 }
 for(const el of document.querySelectorAll('[data-boss]')) {
-  el.width=17;el.height=21;el.setAttribute('aria-hidden','true');
+  el.width=CHARACTER_SIZE.width;el.height=CHARACTER_SIZE.height;el.setAttribute('aria-hidden','true');
   headshot(el,{id:Number(el.dataset.boss)});
 }
 for(const el of document.querySelectorAll('[data-item]')) {
@@ -45,6 +47,7 @@ function update() {
   }
   setText($('best'),pad(best,6));setText($('level'),pad(game.level,2));setText($('lives'),String(game.lives));
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
+  document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   $('titles').hidden=!title&&!over;
   const banner={ready:'Ready!',paused:'Game paused',clear:'Island cleared!',over:'Game over',death:game.lives?'Caught!':'Last life lost'}[phase];
   $('banner').hidden=!banner;

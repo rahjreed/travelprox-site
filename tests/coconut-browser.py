@@ -51,13 +51,41 @@ def exercise(browser, device, width, height, mobile):
             for(let i=0;i<n;i++){ time+=1000/hz; nextFrame(time); }
         };
     }""")
+    page.evaluate("""() => {
+        window.actorPixels = (actor, top=-14, height=26) => {
+            const x=Math.round((actor.x+.5)*16), y=Math.round((actor.y+.5)*16);
+            return document.querySelector('#maze').getContext('2d')
+                .getImageData(x-13,y+top,26,height).data;
+        };
+        window.hasColor = (pixels, r, g, b) => pixels.some((value,i) =>
+            i%4===0 && value===r && pixels[i+1]===g && pixels[i+2]===b);
+    }""")
+    page.locator("#action").click()
+    page.evaluate("framesFor(92)")
+    assert page.evaluate("hasColor(actorPixels(sessionGame.player),182,106,62)")  # Kai's face
+    assert page.evaluate("hasColor(actorPixels(sessionGame.player),245,67,68)")  # Kai's shirt
+    page.locator("#pause").click()
     page.locator('[data-style="woman"]').click()
     assert page.locator('[data-style="woman"]').get_attribute("aria-pressed") == "true"
-    page.locator("#action").click()
+    page.locator("#restart").click()
     page.evaluate("framesFor(91)")
     assert page.evaluate("sessionGame.phase") == "play"
     page.evaluate("framesFor(1)")
     assert 10 < page.evaluate("sessionGame.player.x") < 11
+    assert page.evaluate("hasColor(actorPixels(sessionGame.player),237,162,95)")  # Maya's face
+    assert page.evaluate("hasColor(actorPixels(sessionGame.player),255,68,150)")  # Maya's flower
+    assert page.evaluate("""() => {
+        const shoes = () => {
+            const pixels=actorPixels(sessionGame.player,6,6);
+            return Array.from(pixels,(value,i) =>
+                i%4===0 && value===255 && pixels[i+1]===243 && pixels[i+2]===228);
+        };
+        const still=shoes();
+        framesFor(5);
+        const stride=shoes();
+        return still.some(Boolean) && stride.some(Boolean) && still.some((pixel,i)=>pixel!==stride[i]);
+    }""")
+    page.evaluate("sessionGame.start();framesFor(91)")
     if not mobile:
         # Feed the real rAF adapter two seconds at four display refresh rates.
         states = page.evaluate("""() => [30,60,120,144].map(hz=>{
@@ -99,6 +127,11 @@ def exercise(browser, device, width, height, mobile):
         Object.assign(g.player,{x:1,y:1,dir:'left',align:null,want:null,delay:0});framesFor(1);
     }""")
     assert page.evaluate("sessionGame.power===360")
+    assert page.evaluate("""() => {
+        const boss=sessionGame.bosses[0];
+        const pixels=actorPixels(boss);
+        return boss.scared && hasColor(pixels,81,103,209) && hasColor(pixels,100,237,255);
+    }""")
     old_score = int(page.locator("#score").inner_text())
     page.evaluate("""() => {
         for(const b of sessionGame.bosses){

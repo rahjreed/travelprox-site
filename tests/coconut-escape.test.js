@@ -19,16 +19,16 @@ test('every collectible, tunnel and public lane belongs to a connected loop',()=
 });
 test('continuous travel, buffered early corner, late corner, instant reversal and tunnel wrap',()=>{
   const g=play();const p=g.player;
-  g.movePlayer();assert.ok(p.x<11&&p.x>10.8);
+  g.movePlayer();assert.ok(Math.abs((11-p.x)*HZ-5.8)<1e-7);
   g.input('right');g.movePlayer();assert.equal(p.dir,'right');assert.equal(p.x,11);
   Object.assign(p,{x:8.5,y:17,dir:'right',want:null});g.input('up');
   g.movePlayer();assert.equal(p.want,'up');
-  for(let i=0;i<2;i++)g.movePlayer();
+  for(let i=0;i<4&&p.want;i++)g.movePlayer();
   assert.ok(p.x<9 && p.y<17 && p.align);
   for(let i=0;i<5;i++)g.movePlayer();assert.equal(p.x,9);
   Object.assign(p,{x:9.2,y:17,dir:'right'});g.input('up');g.movePlayer();assert.ok(p.x<9.2&&p.y<17);
   Object.assign(p,{x:0,y:TUNNEL,dir:'left',want:null,align:null});
-  for(let i=0;i<8;i++)g.movePlayer();assert.equal(tileOf(p).x,COLS-1);
+  for(let i=0;i<10;i++)g.movePlayer();assert.equal(tileOf(p).x,COLS-1);
 });
 test('pickups apply one and three frames of hit stop and the level speed ratios',()=>{
   const g=play(),p=g.player;Object.assign(p,{x:2,y:1});g.collect();assert.equal(g.score,10);

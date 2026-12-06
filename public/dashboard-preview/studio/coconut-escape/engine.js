@@ -1,7 +1,8 @@
 import {MAZE,COLS,BASE,GATE,SPAWN,TUNNEL,ORDER,OPPOSITE,VECTORS,wrap,neighbor,tileOf,index,squared,distancesFrom} from './maze.js';
 
 export const HZ = 60;
-const FULL_SPEED = 75.757576 / 8 / HZ; // tiles per simulation tick
+// Scale every movement mode from the same base pace, in tiles per tick.
+const FULL_SPEED = 7.25 / HZ;
 const EPS = 1e-7;
 const HOME_DISTANCE = distancesFrom(BASE);
 const EXIT_DISTANCE = distancesFrom(GATE);
@@ -69,7 +70,7 @@ export class Game {
     this.player={...actor(SPAWN,'left'),want:null,align:null,delay:0};
     this.bosses=[GATE,{x:11,y:11},{x:10,y:11},{x:12,y:11}].map((pos,id)=>({
       ...actor(pos,'left'),id,state:id===0?'active':'waiting',reverse:false,scared:false,
-      release:[0,60,180,320][id],dots:[0,0,18,42][id],
+      release:[0,85,220,385][id],dots:[0,0,18,42][id],
     }));
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=schedule(this.level);

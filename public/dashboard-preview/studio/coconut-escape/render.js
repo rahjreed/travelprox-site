@@ -1,5 +1,6 @@
 import {MAZE,COLS,ROWS,TUNNEL} from './maze.js';
-import {palm,coconut,drink,person} from './sprites.js';
+import {palm,coconut,drink} from './sprites.js';
+import {CHARACTER_SIZE,person} from './characters.js';
 import {postcard} from './scenery.js';
 const TILE=16, SIZE=COLS*TILE;
 const center=t=>(t+.5)*TILE;
@@ -51,8 +52,10 @@ export function createRenderer(canvas) {
     }
     function drawActor(a,options) {
       const px=center(a.x),py=center(a.y),frame=Math.floor(a.distance*2.6);
-      person(c,px,py,{...options,dir:a.dir,frame});
-      if(px<10||px>SIZE-10) person(c,px+(px<10?SIZE:-SIZE),py,{...options,dir:a.dir,frame});
+      const appearance={...options,dir:a.dir,frame};
+      const half=CHARACTER_SIZE.width/2;
+      person(c,px,py,appearance);
+      if(px<half || px>SIZE-half) person(c,px+(px<half?SIZE:-SIZE),py,appearance);
     }
     for(const b of game.bosses) drawActor(b,{id:b.id,scared:b.scared,flash:game.power<120 && Math.floor(game.power/12)%2,returning:b.state==='returning'});
     if(phase!=='death')drawActor(game.player,{style});
