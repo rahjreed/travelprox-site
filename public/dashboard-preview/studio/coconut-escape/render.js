@@ -1,3 +1,4 @@
+import {POWER_WARNING_TICKS} from './engine.js';
 import {MAZE,COLS,ROWS,TUNNEL} from './maze.js';
 import {palm,coconut,drink} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -57,7 +58,8 @@ export function createRenderer(canvas) {
       person(c,px,py,appearance);
       if(px<half || px>SIZE-half) person(c,px+(px<half?SIZE:-SIZE),py,appearance);
     }
-    for(const b of game.bosses) drawActor(b,{id:b.id,scared:b.scared,flash:game.power<120 && Math.floor(game.power/12)%2,returning:b.state==='returning'});
+    const flash=game.powerExpiring && Math.floor((POWER_WARNING_TICKS-game.power)/12)%2===0;
+    for(const b of game.bosses) drawActor(b,{id:b.id,scared:b.scared,flash,returning:b.state==='returning'});
     if(phase!=='death')drawActor(game.player,{style});
     else {
       const p=game.player, age=72-game.timer;

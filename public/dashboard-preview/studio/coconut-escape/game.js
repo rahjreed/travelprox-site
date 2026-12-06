@@ -60,19 +60,25 @@ function update() {
   setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
 }
 function resetClock(){lastTime=null;debt=0;dirty=true;}
-function pause() {game.pause();resetClock();update();}
-function resume() {game.resume();resetClock();canvas.focus({preventScroll:true});update();}
-$('action').onclick=()=>{
-  if(game.phase==='paused'){resume();return;}
-  if(audio.sound||audio.music) audio.enable();
-  game.start();audio.effect('start');resetClock();canvas.focus({preventScroll:true});update();
-};
-$('restart').onclick=()=>{game.start();resetClock();canvas.focus({preventScroll:true});update();};
+function pause() {game.pause();audio.stop();resetClock();update();}
+function resume() {
+  game.resume();resetClock();canvas.focus({preventScroll:true});update();
+  audio.enable().then(()=>audio.sync(game));
+}
+function start() {
+  audio.stop();game.start();resetClock();canvas.focus({preventScroll:true});update();
+  audio.enable();
+}
+$('action').onclick=()=>game.phase==='paused'?resume():start();
+$('restart').onclick=start;
 $('pause').onclick=()=>game.phase==='paused'?resume():pause();
-for(const type of ['sound','music']) $(type).onclick=()=>{
-  audio[type]=!audio[type];audio.enable();$(type).setAttribute('aria-pressed',String(audio[type]));
-  setText($(type).querySelector('b'),audio[type]?'on':'off');
-  if(type==='sound')audio.effect('nut');
+const sound=$('sound');
+sound.onclick=()=>{
+  audio.sound=!audio.sound;
+  sound.setAttribute('aria-pressed',String(audio.sound));
+  setText(sound.querySelector('b'),audio.sound?'on':'off');
+  if(audio.sound) audio.enable().then(()=>audio.sync(game));
+  else audio.stop();
 };
 const keys={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
 document.addEventListener('keydown',e=>{
@@ -108,8 +114,9 @@ function frame(now) {
   lastTime=now;
   while(debt+1e-7>=1000/HZ){
     debt-=1000/HZ;game.step();
+    audio.sync(game);
     for(const event of game.events)audio.effect(event);
-    audio.tick(game);dirty=true;
+    dirty=true;
   }
   if(dirty){render(game,style,now);update();dirty=false;}
   requestAnimationFrame(frame);

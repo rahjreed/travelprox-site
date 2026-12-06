@@ -8,18 +8,10 @@ const HOME_DISTANCE = distancesFrom(BASE);
 const EXIT_DISTANCE = distancesFrom(GATE);
 export const ROLES = ['Manager','Supervisor','Executive','Director'];
 const CORNERS = [{x:23,y:-2},{x:-1,y:-2},{x:23,y:24},{x:-1,y:24}];
-export function schedule(level) {
-  const first = level < 5 ? 7 : 5;
-  return [first,20,first,20,5,level===1?20:level<5?1033:1037,level===1?5:1/HZ,Infinity].map(s=>s*HZ);
-}
-export function powerTime(level) {
-  return Math.max(1, 6 - Math.floor(level/2)) * HZ;
-}
-export function speeds(level) {
-  if (level===1) return {player:.8,powered:.9,boss:.75,scared:.5,tunnel:.4};
-  if (level<5) return {player:.9,powered:.95,boss:.85,scared:.55,tunnel:.45};
-  return {player:level<21?1:.9,powered:1,boss:.95,scared:.6,tunnel:.5};
-}
+const WAVES = Object.freeze([7,20,7,20,5,20,5,Infinity].map(s=>s*HZ));
+const RATES = Object.freeze({player:.8,powered:.9,boss:.6,scared:.5,tunnel:.32,scaredTunnel:.4});
+const POWER_TICKS = 10 * HZ;
+export const POWER_WARNING_TICKS = 3 * HZ;
 export function targetFor(id, player, manager, boss, scatter) {
   const tile = tileOf(player);
   if (scatter || (id===3 && squared(tileOf(boss),tile)<64)) return CORNERS[id];
@@ -64,7 +56,7 @@ export class Game {
     MAZE.forEach((row,y)=>[...row].forEach((item,x)=>{
       if (item==='.' || item==='o') this.items.set(index({x,y}),item);
     }));
-    this.eaten=0; this.rates=speeds(this.level); this.resetActors();
+    this.eaten=0; this.rates=RATES; this.resetActors();
   }
   resetActors() {
     this.player={...actor(SPAWN,'left'),want:null,align:null,delay:0};
@@ -73,9 +65,10 @@ export class Game {
       release:[0,85,220,385][id],dots:[0,0,18,42][id],
     }));
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
-    this.wave=0; this.waveTime=0; this.waves=schedule(this.level);
+    this.wave=0; this.waveTime=0; this.waves=WAVES;
     this.seed=1979; this.popup=null; this.captureFreeze=0; this.events=[];
   }
+  get powerExpiring() { return this.power>0 && this.power<=POWER_WARNING_TICKS; }
   input(dir) {
     if ((this.phase==='ready'||this.phase==='play') && VECTORS[dir]) this.player.want=dir;
   }
@@ -123,7 +116,7 @@ export class Game {
     this.player.delay=item==='o'?3:1;
     this.events.push(item==='o'?'drink':'nut');
     if(item==='o') {
-      this.power=powerTime(this.level); this.combo=0; this.signalReverse();
+      this.power=POWER_TICKS; this.combo=0; this.signalReverse();
       for(const b of this.bosses) b.scared=this.power>0 && b.state!=='returning';
     }
   }
@@ -163,9 +156,8 @@ export class Game {
     const tunnel=b.y===TUNNEL && (b.x<5||b.x>COLS-6);
     let rate=this.rates.boss;
     if(b.state==='returning') rate=1.65;
-    else if(tunnel) rate=this.rates.tunnel;
+    else if(tunnel) rate=b.scared?this.rates.scaredTunnel:this.rates.tunnel;
     else if(b.scared) rate=this.rates.scared;
-    else if(b.id===0 && this.items.size<=20) rate+=this.items.size<=10?.1:.05;
     advance(b,FULL_SPEED*rate,t=>this.bossDirection(b,t));
   }
   contact(b) {

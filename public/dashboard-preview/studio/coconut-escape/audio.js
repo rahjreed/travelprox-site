@@ -1,33 +1,105 @@
-// Short original plucked tones, synthesised only after a user gesture.
+// Each cue uses one synthesizer voice. Notes are [start Hz, end Hz, seconds].
+const CUES = {
+  nut: {priority:0, wave:'triangle', volume:.11, notes:[[580,390,.025],[810,530,.040]]},
+  drink: {priority:1, wave:'square', volume:.060, notes:[[304,440,.065],[525,670,.065],[920,1310,.12]]},
+  capture: {priority:2, wave:'square', volume:.075, notes:[[730,400,.055],[670,960,.055],[1210,910,.095]]},
+  death: {priority:3, wave:'sawtooth', volume:.060, notes:[[390,235,.10],[210,134,.095],[127,52,.19]]},
+  clear: {priority:3, wave:'triangle', volume:.13, notes:[[370,370,.080],[554,554,.080],[740,740,.080],[988,1047,.19]]},
+};
+
 export class ArcadeAudio {
-  sound=false; music=false; beat=0; lastBeat=-1;
-  enable() {
+  sound=false;
+  cue=null;
+  siren=null;
+
+  async enable() {
+    if(!this.sound) return;
     try {
       this.ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-      this.ctx.resume().catch(()=>{});
+      await this.ctx.resume();
     } catch { /* Gameplay also works on devices without Web Audio. */ }
   }
-  tone(hz,length,type='triangle',delay=0,volume=.045,end=hz) {
-    if(!this.ctx || this.ctx.state!=='running') return;
-    const at=this.ctx.currentTime+delay, osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
-    osc.type=type;osc.frequency.setValueAtTime(hz,at);osc.frequency.exponentialRampToValueAtTime(end,at+length);
-    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.006);
-    gain.gain.exponentialRampToValueAtTime(.0001,at+length);
-    osc.connect(gain);gain.connect(this.ctx.destination);osc.start(at);osc.stop(at+length);
+
+  stopCue() {
+    if(!this.cue) return;
+    this.cue.gain.disconnect();
+    this.cue.osc.stop();
+    this.cue=null;
   }
+
   effect(event) {
-    if(!this.sound) return;
-    if(event==='nut') this.tone(520,.055,'triangle',0,.045,310);
-    if(event==='death') this.tone(349,.42,'sawtooth',0,.028,65);
-    const notes={drink:[440,660,990],capture:[554,740,1109],clear:[392,494,587,784],start:[392,523,659]};
-    notes[event]?.forEach((hz,i)=>this.tone(hz,.12,'square',i*.07,.023));
+    const cue=CUES[event];
+    if(!this.sound || this.ctx?.state!=='running' || !cue) return;
+    const {currentTime:now}=this.ctx;
+    if(this.cue && now<this.cue.end && cue.priority<this.cue.priority) return;
+    this.stopCue();
+
+    const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
+    osc.type=cue.wave;
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    let at=now;
+    for(const [from,to,length] of cue.notes) {
+      osc.frequency.setValueAtTime(from,at);
+      osc.frequency.exponentialRampToValueAtTime(to,at+length);
+      gain.gain.setValueAtTime(.0001,at);
+      gain.gain.exponentialRampToValueAtTime(cue.volume,at+.004);
+      gain.gain.exponentialRampToValueAtTime(.0001,at+length);
+      at+=length+.008;
+    }
+    const voice={osc,gain,end:at,priority:cue.priority};
+    this.cue=voice;
+    osc.onended=()=>{
+      osc.disconnect();
+      gain.disconnect();
+      if(this.cue===voice) this.cue=null;
+    };
+    osc.start(now);
+    osc.stop(at);
   }
-  tick(game) {
-    if(!this.music || game.phase!=='play' || game.age%15 || this.lastBeat===game.age) return;
-    this.lastBeat=game.age;
-    const melody=[392,0,523,659,0,587,523,0,330,392,0,494,0,440,392,0];
-    const n=this.beat++%16;
-    if(melody[n]) this.tone(melody[n],.16,'triangle',0,.036);
-    if(n%4===0) this.tone(n<8?131:110,.23,'sine',0,.05);
+
+  stopSiren() {
+    if(!this.siren) return;
+    const {carrier,pulse,depth,gain}=this.siren;
+    gain.disconnect();
+    pulse.stop();
+    carrier.stop();
+    pulse.disconnect();
+    depth.disconnect();
+    carrier.disconnect();
+    this.siren=null;
+  }
+
+  stop() {
+    this.stopCue();
+    this.stopSiren();
+  }
+
+  sync(game) {
+    if(!this.sound || this.ctx?.state!=='running' || game.phase!=='play' || !game.power) {
+      this.stopSiren();
+      return;
+    }
+    const {currentTime:now}=this.ctx;
+    if(!this.siren) {
+      const carrier=this.ctx.createOscillator(), pulse=this.ctx.createOscillator();
+      const depth=this.ctx.createGain(), gain=this.ctx.createGain();
+      carrier.type='triangle';
+      pulse.type='triangle';
+      carrier.frequency.value=315;
+      depth.gain.value=88;
+      gain.gain.value=.032;
+      pulse.connect(depth);
+      depth.connect(carrier.frequency);
+      carrier.connect(gain);
+      gain.connect(this.ctx.destination);
+      carrier.start(now);
+      pulse.start(now);
+      this.siren={carrier,pulse,depth,gain,warning:null};
+    }
+    if(this.siren.warning!==game.powerExpiring) {
+      this.siren.warning=game.powerExpiring;
+      this.siren.pulse.frequency.setValueAtTime(game.powerExpiring?8:3,now);
+    }
   }
 }

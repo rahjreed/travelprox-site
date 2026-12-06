@@ -39,6 +39,9 @@ def exercise(browser, device, width, height, mobile):
     # Drive its regular animation callback with an exact display clock.
     page.evaluate("""async () => {
         const {Game} = await import('./engine.js');
+        const {ArcadeAudio} = await import('./audio.js');
+        const sync = ArcadeAudio.prototype.sync;
+        ArcadeAudio.prototype.sync = function(game) { window.sessionAudio = this; sync.call(this,game); };
         const step = Game.prototype.step;
         Game.prototype.step = function() { window.sessionGame = this; step.call(this); };
         window.nextFrame = null;
@@ -60,8 +63,12 @@ def exercise(browser, device, width, height, mobile):
         window.hasColor = (pixels, r, g, b) => pixels.some((value,i) =>
             i%4===0 && value===r && pixels[i+1]===g && pixels[i+2]===b);
     }""")
+    assert page.locator("#music").count() == 0
+    page.locator("#sound").click()
+    page.wait_for_function("sessionAudio.ctx?.state === 'running'", polling=20)
     page.locator("#action").click()
     page.evaluate("framesFor(92)")
+    assert page.evaluate("!sessionAudio.siren && !sessionAudio.cue")
     assert page.evaluate("hasColor(actorPixels(sessionGame.player),182,106,62)")  # Kai's face
     assert page.evaluate("hasColor(actorPixels(sessionGame.player),245,67,68)")  # Kai's shirt
     page.locator("#pause").click()
@@ -117,6 +124,7 @@ def exercise(browser, device, width, height, mobile):
     page.evaluate("framesFor(24)")
     assert page.evaluate("sessionGame.player.dir === 'up' && sessionGame.player.y < 17")
     assert int(page.locator("#score").inner_text()) > 0
+    assert page.evaluate("sessionAudio.cue?.priority === 0")
     direction("s", 0, 50)
     page.evaluate("framesFor(3)")
     assert page.evaluate("sessionGame.player.dir") == "down"
@@ -126,7 +134,22 @@ def exercise(browser, device, width, height, mobile):
         const g=sessionGame;
         Object.assign(g.player,{x:1,y:1,dir:'left',align:null,want:null,delay:0});framesFor(1);
     }""")
-    assert page.evaluate("sessionGame.power===360")
+    assert page.evaluate("sessionGame.power===600")
+    assert page.evaluate("""() => {
+        const a=sessionAudio, drink=a.cue;
+        a.effect('nut');
+        return a.cue===drink && drink.priority===1 && a.siren.warning===false;
+    }""")
+    page.wait_for_function("sessionAudio.siren.pulse.frequency.value === 3", polling=20)
+    page.locator("#sound").click()
+    assert page.evaluate("!sessionAudio.siren && !sessionAudio.cue")
+    page.locator("#sound").click()
+    page.wait_for_function("sessionAudio.siren?.warning === false", polling=20)
+    page.locator("#pause").click()
+    assert page.evaluate("!sessionAudio.siren")
+    page.locator("#action").click()
+    page.wait_for_function("sessionAudio.siren?.warning === false", polling=20)
+    page.evaluate("framesFor(1)")
     assert page.evaluate("""() => {
         const boss=sessionGame.bosses[0];
         const pixels=actorPixels(boss);
@@ -137,17 +160,33 @@ def exercise(browser, device, width, height, mobile):
         for(const b of sessionGame.bosses){
             Object.assign(b,{x:1,y:1,state:'active',dir:'right',scared:true});
             framesFor(1);framesFor(36);
+            if(sessionAudio.cue?.priority!==2) throw Error('missing capture cue');
         }
     }""")
     assert int(page.locator("#score").inner_text()) == old_score + 3000
     page.evaluate("""() => {
-        // Park the revived bosses for the isolated expiry/clock assertion.
-        for(const b of sessionGame.bosses) Object.assign(b,{state:'waiting',release:Infinity});
-        const before=sessionGame.waveTime;
-        framesFor(sessionGame.power);
-        if(sessionGame.phase!=='play'||sessionGame.waveTime!==before) throw Error('power clock drift');
+        // Park the revived bosses so the only changes are to the power clock.
+        const g=sessionGame;
+        for(const b of g.bosses) Object.assign(b,{state:'waiting',release:Infinity});
+        Object.assign(g.bosses[0],{x:11,y:9,scared:true});
+        window.waveBefore=g.waveTime;
+        framesFor(g.power-181);
     }""")
-    assert page.evaluate("sessionGame.power === 0")
+    assert page.evaluate("sessionGame.power === 181 && sessionAudio.siren.warning === false")
+    assert page.evaluate("hasColor(actorPixels(sessionGame.bosses[0]),81,103,209)")
+    page.evaluate("framesFor(1)")
+    assert page.evaluate("sessionGame.power === 180 && sessionAudio.siren.warning === true")
+    assert page.evaluate("hasColor(actorPixels(sessionGame.bosses[0]),237,227,255)")
+    page.wait_for_function("sessionAudio.siren.pulse.frequency.value === 8", polling=20)
+    page.evaluate("""() => {
+        const pulse=sessionAudio.siren.pulse;
+        pulse.onended=()=>window.sirenStopped=true;
+        framesFor(179);
+        if (!sessionAudio.siren) throw Error('siren stopped early');
+        framesFor(1);
+    }""")
+    assert page.evaluate("sessionGame.power === 0 && sessionGame.waveTime === waveBefore && !sessionAudio.siren")
+    page.wait_for_function("window.sirenStopped", polling=20)
     page.locator("#pause").click()
     frozen = page.evaluate("sessionGame.age")
     page.evaluate("framesFor(120)")
@@ -166,11 +205,13 @@ def exercise(browser, device, width, height, mobile):
     }""")
     assert page.locator("#lives").inner_text() == "2"
     assert page.evaluate("sessionGame.phase") == "death", page.evaluate("sessionGame.phase")
+    assert page.evaluate("sessionAudio.cue?.osc.type === 'sawtooth'")
     page.evaluate("""() => {
         framesFor(164);
         const g=sessionGame;g.items.clear();g.items.set(17*23+11,'.');framesFor(1);
     }""")
     assert page.evaluate("sessionGame.phase") == "clear"
+    assert page.evaluate("sessionAudio.cue?.osc.type === 'triangle' && sessionAudio.cue.priority === 3")
     page.evaluate("framesFor(108)")
     assert page.locator("#level").inner_text() == "02"
     best = page.locator("#best").inner_text()
@@ -178,7 +219,7 @@ def exercise(browser, device, width, height, mobile):
     page.wait_for_function("document.querySelector('#best').textContent!=='000000'")
     assert page.locator("#best").inner_text() == best
     assert not errors, errors
-    print(f"{device} {width}x{height} passed: inputs, corner, pickups, four captures, expiry, pause, life, level, persistence.")
+    print(f"{device} {width}x{height} passed: keyboard/swipes, sprites, sound, warning flash and siren expiry, pauses, progression, persistence.")
     ctx.close()
 
 
