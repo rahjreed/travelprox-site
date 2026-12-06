@@ -1,0 +1,159 @@
+"""Run against a built Preview with Python Playwright and Chromium.
+
+COCONUT_ORIGIN defaults to a local HTTP server serving dist on port 4173.
+Set CHROMIUM_PATH to use a system Chromium installation.
+"""
+import os
+from playwright.sync_api import sync_playwright
+
+origin = os.environ.get("COCONUT_ORIGIN", "http://127.0.0.1:4173").rstrip("/")
+studio = origin + "/dashboard-preview/studio/"
+
+
+def swipe(client, page, dx, dy):
+    box = page.locator("#maze").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    for kind, points in [
+        ("touchStart", [{"x": x, "y": y}]),
+        ("touchMove", [{"x": x + dx, "y": y + dy}]),
+        ("touchEnd", []),
+    ]:
+        client.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+
+def exercise(browser, device, width, height, mobile):
+    ctx = browser.new_context(viewport={"width": width, "height": height},
+                              device_scale_factor=2 if mobile else 1, has_touch=mobile, is_mobile=mobile)
+    page = ctx.new_page()
+    errors, requests = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda req: requests.append(req.url))
+    page.goto(studio)
+    assert not any("/coconut-escape/" in url for url in requests), requests
+    page.get_by_role("link", name="Coconut Escape", exact=False).click()
+    page.wait_for_url("**/coconut-escape/**")
+    page.evaluate("document.fonts.ready")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.locator("#maze").bounding_box()["width"] >= min(width - 44, 360)
+    # Observe the running production instance without shipping a debug hook.
+    # Drive its regular animation callback with an exact display clock.
+    page.evaluate("""async () => {
+        const {Game} = await import('./engine.js');
+        const step = Game.prototype.step;
+        Game.prototype.step = function() { window.sessionGame = this; step.call(this); };
+        window.nextFrame = null;
+        window.requestAnimationFrame = cb => { nextFrame = cb; return 0; };
+    }""")
+    page.wait_for_function("!!window.nextFrame", polling=20)
+    page.evaluate("""() => {
+        let time = performance.now();
+        window.framesFor = (n, hz=60) => {
+            for(let i=0;i<n;i++){ time+=1000/hz; nextFrame(time); }
+        };
+    }""")
+    page.locator('[data-style="woman"]').click()
+    assert page.locator('[data-style="woman"]').get_attribute("aria-pressed") == "true"
+    page.locator("#action").click()
+    page.evaluate("framesFor(91)")
+    assert page.evaluate("sessionGame.phase") == "play"
+    page.evaluate("framesFor(1)")
+    assert 10 < page.evaluate("sessionGame.player.x") < 11
+    if not mobile:
+        # Feed the real rAF adapter two seconds at four display refresh rates.
+        states = page.evaluate("""() => [30,60,120,144].map(hz=>{
+            sessionGame.start();
+            framesFor(hz*2,hz);
+            const g=sessionGame;
+            return [g.age,g.score,g.player.x,g.player.y,g.bosses[0].x,g.bosses[0].y];
+        })""")
+        assert all(state == states[0] for state in states), states
+        page.evaluate("sessionGame.start();framesFor(91)")
+    client = ctx.new_cdp_session(page)
+    scroll = page.evaluate("scrollY")
+
+    def direction(key, dx, dy):
+        if mobile:
+            swipe(client, page, dx, dy)
+        else:
+            page.keyboard.press(key)
+
+    direction("ArrowRight", 50, 0)
+    page.evaluate("framesFor(1)")
+    assert page.evaluate("sessionGame.player.dir") == "right"
+    direction("a", -50, 0)
+    page.evaluate("framesFor(1)")
+    assert page.evaluate("sessionGame.player.dir") == "left"
+    direction("ArrowUp", 0, -50)
+    page.evaluate("framesFor(1)")
+    assert page.evaluate("sessionGame.player.want") == "up"
+    page.evaluate("framesFor(24)")
+    assert page.evaluate("sessionGame.player.dir === 'up' && sessionGame.player.y < 17")
+    assert int(page.locator("#score").inner_text()) > 0
+    direction("s", 0, 50)
+    page.evaluate("framesFor(3)")
+    assert page.evaluate("sessionGame.player.dir") == "down"
+    assert page.evaluate("scrollY") == scroll
+    # Cover later game states without requiring a perfectly played board.
+    page.evaluate("""() => {
+        const g=sessionGame;
+        Object.assign(g.player,{x:1,y:1,dir:'left',align:null,want:null,delay:0});framesFor(1);
+    }""")
+    assert page.evaluate("sessionGame.power===360")
+    old_score = int(page.locator("#score").inner_text())
+    page.evaluate("""() => {
+        for(const b of sessionGame.bosses){
+            Object.assign(b,{x:1,y:1,state:'active',dir:'right',scared:true});
+            framesFor(1);framesFor(36);
+        }
+    }""")
+    assert int(page.locator("#score").inner_text()) == old_score + 3000
+    page.evaluate("""() => {
+        // Park the revived bosses for the isolated expiry/clock assertion.
+        for(const b of sessionGame.bosses) Object.assign(b,{state:'waiting',release:Infinity});
+        const before=sessionGame.waveTime;
+        framesFor(sessionGame.power);
+        if(sessionGame.phase!=='play'||sessionGame.waveTime!==before) throw Error('power clock drift');
+    }""")
+    assert page.evaluate("sessionGame.power === 0")
+    page.locator("#pause").click()
+    frozen = page.evaluate("sessionGame.age")
+    page.evaluate("framesFor(120)")
+    assert frozen == page.evaluate("sessionGame.age")
+    page.locator("#action").click()
+    page.evaluate("""() => {
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+    }""")
+    assert page.evaluate("sessionGame.phase") == "paused"
+    page.locator("#action").click()
+    page.evaluate("""() => {
+        const g=sessionGame;Object.assign(g.bosses[0],g.player,{state:'active',scared:false});
+        framesFor(2);
+    }""")
+    assert page.locator("#lives").inner_text() == "2"
+    assert page.evaluate("sessionGame.phase") == "death", page.evaluate("sessionGame.phase")
+    page.evaluate("""() => {
+        framesFor(164);
+        const g=sessionGame;g.items.clear();g.items.set(17*23+11,'.');framesFor(1);
+    }""")
+    assert page.evaluate("sessionGame.phase") == "clear"
+    page.evaluate("framesFor(108)")
+    assert page.locator("#level").inner_text() == "02"
+    best = page.locator("#best").inner_text()
+    page.reload()
+    page.wait_for_function("document.querySelector('#best').textContent!=='000000'")
+    assert page.locator("#best").inner_text() == best
+    assert not errors, errors
+    print(f"{device} {width}x{height} passed: inputs, corner, pickups, four captures, expiry, pause, life, level, persistence.")
+    ctx.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),
+                                             args=["--disable-dev-shm-usage"])
+        for config in [("Desktop", 1280, 900, False), ("Android portrait", 393, 873, True),
+                       ("iPhone portrait", 390, 844, True)]:
+            exercise(browser, *config)
+        browser.close()

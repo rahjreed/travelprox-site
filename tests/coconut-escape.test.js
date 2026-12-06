@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game,HZ,speeds,powerTime,schedule,targetFor} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {COLS,MAZE,SPAWN,TUNNEL,BASE,ORDER,neighbor,tileOf,index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
+
+const play=()=>{const g=new Game();g.start();for(let i=0;i<90;i++)g.step();return g;};
+test('every collectible, tunnel and public lane belongs to a connected loop',()=>{
+  const queue=[SPAWN], seen=new Set([index(SPAWN)]);
+  for(const t of queue){
+    const next=ORDER.map(d=>neighbor(t,d)).filter(Boolean);
+    assert.ok(next.length>=2,`dead end at ${JSON.stringify(t)}`);
+    for(const n of next) if(!seen.has(index(n))){seen.add(index(n));queue.push(n);}
+  }
+  MAZE.forEach((row,y)=>{assert.equal(row.length,COLS);[...row].forEach((c,x)=>{
+    assert.equal(seen.has(index({x,y})),'.o '.includes(c));
+  });});
+  assert.equal(neighbor({x:0,y:TUNNEL},'left').x,COLS-1);
+  assert.equal(neighbor({x:11,y:9},'down'),null);
+});
+test('continuous travel, buffered early corner, late corner, instant reversal and tunnel wrap',()=>{
+  const g=play();const p=g.player;
+  g.movePlayer();assert.ok(p.x<11&&p.x>10.8);
+  g.input('right');g.movePlayer();assert.equal(p.dir,'right');assert.equal(p.x,11);
+  Object.assign(p,{x:8.5,y:17,dir:'right',want:null});g.input('up');
+  g.movePlayer();assert.equal(p.want,'up');
+  for(let i=0;i<2;i++)g.movePlayer();
+  assert.ok(p.x<9 && p.y<17 && p.align);
+  for(let i=0;i<5;i++)g.movePlayer();assert.equal(p.x,9);
+  Object.assign(p,{x:9.2,y:17,dir:'right'});g.input('up');g.movePlayer();assert.ok(p.x<9.2&&p.y<17);
+  Object.assign(p,{x:0,y:TUNNEL,dir:'left',want:null,align:null});
+  for(let i=0;i<8;i++)g.movePlayer();assert.equal(tileOf(p).x,COLS-1);
+});
+test('pickups apply one and three frames of hit stop and the level speed ratios',()=>{
+  const g=play(),p=g.player;Object.assign(p,{x:2,y:1});g.collect();assert.equal(g.score,10);
+  g.movePlayer();assert.equal(p.x,2);g.movePlayer();assert.ok(p.x<2);
+  Object.assign(p,{x:1,y:1});g.collect();assert.equal(g.score,60);assert.equal(p.delay,3);
+  for(let i=0;i<3;i++){g.movePlayer();assert.equal(p.x,1);}
+  assert.deepEqual(speeds(1),{player:.8,powered:.9,boss:.75,scared:.5,tunnel:.4});
+  assert.ok(speeds(2).boss>speeds(1).boss && speeds(5).boss>speeds(2).boss);
+  assert.ok(powerTime(2)<powerTime(1));
+});
+test('four chase targets, eight-tile boundary, scatter corners and deterministic tie order',()=>{
+  const p={x:5,y:7,dir:'right'},m={x:2,y:4},near={x:12,y:7},far={x:13,y:7};
+  assert.deepEqual(targetFor(0,p,m,far,false),{x:5,y:7});
+  assert.deepEqual(targetFor(1,p,m,far,false),{x:9,y:7});
+  assert.deepEqual(targetFor(2,p,m,far,false),{x:12,y:10});
+  assert.deepEqual(targetFor(3,p,m,far,false),{x:5,y:7});
+  assert.deepEqual(targetFor(3,p,m,near,false),targetFor(3,p,m,far,true));
+  assert.equal(new Set([0,1,2,3].map(id=>JSON.stringify(targetFor(id,p,m,far,true)))).size,4);
+  const g=play(),b=g.bosses[0];g.wave=1;Object.assign(b,{x:5,y:3,dir:'up'});
+  Object.assign(g.player,{x:4,y:2});assert.equal(g.bossDirection(b,b),'up');
+});
+test('schedule, reversals, frightened expiry and clock suspension',()=>{
+  const g=play(), b=g.bosses[0];
+  assert.deepEqual(schedule(1),[7,20,7,20,5,20,5,Infinity].map(s=>s*HZ));
+  for(let wave=0;wave<7;wave++){
+    for(let i=0;i<g.waves[wave]-1;i++)g.clocks();
+    assert.equal(g.wave,wave);g.clocks();assert.equal(g.wave,wave+1);assert.equal(b.reverse,true);
+    b.reverse=false;
+  }
+  g.wave=1;g.waveTime=83;Object.assign(g.player,{x:1,y:1});g.collect();assert.ok(b.scared&&b.reverse);
+  b.reverse=false;for(let i=0;i<powerTime(1);i++)g.clocks();
+  assert.equal(g.waveTime,83);assert.ok(!b.scared&&!b.reverse);g.clocks();assert.equal(g.waveTime,84);
+});
+test('release, captures and uncapturable return to the resort',()=>{
+  const g=play();
+  for(const [id,b] of g.bosses.entries()){
+    if(id===0)continue;
+    assert.equal(b.state,'waiting');g.eaten=60;g.age=b.release-1;g.moveBoss(b);assert.equal(b.state,'waiting');
+    g.age++;g.moveBoss(b);assert.equal(b.state,'exiting');
+  }
+  Object.assign(g.player,{x:1,y:1});g.collect();
+  for(const [id,b] of g.bosses.entries()){
+    Object.assign(b,{x:1,y:1,state:'active',scared:true,dir:'right'});const old=g.score;g.contact(b);
+    assert.equal(g.score-old,[200,400,800,1600][id]);assert.equal(b.state,'returning');
+    g.contact(b);assert.equal(g.lives,3);
+    let home=false;
+    for(let i=0;i<1200&&b.state!=='active';i++){
+      g.moveBoss(b);if(index(tileOf(b))===index(BASE))home=true;
+    }
+    assert.ok(home);assert.equal(b.state,'active');assert.ok(!b.scared);
+  }
+});
+test('collisions, life restart, game over, level clear and pause',()=>{
+  const g=play(),p=g.player;
+  for(let life=3;life>0;life--){
+    Object.assign(g.bosses[0],{x:g.player.x+.7,y:g.player.y});g.contact(g.bosses[0]);assert.equal(g.lives,life);
+    Object.assign(g.bosses[0],{x:g.player.x+.49});g.contact(g.bosses[0]);assert.equal(g.phase,'death');
+    g.pause();let t=g.timer;g.step();assert.equal(g.timer,t);g.resume();
+    while(g.phase==='death'||g.phase==='ready')g.step();
+  }
+  assert.equal(g.phase,'over');g.start();g.phase='play';
+  g.items=new Map([[index(SPAWN),'.']]);g.step();assert.equal(g.phase,'clear');
+  while(g.phase==='clear')g.step();assert.equal(g.level,2);assert.equal(g.rates.boss,.85);assert.ok(g.items.size>100);
+  assert.equal(g.score,10);assert.equal(g.lives,3);
+});
