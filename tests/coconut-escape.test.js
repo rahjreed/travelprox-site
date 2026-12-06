@@ -50,10 +50,14 @@ test('all levels share the same pace, opening schedule, releases and power durat
       for(const b of g.bosses) {
         Object.assign(b,{x:5.4,y:3,dir:'right',state:'active',distance:0});
         g.moveBoss(b);
-        assert.ok(Math.abs(b.distance*HZ-7.25*.75*.8)<1e-7);
+        assert.ok(Math.abs(b.distance*HZ-7.25*.42)<1e-7);
         Object.assign(b,{x:.2,y:TUNNEL,dir:'right',distance:0});
         g.moveBoss(b);
-        assert.ok(Math.abs(b.distance*HZ-7.25*.4*.8)<1e-7);
+        assert.ok(Math.abs(b.distance*HZ-7.25*.224)<1e-7);
+        Object.assign(b,{x:5.4,y:3,dir:'right',distance:0,scared:true});
+        g.moveBoss(b);
+        assert.ok(Math.abs(b.distance*HZ-7.25*.28)<1e-7);
+        b.scared=false;
       }
     }
     Object.assign(g.player,{x:1,y:1});g.collect();

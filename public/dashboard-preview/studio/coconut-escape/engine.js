@@ -9,7 +9,7 @@ const EXIT_DISTANCE = distancesFrom(GATE);
 export const ROLES = ['Manager','Supervisor','Executive','Director'];
 const CORNERS = [{x:23,y:-2},{x:-1,y:-2},{x:23,y:24},{x:-1,y:24}];
 const WAVES = Object.freeze([7,20,7,20,5,20,5,Infinity].map(s=>s*HZ));
-const RATES = Object.freeze({player:.8,powered:.9,boss:.6,scared:.5,tunnel:.32,scaredTunnel:.4});
+const RATES = Object.freeze({player:.8,powered:.9,boss:.42,scared:.28,tunnel:.224,scaredTunnel:.224});
 const POWER_TICKS = 10 * HZ;
 export const POWER_WARNING_TICKS = 3 * HZ;
 export function targetFor(id, player, manager, boss, scatter) {
