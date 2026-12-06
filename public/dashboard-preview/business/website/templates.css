@@ -183,3 +183,18 @@
 .site-preview[data-template="pacific-mexico"] .site-story .story-media,.site-preview[data-template="pacific-mexico"] .story-card{border-radius:20px}
 .site-preview[data-template="pacific-mexico"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
 .site-preview[data-template="pacific-mexico"] .site-next.has-underlay>h2,.site-preview[data-template="pacific-mexico"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+/* Grand Resort Escape — expansive upscale resort travel for couples and families. */
+.site-preview[data-template="grand-resort-escape"]{background:#f9f9f5;color:#173c43}
+.site-preview[data-template="grand-resort-escape"] .site-hero{padding-block:clamp(76px,12vw,150px);min-height:clamp(390px,53vw,690px)}
+.site-preview[data-template="grand-resort-escape"] .site-hero h2{font-family:Georgia,serif;font-size:clamp(36px,6.2vw,80px);letter-spacing:-.04em;font-weight:500;line-height:1.06;text-transform:none}
+.site-preview[data-template="grand-resort-escape"] .site-top{border-bottom:3px solid #d4af67}
+.site-preview[data-template="grand-resort-escape"] #learn,.site-preview[data-template="grand-resort-escape"] .site-compare{background:#f9f9f5}
+.site-preview[data-template="grand-resort-escape"] .site-story{background:#e2f0ed}
+.site-preview[data-template="grand-resort-escape"] .layout-video{background:#f5ebdc}
+.site-preview[data-template="grand-resort-escape"] #learn small,.site-preview[data-template="grand-resort-escape"] .site-story small,.site-preview[data-template="grand-resort-escape"] .site-compare small{color:#176b70}
+.site-preview[data-template="grand-resort-escape"] .site-cards article{background:#fff;border:1px solid #d6e6df;border-top:3px solid #d4af67;border-radius:18px;box-shadow:0 10px 30px #173c430b}
+.site-preview[data-template="grand-resort-escape"] .site-cards article>b{background:#e2f0ed;color:#176b70;border-color:#c0dcd6;border-radius:50%}
+.site-preview[data-template="grand-resort-escape"] .site-story .story-media,.site-preview[data-template="grand-resort-escape"] .story-card{border-radius:24px}
+.site-preview[data-template="grand-resort-escape"] .site-next.has-underlay{padding-block:clamp(80px,12vw,145px)}
+.site-preview[data-template="grand-resort-escape"] .site-next.has-underlay>h2,.site-preview[data-template="grand-resort-escape"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
