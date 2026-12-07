@@ -1,6 +1,7 @@
 // The explicitly authorized temporary exception never includes the apex/wildcard.
 export const controlledTestHostname='tpx-test.callistadigital.com';
 export const subscriberAuditHostname='tpx-audit.travelprox.com';
+export const liveFunnelAuditHostname='tpx-funnel-audit.travelprox.com';
 export function subscriberAuditEnabled(env=process.env,now=Date.now()){
  const until=Date.parse(env.TPX_SUBSCRIBER_DOMAIN_AUDIT_UNTIL||'');
  return env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='preview/multi-tenant-foundation'&&
@@ -9,6 +10,9 @@ export function subscriberAuditEnabled(env=process.env,now=Date.now()){
 }
 export function funnelValidationEnabled(env=process.env,now=Date.now()){
  return subscriberAuditEnabled({...env,TPX_SUBSCRIBER_DOMAIN_AUDIT_UNTIL:env.TPX_FUNNEL_VALIDATION_UNTIL},now);
+}
+export function liveFunnelAuditEnabled(env=process.env,now=Date.now()){
+ return subscriberAuditEnabled({...env,TPX_SUBSCRIBER_DOMAIN_AUDIT_UNTIL:env.TPX_LIVE_FUNNEL_AUDIT_UNTIL},now);
 }
 export function isControlledTestHost(host,env=process.env){
   return host===controlledTestHostname&&env.VERCEL_ENV==='preview'&&

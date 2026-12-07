@@ -12,6 +12,7 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
  const vercelHandler=createVercelAuthHandler({identity,connect,...vercelOptions});
  const domainTestHandler=createDomainTestHandler({identity,connect});
  const subscriberDomainTestHandler=createSubscriberDomainTestHandler({identity,connect});
+ const liveFunnelAuditHandler=createSubscriberDomainTestHandler({identity,connect,multi:true});
  const funnelValidationHandler=createFunnelValidationHandler({identity,connect});
  const adminHandler=endpoint(['GET','POST'],async req => {
   const user = await identity(req), db = await connect();
@@ -38,6 +39,7 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
  return (req,res)=>{
    if(req.query?.action==='domain-test')return domainTestHandler(req,res);
    if(req.query?.action==='subscriber-domain-test')return subscriberDomainTestHandler(req,res);
+   if(req.query?.action==='live-funnel-audit')return liveFunnelAuditHandler(req,res);
    if(req.query?.action==='funnel-validation')return funnelValidationHandler(req,res);
    if(typeof req.query?.action==='string'&&req.query.action.startsWith('vercel-callback?'))return malformedCallback(req,res);
    return req.query?.action==='vercel-integration'||isVercelCallback(req)?vercelHandler(req,res):adminHandler(req,res);
