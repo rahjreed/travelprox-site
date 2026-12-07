@@ -66,7 +66,7 @@ Preview carries the selected funnel ID into the existing shared preview player a
 
 ## Batch 5: validation and release controls
 
-Automated release checks: **413 Node tests passed, zero failed**, including the 16 new funnel regressions and the bounded deployed-API validation test; production build passed. Public-shell allowlist/shared quiz-preview build checks are run separately. Regression coverage includes all 16 templates, 1–10 questions, legacy quiz compatibility, authentication, billing, rewards and existing domain lifecycle behavior.
+Automated release checks: **415 Node tests passed, zero failed**, including the 16 new funnel regressions and the bounded deployed-API validation tests; production build passed. Both public-shell allowlist/shared quiz-preview build checks passed separately: 417 distinct automated checks in total, zero final failures. Regression coverage includes all 16 templates, 1–10 questions, legacy quiz compatibility, authentication, billing, rewards and existing domain lifecycle behavior.
 
 New coverage includes root quota accounting, all three paid-tier limits, concurrent final-slot publication and slug claims, 25-record storage bounds, idempotency, failed/stale swaps, atomic preservation, migration version separation, historical lead/link preservation, standalone white labeling, source checksums, downgrade selection/Launch denial, reporting ownership, host parity, root-independent serving, reserved routes, unknown paths and publication overrides.
 
@@ -80,10 +80,53 @@ The existing Super Admin integration page contains a bounded disposable validati
 
 Optional operator environment variable: `TPX_FUNNEL_VALIDATION_UNTIL`, an ISO UTC expiry no more than two hours ahead, scoped only to `preview/multi-tenant-foundation`. This permits test preparation, **not domain automation**. Its default is disabled. The control exercises the deployed member/public API dispatchers against real Firestore through trusted fixture identities, then unpublishes and revokes the fixture. It does not create a Firebase Auth login or test a new subscriber sign-in. No additional secrets, Stripe permissions, DNS, provider permissions, paid infrastructure or Vercel functions are needed. Cleanup/evidence remain available after expiry; completed fixtures cannot be reactivated through Prepare.
 
-Final deployed real-Firestore results and commit/deployment details are appended after execution. Existing subscriber workspaces are not migrated as part of this operator test.
+The real-Firestore results and release details follow below. Existing subscriber workspaces were not mass-migrated by this operator test.
 
 ## Restrictions and remaining release gates
 
 General domain automation remains disabled. No hostname is attached and no DNS/wildcard record is changed in this assignment. Production, billing, Private Jet development, Coconut Escape and Mr. Prompterson source/engines remain unchanged. The build adapter changes only website/funnel integrations; its existing arcade/recording generation blocks are unchanged.
 
 This completes the independent architecture on Preview, not a production migration or broad domain rollout. Production routing/activation still needs its separately approved rollout. Workspaces must opt into migration; unexpected/corrupt legacy records must be reviewed rather than forced. Slug tombstones intentionally do not redirect or become reusable automatically. Public routing still incurs authorization/provider checks and should be measured under production-like load before broad release. No new CDN cache is used to hide those checks.
+
+
+## Final release and real Firestore results — December 7, 2026
+
+Implementation commit: `92a93e719c6ca9760c498e1c67b4c0ad99644c26`. Validation correction: `4709f7ad38659fd0d9b4333d40b9aa982136a93c`. The latter was READY in deployment `dpl_BidPS1j5csXTGfQAUyfbkS4DmEND`, serving https://preview.travelprox.com. A final report-only deployment loads the expired validation window; the application implementation is unchanged.
+
+Four upstream Coconut Escape commits through `13256ff` arrived after the starting audit. The funnel work was rebased onto them without editing their game changes. No funnel commit changes Coconut Escape or Mr. Prompterson source/engines, Stripe/billing code, production, DNS or the wildcard. Original project-domain assignments were independently reread: all five retained their original names, project, branches, redirects, verification flags and timestamps; wildcard `updatedAt` remains `1789939759011`.
+
+The deployed Super Admin-controlled fixture exercised the existing member/public API dispatchers against real `travel-pro-x-dev` Firestore. Confirmed results:
+
+| Real database check | Result |
+| --- | --- |
+| Migration and repeated migration | Passed |
+| Root counts as one Economy slot | Passed |
+| Third publication rejected at two active slots | Passed |
+| Atomic Greece → Africa swap | Committed correctly; outgoing content retained |
+| Persisted operation retry | Passed after correcting the validation comparison |
+| Published quiz scoring and lead persistence | Passed |
+| Identical submission retry | Passed without another lead |
+| Immutable lead attribution | Africa funnel `bb3725fe-9b90-4974-8052-d352341e3512`, `/africa`, source `Independent funnel audit` |
+| Contact / optional marketing permission | `true` / `false` |
+| Original standalone quiz | Preserved |
+| Founder role, entitlement and test billing records | Hashes unchanged |
+| Cleanup | Completed; publications inactive and fixture grant revoked |
+| Domain automation | Disabled throughout |
+
+Cleanup persisted `cleanedAt: 2026-12-07T13:54:26.730Z` and `fixtureMembershipRevoked: true`. Drafts, snapshots, operation receipts, the synthetic lead and migration evidence remain available for audit; no subscriber content was deleted. The final `swapCommitted: false` diagnostic reflects both fixture publications being inactive after cleanup, while historical `swapVerified: true` and `leadVerified: true` confirm the completed checks.
+
+The first deployed test correctly completed the swap but incorrectly failed its retry assertion. The harness compared `JSON.stringify(first)` with `JSON.stringify(retry)`. The original result's fields were `id, published, swappedOut, url`; Firestore returned `id, published, url, swappedOut`. A new store regression that reorders persisted map fields reproduced the exact failure. The correction canonicalizes object fields for the test comparison, leaves arrays ordered, and does not change the actual publishing validation or quota enforcement. The submission retry assertion received the same correction. A bounded Resume operation replays the existing receipt rather than executing another swap. Cleanup now safely handles an expired temporary fixture membership without reactivating it. Both normal-order and reordered-map fixture regressions pass.
+
+The final full suite passed **415 tests**, including this reproduction/fix. Two built-artifact checks also passed, for **417 automated checks, zero final failures**. Production builds passed before and after the validation correction. Existing large Mr. Prompterson bundle warnings are unchanged; no recording code was altered.
+
+The deployed subscriber library rendered correctly in a separate read-only founder session, showing First Class lifetime complimentary access and one primary publication occupying one of ten slots. The operator test did not select or mutate that subscriber's content. Subscriber opt-in migration remains available through My Funnels; no forced bulk migration is enabled.
+
+The validation environment window was then explicitly expired. Final operator controls must show Run and Resume disabled, while read-only evidence and bounded cleanup remain available. `TPX_CUSTOM_DOMAIN_AUTOMATION` was never enabled, and no hostname attachment or DNS action occurred. The temporary local test server and created local test tabs were closed.
+
+### Validation limits and remaining launch gates
+
+- Host/path parity, unknown/reserved paths, root independence, private-route rejection, tier limits and tenant isolation passed request-level regressions with synthetic trusted-provider facts. This assignment did not attach a live hostname for another `/greece` → quiz → lead test. That final live activation test remains separately controlled.
+- Real Firestore testing used a marked operator-provisioned subscriber identity behind verified Super Admin authorization. A disposable Firebase Auth signup/sign-in and a normal subscriber's real authenticated edit session were not repeated. The approved editor/browser flows were exercised against isolated loopback API fixtures instead.
+- Responsive checks used actual 375px rendering iframes because the browser viewport override did not reliably resize the task tab. Library, quiz and swap confirmation fit their frame; physical iOS/Android and additional-browser certification remain outstanding.
+- Do not roll back to a pre-funnel reader after opting in workspaces without an explicit data-preserving recovery. Preserve the new schema-compatible reader or export/reconcile post-migration edits before any restoration.
+- Broad production migration, production-safe domain activation, paid infrastructure, hostname automation, redirects for retired slugs and new billing workflows are outside this release. No additional secret credentials or manual Stripe configuration is required.
