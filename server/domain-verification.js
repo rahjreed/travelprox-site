@@ -4,6 +4,7 @@ import {domainTxtPrefix,normalizeCustomDomain} from './domain-names.js';
 import {integrationConfig,integrationAccessToken,rejectIntegrationToken,vercelScope} from './vercel-integration.js';
 import {mutationWindow} from './domain-test-scope.js';
 import {verifyTls} from './domain-tls.js';
+import {isSubscriberHostname} from './subdomain-names.js';
 
 const {projectId,teamId,gitBranch}=vercelScope;
 
@@ -86,7 +87,7 @@ function ownershipRecords(domain){
     .map(record=>({type:'TXT',name:record.domain,value:record.value}));
 }
 
-export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTls=verifyTls,canMutate=mutationWindow,normalizeHost=normalizeCustomDomain}={}){
+export function vercelDomainAdapter(config,request=fetch,{readOnly=false,allowWildcard=false,checkTls=verifyTls,canMutate=mutationWindow,normalizeHost=normalizeCustomDomain}={}){
   if(typeof config.getAccessToken!=='function')throw providerFailure('domain-automation-not-configured');
   if(config.projectId!==projectId||config.teamId!==teamId||config.gitBranch!==gitBranch)throw providerFailure('domain-automation-not-configured');
   const routes='/projects/'+projectId+'/domains';
@@ -109,8 +110,8 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTl
   const verifyDomain=async function(hostname,beforeMutation){
     hostname=normalizeHost(hostname);
     const domainPath='/v9'+routes+'/'+encodeURIComponent(hostname);
-    function bound(data){
-      if(data?.projectId!==projectId||data.name!==hostname||data.gitBranch!==gitBranch||
+    function bound(data,expected=hostname){
+      if(data?.projectId!==projectId||data.name!==expected||data.gitBranch!==gitBranch||
         (data.teamId!=null&&data.teamId!==teamId)||
         data.redirect!=null||data.redirectStatusCode!=null||data.customEnvironmentId!=null||typeof data.verified!=='boolean'){
         throw providerFailure('vercel-domain-scope-mismatch',409);
@@ -124,10 +125,19 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTl
       return bound(data);
     }
     let domain=await read();
+    // Read-only wildcard reuse is valid only in the same deployment scope.
+    // A production wildcard never authorizes a Preview hostname; exact foreign
+    // attachments already failed bound() above and cannot be bypassed here.
+    if(!domain&&allowWildcard&&isSubscriberHostname(hostname)){
+      const wildcard=await api('/v9'+routes+'/'+encodeURIComponent('*.travelprox.com'));
+      if(wildcard.status===200&&wildcard.data?.gitBranch===gitBranch)domain=bound(wildcard.data,'*.travelprox.com');
+      else if(![200,404].includes(wildcard.status))throw responseError(wildcard.status,wildcard.retryAfter);
+    }
     if(!domain){
       if(readOnly)throw providerFailure('vercel-domain-missing',409);
       if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
       await beforeMutation();
+      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
       const {status,data,retryAfter}=await api('/v10'+routes,{method:'POST',body:{name:hostname,gitBranch}});
       if(status===200||status===201)domain=bound(data);
       else if(status===400||status===409||transient(status)){
@@ -137,9 +147,10 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTl
         if(!domain)throw responseError(status,retryAfter);
       }else throw responseError(status,retryAfter);
     }
-    if(!domain.verified&&!readOnly){
+    if(!domain.verified&&!readOnly&&domain.name===hostname){
       if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
       await beforeMutation();
+      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
       const {status,data,retryAfter}=await api(domainPath+'/verify',{method:'POST'});
       if(status===200)domain=bound(data);
       else if(status===400||status===409||transient(status)){
@@ -177,7 +188,7 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,checkTl
 // disabled. It cannot attach, reassign, verify with POST, or remove a hostname.
 export function readOnlyDomainAdapters(db,env=process.env,normalizeHost=normalizeCustomDomain){
  const auth=integrationConfig(env);if(!auth)return null;
- return {resolveTxt:trustedTxtResolver(),scope:vercelScope,verifyDomain:vercelDomainAdapter({...vercelScope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,normalizeHost})};
+ return {resolveTxt:trustedTxtResolver(),scope:vercelScope,verifyDomain:vercelDomainAdapter({...vercelScope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,allowWildcard:true,normalizeHost})};
 }
 
 export function domainVerificationAdapters(config,db){

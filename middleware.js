@@ -1,7 +1,7 @@
 import {next,rewrite} from '@vercel/functions';
 import {database} from './server/firestore.js';
 import {requestDestination,customRoutingScope,customerRoute,customerCacheHeaders} from './server/domain-hosts.js';
-import {resolveConnectedCustomDomain,resolveConnectedCustomDomainTx} from './server/custom-domains.js';
+import {resolveConnectedCustomDomainTx} from './server/custom-domains.js';
 import {ensureDomainFresh} from './server/domain-maintenance.js';
 import {funnelPath,funnelPublicationForPath} from './server/funnels.js';
 import {readPublication} from './server/public-marketing.js';
@@ -19,9 +19,10 @@ export function createMiddleware({connect=database,env=process.env,refresh=ensur
       const scope=customRoutingScope(env),url=new URL(request.url),route=customerRoute(url.pathname,request.method);
       if(!scope||!route)return unavailable();
       const started=performance.now(),db=await connect();
-      if(!await refresh(db,destination.hostname,{env})||!await resolveConnectedCustomDomain(db,destination.hostname,scope))return unavailable();
-      if(route.kind==='site'||route.kind==='quiz')await db.runTransaction(async tx=>{
+      if(!await refresh(db,destination.hostname,{env}))return unavailable();
+      await db.runTransaction(async tx=>{
         const binding=await resolveConnectedCustomDomainTx(tx,destination.hostname,scope);if(!binding)throw Error('unavailable');
+        if(route.kind!=='site'&&route.kind!=='quiz')return;
         const pretty=funnelPath(url.pathname);if((pretty||url.pathname==='/')&&url.searchParams.has('id'))throw Error('ambiguous-path');
         const id=url.searchParams.get('id')||await funnelPublicationForPath(tx,binding,pretty?.slug||'',pretty?.quiz||false);
         const asset=await tx.get('published/'+id);if(!asset||asset.workspaceId!==binding.workspaceId||asset.ownerUid!==binding.ownerUid)throw Error('unavailable');

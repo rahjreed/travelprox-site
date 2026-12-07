@@ -10,10 +10,13 @@ import {ensureDomainFresh} from './domain-maintenance.js';
 import {subscriberAuditHostname,subscriberAuditEnabled,liveFunnelAuditHostname,liveFunnelAuditEnabled} from './domain-test-scope.js';
 import {liveFunnelOperations,liveFunnelOperation} from './live-funnel-audit.js';
 import {readFunnels} from './funnels.js';
+import {managedScope,managedAdapters,activateReservedDomains} from './managed-domains.js';
+export const managedAuditHostname='tpx-cd4-audit.travelprox.com';
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 async function protectedHash(tx,uid){const user=await tx.get('users/'+uid),path=user?.personalWorkspaceId?'workspaces/'+user.personalWorkspaceId:null;const role=await tx.get('platformAdmins/'+uid),grant=path?await tx.get(path+'/entitlements/current'):null,billing=path?await tx.get(path+'/billing/test'):null;return createHash('sha256').update(JSON.stringify(canonical({role,grant,billing}))).digest('hex');}
-export function createSubscriberDomainTestHandler({identity,connect,env=process.env,adaptersFactory=readOnlyDomainAdapters,multi=false}={}){
- const hostname=multi?liveFunnelAuditHostname:subscriberAuditHostname,label=hostname.split('.')[0],enabled=multi?liveFunnelAuditEnabled:subscriberAuditEnabled;
+export function createSubscriberDomainTestHandler({identity,connect,env=process.env,adaptersFactory,multi=false,managed=false}={}){
+ const hostname=managed?managedAuditHostname:multi?liveFunnelAuditHostname:subscriberAuditHostname,label=hostname.split('.')[0],enabled=managed?e=>!!managedScope(e)?.hosts.includes(hostname):multi?liveFunnelAuditEnabled:subscriberAuditEnabled;
+ const factory=adaptersFactory||(managed?managedAdapters:readOnlyDomainAdapters);
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');let db,token,manifestPath;
   try{
@@ -52,12 +55,13 @@ export function createSubscriberDomainTestHandler({identity,connect,env=process.
      await db.runTransaction(async tx=>{const m=await fixtureContext(tx);tx.set(manifestPath,{...m,[ownerUid===uid?'workspaceId':'otherWorkspaceId']:account.workspaceId});});
     }
     const state=await subscriberDomainAction(db,uid,{action:'subdomain',operation:'claim',label});
+    if(managed)await activateReservedDomains(db,uid,{env,adapters:factory(db,env)});
     await db.runTransaction(async tx=>{await fixtureContext(tx);audit(tx,operator.uid,'subscriber-domain-audit-prepared',hostname);});return res.status(200).json({...state,hostname,realFirestore:true});
    }
    if(!manifest.workspaceId||!manifest.otherWorkspaceId)throw new HttpError(409,'domain-audit-prepare-required');
    if(input.operation==='evidence'&&manifest.cleanedAt)return res.status(200).json({cleanedAt:manifest.cleanedAt,protectedFounderRecordsUnchanged:await db.runTransaction(async tx=>{await fixtureContext(tx);return (await protectedHash(tx,operator.uid))===manifest.baselineHash;})});
    if(multi&&liveFunnelOperations.includes(input.operation))return res.status(200).json(await liveFunnelOperation({db,uid,manifest,fixtureContext,manifestPath,hostname},input.operation));
-   const state=await readSubscriberDomain(db,uid),adapters=adaptersFactory(db,env,registryHostname);
+   const state=await readSubscriberDomain(db,uid),adapters=input.operation==='cleanup'&&!adaptersFactory?readOnlyDomainAdapters(db,env,registryHostname):factory(db,env,registryHostname);
    if(input.operation==='inspect')return res.status(200).json({...state,hostname,realFirestore:true,cleanedAt:manifest.cleanedAt||null,automationEnabled:false});
    if(input.operation==='verify')return res.status(200).json(await subscriberDomainAction(db,uid,{action:'subdomain',operation:'verify',label,revision:state.domain.revision},{adapters}));
    if(input.operation==='disconnect')return res.status(200).json(await subscriberDomainAction(db,uid,{action:'subdomain',operation:'disconnect',label,revision:state.domain.revision}));

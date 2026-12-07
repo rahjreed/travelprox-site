@@ -22,7 +22,7 @@ export async function ensureDomainFresh(db,hostname,{env=process.env,now=Date.no
     tx.set(path,{...candidate,revalidation:{...candidate.revalidation,token,leaseUntil:now()+60000}});return candidate;
   });
   if(!claim)return current.provider?.schemaVersion===2&&current.provider.validUntil>now();
-  const adapter=verify||vercelDomainAdapter({...scope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,normalizeHost:registryHostname});
+  const adapter=verify||vercelDomainAdapter({...scope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,allowWildcard:true,normalizeHost:registryHostname});
   let facts,failure=null;
   try{
     failure=claim.kind==='subscriber'?null:await checkProof(claim,resolveTxt||trustedTxtResolver());

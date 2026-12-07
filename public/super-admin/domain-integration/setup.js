@@ -1,7 +1,9 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {authorizationDestination} from './destination.js';
+import {mountManagedDomainAdmin} from './managed.js';
 const auth=getAuth(initializeApp({apiKey:'AIzaSyCX68pQOuiP6vzYlkZmzVONFPobDLo7W1U',authDomain:'travel-pro-x-dev.firebaseapp.com',projectId:'travel-pro-x-dev',appId:'1:52799505075:web:fb93763f6399285bcfe6c6'}));
+onAuthStateChanged(auth,user=>{if(user)mountManagedDomainAdmin(auth);});
 const status=document.getElementById('status'),install=document.getElementById('install');
 const messages={'super-admin-required':'Super Admin access is required.','vercel-auth-not-configured':'Server credentials are not configured yet.','vercel-installation-start-limited':'Please wait 30 seconds before starting another installation.'};
 async function api(start=false){

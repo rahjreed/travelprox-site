@@ -1,7 +1,7 @@
 import {request} from './client.js';
 document.title='Domains & publishing | Travel Pro X';
 const main=document.querySelector('main'),css=document.createElement('link');css.rel='stylesheet';css.href='/member/domains.css';document.head.append(css);main.classList.add('domains-page');
-let settings,proof=null,busy=false;
+let settings,proof=null,busy=false,polls=0;
 const messages={'invalid-domain':'Enter a hostname only, such as trips.example.com. Leave out https:// and paths.','reserved-domain':'That hostname is reserved for the platform.','invalid-subdomain':'Use 3–40 letters, numbers or hyphens, beginning with a letter. Choose a name that is not reserved.','subdomain-unavailable':'That name is unavailable. Choose another.','workspace-subdomain-already-reserved':'Your workspace already has a reserved name. Contact support for a name change.','domain-already-claimed':'This hostname is unavailable. Contact support if you own it.','workspace-domain-already-claimed':'Your workspace already has a domain reservation. Contact support to change it safely.','domain-claim-changed':'The domain changed in another session. Refresh its status before continuing.','domain-verification-rate-limited':'Please wait 30 seconds before checking again.','domain-verification-in-progress':'A check is already in progress. Refresh shortly.','published-website-required':'Publish your saved website in Brand Studio before reserving a domain.','custom-domain-membership-required':'Custom domains require active Business Class or First Class access.','website-membership-required':'A published website requires Economy or above.','domain-verifier-not-configured':'Platform verification is awaiting operator configuration. Your reservation is saved.','domain-challenge-expired':'The ownership record expired. Generate a new TXT record and replace only the old TPX verification value.'};
 const el=(tag,text,parent,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;parent?.append(node);return node;};
 function button(text,parent,fn,disabled=false){const b=el('button',text,parent);b.type='button';b.disabled=busy||disabled;b.onclick=fn;return b;}
@@ -32,7 +32,7 @@ async function perform(payload,success){if(busy)return;busy=true;document.queryS
 function renderControls(){for(const b of document.querySelectorAll('main button'))b.disabled=b.dataset.locked==='true';}
 function status(parent,domain){
  const managed=domain?.kind==='subscriber';
- const label=!domain?'Not reserved':managed?(domain.effectiveConnected?'Ready':domain.status==='disconnected'?'Disconnected':'Setting up your address'):domain.status==='connected'&&!domain.effectiveConnected?'Revalidation required':({pending:'Reserved · awaiting platform activation',verification_required:'Verification required',connected:'Connected',failed:'Action needed',disconnected:'Disconnected'})[domain.status]||'Not connected';
+ const label=!domain?'Available':managed?(domain.effectiveConnected?'Active and secure':domain.status==='disconnected'?'Disconnected':!domain.eligible||domain.failure&&domain.failure!=='platform-activation-pending'?'Action required':domain.integration?.status==='checking'?'Activating':'Reserved'):domain.status==='connected'&&!domain.effectiveConnected?'Revalidation required':({pending:'Reserved',verification_required:'Verification required',connected:'Active and secure',failed:'Action required',disconnected:'Disconnected'})[domain.status]||'Not connected';
  const state=el('p',label,parent,'domain-status');state.dataset.state=domain?.effectiveConnected?'connected':domain?.status==='failed'?'failed':'pending';if(!domain)return;
  el('p',domain.hostname,parent,'domain-hostname');
  if(managed){el('p',domain.effectiveConnected?'Your address is ready to share.':domain.status==='disconnected'?'Your address is disconnected. Your saved website remains intact.':'Travel Pro X handles activation for you. No technical setup is needed.',parent,'domain-note');if(domain.effectiveConnected)visitWebsite(el('div','',parent,'domain-actions'),'https://'+domain.hostname+(domain.landingPath||'/'),'Visit Website');return;}
@@ -65,9 +65,11 @@ function render(){
  el('p','Included with Economy and above',personal,'domain-plan');status(personal,subscriber.domain?{...subscriber.domain,kind:'subscriber'}:null);
  if(!subscriber.domain||subscriber.domain.status==='disconnected'){
   const input=field('Choose your address',subscriber.domain?.hostname.split('.')[0],personal,'.travelprox.com');input.id='subscriberName';input.maxLength=40;input.placeholder='your-agency';el('p','One name per workspace. Your name stays reserved after disconnect to protect your visitors. Contact support to change it.',personal,'domain-note');
-  locked(button(subscriber.domain?'Reconnect reserved name':'Reserve My Address',personal,()=>perform({action:'subdomain',operation:'claim',label:input.value},'Your address is reserved. We are preparing it for you. Check here for activation status.')), !subscriber.eligible||!subscriber.publishedUrl);
+  locked(button('Check availability',personal,async()=>{try{const result=await request('/api/member',{action:'subdomain',operation:'availability',label:input.value});announce(result.available?'Available — reserve this address to keep it.':'This name is unavailable. Choose another.');}catch(error){announce(messages[error.message]||'Unable to check this name.');}}),!subscriber.eligible);
+  locked(button(subscriber.domain?'Reconnect reserved name':'Reserve My Address',personal,()=>perform({action:'subdomain',operation:'claim',label:input.value},'Your address is reserved. Publish a website or funnel and TPX will prepare your secure address automatically.')), !subscriber.eligible);
  }else{
-   const actions=el('div','',personal,'card-actions');button('Refresh activation status',actions,()=>perform({action:'subdomain',operation:'verify',label:subscriber.domain.hostname.split('.')[0],revision:subscriber.domain.revision}));
+   const actions=el('div','',personal,'card-actions');button('Refresh activation status',actions,async()=>{try{await load();announce('Address status refreshed.');}catch{announce('Unable to refresh right now. Try again shortly.');}});
+   if(!subscriber.publishedUrl)el('p','Your name is reserved. Publish a website or independent funnel to activate it.',personal,'domain-note');
   button('Disconnect TPX address',actions,()=>{if(confirm('Stop serving your published website at this TPX address? Your saved data and original published URL remain.'))perform({action:'subdomain',operation:'disconnect',label:subscriber.domain.hostname.split('.')[0],revision:subscriber.domain.revision},'TPX address disconnected.');}).className='domain-secondary domain-disconnect';
  }
  el('p','Travel Pro X sets up and secures your TPX address for you. We will show Ready when activation is complete.',personal,'domain-note');
@@ -77,7 +79,7 @@ function render(){
  if(!custom.automationEnabled)el('p','Connection activation is paused. You can reserve a domain, verify ownership and disconnect. Provider checks are read-only; TPX will not attach a domain while automation is disabled.',own,'domain-note');
  if(!custom.domain||custom.domain.status==='disconnected'){
   const input=field('Custom hostname',custom.domain?.hostname||'',own);input.id='customHostname';input.placeholder='trips.example.com';input.maxLength=253;
-  locked(button(custom.domain?'Reconnect domain reservation':'Reserve custom domain',own,()=>perform({action:'domain',operation:'claim',hostname:input.value},'Domain reserved. Generate your TXT ownership record below.')),!custom.eligible||!subscriber.publishedUrl);
+  locked(button(custom.domain?'Reconnect domain reservation':'Reserve custom domain',own,()=>perform({action:'domain',operation:'claim',hostname:input.value},'Domain reserved. Generate your TXT ownership record below.')),!custom.eligible);
  }
  const domain=custom.domain;
  if(domain&&domain.status!=='disconnected'){
@@ -98,3 +100,5 @@ function render(){
  if(focused)document.getElementById(focused)?.focus();renderControls();
 }
 await load();
+// A bounded visible-page poll resumes certificate/DNS setup without a paid job.
+const activationPoll=setInterval(async()=>{if(document.hidden||busy)return;const pending=[settings.subscriber.domain,settings.custom.domain].some(d=>d&&d.status!=='disconnected'&&!d.effectiveConnected);if(!pending||polls>=8){clearInterval(activationPoll);return;}polls++;busy=true;try{await load();}catch{/* Keep the last verified state; never display a guessed success. */}finally{busy=false;renderControls();}},15000);

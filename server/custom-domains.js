@@ -51,7 +51,7 @@ export function publicClaim(claim,ctx,now){
   const expired=claim.status!=='connected'&&claim.challenge?.expiresAt<=now;
   const showProvider=eligible&&ctx.hasPublished&&claim.ownershipVerifiedAt&&!expired;
   return {
-    hostname:claim.hostname,status:claim.status,revision:claim.revision,eligible,
+    hostname:claim.hostname,kind:claim.kind||'custom',status:claim.status,revision:claim.revision,eligible,
     publishedUrl:ctx.availablePublicationId?'/p/?id='+ctx.availablePublicationId:null,
     landingPath:ctx.landingPath,
     effectiveConnected:claim.status==='connected'&&ctx.hasPublished&&eligible&&claim.provider?.validUntil>now,
@@ -74,7 +74,7 @@ export function publicClaim(claim,ctx,now){
 }
 function write(tx,claim,action,now){
   tx.set(claimPath(claim.hostname),claim);
-  tx.set('workspaces/'+claim.workspaceId+'/domainAudit/'+randomUUID(),{action,hostname:claim.hostname,actorUid:claim.ownerUid,revision:claim.revision,at:new Date(now).toISOString()},true);
+  tx.set('workspaces/'+claim.workspaceId+'/domainAudit/'+randomUUID(),{action,hostname:claim.hostname,actorUid:claim.ownerUid,revision:claim.revision,status:claim.status,failure:claim.failure||null,at:new Date(now).toISOString()},true);
 }
 export async function readCustomDomain(db,uid,options={}){
   const now=clock(options);
@@ -91,7 +91,8 @@ export async function customDomainAction(db,uid,input,options={}){
   if(isControlledTestHost(hostname))await db.runTransaction(tx=>requireSuperAdmin(tx,options.operatorUid||uid));
   if(input.operation==='verify')return verifyCustomDomain(db,uid,hostname,input.revision,options);
   return db.runTransaction(async tx=>{
-    const ctx=await context(tx,uid,{eligible:input.operation!=='disconnect',published:input.operation!=='disconnect',now});
+    if(options.authorize)await options.authorize(tx);
+    const ctx=await context(tx,uid,{eligible:input.operation!=='disconnect',published:input.operation!=='disconnect'&&input.operation!=='claim',now});
     const [pointer,claim]=await Promise.all([tx.get(pointerPath(ctx.workspaceId)),tx.get(claimPath(hostname))]);
     if(input.operation==='claim'){
       if(claim&&(claim.workspaceId!==ctx.workspaceId||claim.ownerUid!==uid))throw new HttpError(409,'domain-already-claimed');
@@ -143,6 +144,7 @@ async function verifyCustomDomain(db,uid,hostname,revision,options){
   const token=randomUUID();
   const path=claimPath(hostname);
   async function load(tx){
+    if(options.authorize)await options.authorize(tx);
     const now=clock(options);
     if(isControlledTestHost(hostname))await requireSuperAdmin(tx,options.operatorUid||uid);
     const ctx=await context(tx,uid,{eligible:true,published:true,now});

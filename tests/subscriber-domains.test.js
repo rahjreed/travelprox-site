@@ -39,13 +39,13 @@ test('concurrent reservations are unique, idempotent, workspace-bound and never 
  assert.equal((await readSubscriberDomain(f.db,'bob')).domain,null);
  await rejects(()=>customDomainAction(f.db,'alice',{action:'domain',operation:'claim',hostname:'alice-agency.travelprox.com'}),'reserved-domain');
 });
-test('only website memberships with an owned publication can reserve; billing, lifetime and roles remain unchanged',async()=>{
+test('website memberships can reserve before publishing; activation still requires content and preserves billing and roles',async()=>{
  const f=await fixture(),path='workspaces/'+f.ids.alice+'/entitlements/current',grant=f.db.docs.get(path);f.db.docs.set('platformRoles/alice',{role:'super_admin',active:true});f.db.docs.set('workspaces/'+f.ids.alice+'/billing/current',{sentinel:true});
  const protectedBefore=structuredClone([...f.db.docs].filter(([key])=>/entitlements|platformRoles|billing/.test(key)));
  await claim(f.db);assert.deepEqual([...f.db.docs].filter(([key])=>/entitlements|platformRoles|billing/.test(key)),protectedBefore);
  f.db.docs.set(path,{...grant,plan:'launch'});await rejects(()=>claim(f.db),'website-membership-required');
  f.db.docs.set(path,{...grant,plan:'economy'});assert.equal((await claim(f.db)).domain.eligible,true);
- f.db.docs.delete('published/'+f.ids.alice+'_site');await rejects(()=>claim(f.db),'published-website-required');
+ f.db.docs.delete('published/'+f.ids.alice+'_site');const reserved=await claim(f.db);assert.equal(reserved.domain.effectiveConnected,false);await rejects(()=>subscriberDomainAction(f.db,'alice',{action:'subdomain',operation:'verify',label:'alice-agency',revision:reserved.domain.revision},{adapters:adapters()}),'published-website-required');
 });
 test('read-only verified scope and TLS are required; failed checks never activate a reservation',async()=>{
  for(const patch of [{verified:false},{configured:false},{tlsReady:false},{projectId:'other'},{teamId:'other'},{gitBranch:'main'},{hostname:'foreign.travelprox.com'},{tlsExpiresAt:Date.now()+1000}]){

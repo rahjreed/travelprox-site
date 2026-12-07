@@ -7,15 +7,22 @@ import {createVercelAuthHandler,isVercelCallback} from '../server/vercel-integra
 import {createDomainTestHandler} from '../server/domain-test.js';
 import {createSubscriberDomainTestHandler} from '../server/subscriber-domain-test.js';
 import {createFunnelValidationHandler} from '../server/funnel-validation.js';
+import {managedDomainAdmin} from '../server/managed-domain-admin.js';
 
 export const createHandler = ({identity = authenticate, connect = database, ...vercelOptions} = {}) => {
  const vercelHandler=createVercelAuthHandler({identity,connect,...vercelOptions});
  const domainTestHandler=createDomainTestHandler({identity,connect});
  const subscriberDomainTestHandler=createSubscriberDomainTestHandler({identity,connect});
  const liveFunnelAuditHandler=createSubscriberDomainTestHandler({identity,connect,multi:true});
+ const managedAuditHandler=createSubscriberDomainTestHandler({identity,connect,multi:true,managed:true});
  const funnelValidationHandler=createFunnelValidationHandler({identity,connect});
  const adminHandler=endpoint(['GET','POST'],async req => {
   const user = await identity(req), db = await connect();
+  if(req.query?.action==='managed-domains'){
+    if(req.method==='GET')return managedDomainAdmin(db,user.uid,{operation:req.query.hostname?'history':'list',...(req.query.hostname?{hostname:req.query.hostname}:{}),...(req.query.after?{after:req.query.after}:{})});
+    if(req.headers.origin!=='https://preview.travelprox.com')throw new HttpError(403,'domain-origin-denied');
+    return managedDomainAdmin(db,user.uid,body(req,['operation','hostname','revision','after']));
+  }
   if (req.method === 'GET') {
     const action = req.query?.action || 'session';
     if (action === 'session') return adminSession(db,user);
@@ -40,6 +47,7 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
    if(req.query?.action==='domain-test')return domainTestHandler(req,res);
    if(req.query?.action==='subscriber-domain-test')return subscriberDomainTestHandler(req,res);
    if(req.query?.action==='live-funnel-audit')return liveFunnelAuditHandler(req,res);
+   if(req.query?.action==='managed-domain-audit')return managedAuditHandler(req,res);
    if(req.query?.action==='funnel-validation')return funnelValidationHandler(req,res);
    if(typeof req.query?.action==='string'&&req.query.action.startsWith('vercel-callback?'))return malformedCallback(req,res);
    return req.query?.action==='vercel-integration'||isVercelCallback(req)?vercelHandler(req,res):adminHandler(req,res);

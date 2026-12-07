@@ -15,10 +15,11 @@ export async function funnelLibrary(){
  const hero=el('section',undefined,main);hero.className='hero';el('div','YOUR MARKETING DESTINATIONS',hero).className='eyebrow';el('h1','My Funnels',hero);el('p','One address. Independent destinations. Your primary website stays at the root.',hero);
  const body=el('section',undefined,main);body.className='panel';const status=el('p','Loading your funnels…',body);status.role='status';
  let library,busy=false;
- let domains;try{domains=await request('/api/member?action=domain-settings');}catch{domains=null;}
+ let domains;
  const run=async fn=>{if(busy)return;busy=true;body.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();await render();}catch(error){status.textContent=message(error);}finally{busy=false;body.querySelectorAll('button').forEach(b=>b.disabled=b.dataset.locked==='true');}};
  async function render(){
   library=await request('/api/member?action=funnels');body.replaceChildren(status);status.textContent='';
+  try{domains=await request('/api/member?action=domain-settings');}catch{domains=null;}
   if(library.migrationRequired){
    el('h2','Bring your primary website into My Funnels',body);el('p','Your existing website, publication links, standalone quizzes and lead history will be preserved. Nothing new will be published.',body);
    button('Review existing website',body,async event=>{event.currentTarget.disabled=true;try{const review=await call('review');el('p',(review.rootPublished?'Your published primary website will use one publishing slot. ':'Your primary website is currently a draft. ')+review.standaloneQuizCount+' standalone quizzes will remain separate.'+(review.missingPublishedQuiz?' The existing website has a missing published quiz; review its connection after setup.':''),body);button('Enable My Funnels',body,()=>run(()=>call('migrate')));}catch(error){status.textContent=message(error);event.currentTarget.disabled=false;}});return;
@@ -29,7 +30,7 @@ export async function funnelLibrary(){
   for(const item of library.items){
    const card=el('section',undefined,body);card.className='panel';el('h2',item.name+(item.root?' · Primary website':''),card);el('p',item.root?'/':'/'+item.slug,card);
    el('p',item.active?'Published':item.paused?'Paused by membership limit':'Draft',card).className='publication-status';
-   if(item.active)for(const address of [domains?.subscriber?.domain,domains?.custom?.domain])if(address?.effectiveConnected){const url='https://'+address.hostname+(item.root?'/':'/'+item.slug);link(url,url,card);}
+   if(item.active)for(const address of [domains?.subscriber?.domain,domains?.custom?.domain])if(address?.effectiveConnected){const url='https://'+address.hostname+(item.root?'/':'/'+item.slug);link(url,url,card);button('Copy funnel URL',card,async()=>{try{await navigator.clipboard.writeText(url);status.textContent='Funnel URL copied.';}catch{const copy=field('Copy this funnel URL',card);copy.value=url;copy.readOnly=true;copy.focus();copy.select();}});}
    const actions=el('div',undefined,card);actions.className='card-actions';link('Edit website',editorUrl(item.id),actions);link('Edit quiz & results',editorUrl(item.id,true),actions);link('Preview Website','/dashboard/business/website/preview/?funnel='+encodeURIComponent(item.id),actions);
    if(item.active){link('Open published funnel','/p/?id='+item.site,actions);button('Publish saved changes',actions,()=>run(()=>call('publish',{id:item.id,revision:item.revision,operationId:op()})));button('Unpublish',actions,()=>{if(confirm('Unpublish '+item.name+'? Saved content and leads will remain. A retained funnel paused by your membership may take the available slot.'))run(()=>call('unpublish',{id:item.id,revision:item.revision,operationId:op()}));});}
    else if(item.paused){const selectSlot=button('Use a publishing slot',actions,()=>run(()=>call('priority',{ids:[item.id,...library.items.filter(x=>x.active).map(x=>x.id)].slice(0,library.limit),manifestRevision:library.manifestRevision})));selectSlot.disabled=library.limit===0;selectSlot.dataset.locked=String(selectSlot.disabled);}
