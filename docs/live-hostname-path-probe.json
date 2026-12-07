@@ -1,0 +1,1761 @@
+{
+  "host": "https://tpx-funnel-audit.travelprox.com",
+  "runId": "e4add510-1192-4df6-a8b3-44243ba73bf8",
+  "phases": [
+    {
+      "phase": "baseline",
+      "at": "2026-12-07T14:53:54.421Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2837,
+          "totalMs": 2853,
+          "routeMs": 1778.4,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1483,
+          "totalMs": 1485,
+          "routeMs": 1246.2,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2061,
+          "totalMs": 2063,
+          "routeMs": 498.1,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1222,
+          "totalMs": 1223,
+          "routeMs": 432.4,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 936,
+          "totalMs": 938,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_primary_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 737,
+          "totalMs": 738,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2028,
+          "totalMs": 2029,
+          "routeMs": 451,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1714,
+          "totalMs": 1715,
+          "routeMs": 448.9,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1066,
+          "totalMs": 1068,
+          "routeMs": 967.6,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1155,
+          "totalMs": 1156,
+          "routeMs": 1063.4,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?slug=greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1543,
+          "totalMs": 1543,
+          "routeMs": 405.3,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=greece&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1621,
+          "totalMs": 1622,
+          "routeMs": 440,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 620,
+          "totalMs": 623,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 688,
+          "totalMs": 691,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1969,
+          "totalMs": 1969,
+          "routeMs": 383,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2091,
+          "totalMs": 2093,
+          "routeMs": 433,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1216,
+          "totalMs": 1217,
+          "routeMs": 1123.4,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 965,
+          "totalMs": 965,
+          "routeMs": 894.8,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?slug=africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1866,
+          "totalMs": 1867,
+          "routeMs": 552.7,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=africa&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1341,
+          "totalMs": 1342,
+          "routeMs": 408,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1063,
+          "totalMs": 1067,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 621,
+          "totalMs": 622,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1607,
+          "totalMs": 1607,
+          "routeMs": 403.1,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1585,
+          "totalMs": 1587,
+          "routeMs": 429.8,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1087,
+          "totalMs": 1088,
+          "routeMs": 955.8,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 960,
+          "totalMs": 960,
+          "routeMs": 882.1,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?slug=china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1673,
+          "totalMs": 1673,
+          "routeMs": 368.7,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=china&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1701,
+          "totalMs": 1701,
+          "routeMs": 489.8,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 650,
+          "totalMs": 655,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 869,
+          "totalMs": 898,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1981,
+          "totalMs": 1982,
+          "routeMs": 478.6,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1960,
+          "totalMs": 1964,
+          "routeMs": 493,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_audit-quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 707,
+          "totalMs": 708,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/dashboard/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 103,
+          "totalMs": 107,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/super-admin/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 65,
+          "totalMs": 67,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/api/member",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 64,
+          "totalMs": 65,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/api/admin",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 60,
+          "totalMs": 61,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/api/billing",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 69,
+          "totalMs": 73,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/login/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 73,
+          "totalMs": 75,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/auth/account/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 68,
+          "totalMs": 69,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/domain-site/index.html",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 130,
+          "totalMs": 132,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/member/client.js",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 83,
+          "totalMs": 84,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/missing-path",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 857,
+          "totalMs": 858,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/greece/unknown",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 66,
+          "totalMs": 68,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/api/public?slug=",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1248,
+          "totalMs": 1248,
+          "routeMs": 378.8,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-ce955041b7d78914308b5c899c39f86bd0c4275618208a08a39debe848db78b9_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 653,
+          "totalMs": 653,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-ce955041b7d78914308b5c899c39f86bd0c4275618208a08a39debe848db78b9_site",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1215,
+          "totalMs": 1216,
+          "routeMs": 399.7,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/greece?id=individual-ce955041b7d78914308b5c899c39f86bd0c4275618208a08a39debe848db78b9_site",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1768,
+          "totalMs": 1771,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/api/public?id=individual-ce955041b7d78914308b5c899c39f86bd0c4275618208a08a39debe848db78b9_audit-quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 550,
+          "totalMs": 551,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1176,
+          "totalMs": 1177,
+          "routeMs": 385.8,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1213,
+          "totalMs": 1214,
+          "routeMs": 407.3,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1301,
+          "totalMs": 1301,
+          "routeMs": 387.9,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2023,
+          "totalMs": 2023,
+          "routeMs": 408.3,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1145,
+          "totalMs": 1145,
+          "routeMs": 379.7,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1455,
+          "totalMs": 1455,
+          "routeMs": 390.9,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1310,
+          "totalMs": 1310,
+          "routeMs": 370.4,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1542,
+          "totalMs": 1542,
+          "routeMs": 388.3,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1273,
+          "totalMs": 1274,
+          "routeMs": 409,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        }
+      ],
+      "checks": 126,
+      "passed": true
+    },
+    {
+      "phase": "limit",
+      "at": "2026-12-07T14:56:36.211Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2064,
+          "totalMs": 2077,
+          "routeMs": 1651.6,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1223,
+          "totalMs": 1224,
+          "routeMs": 1150.2,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1341,
+          "totalMs": 1342,
+          "routeMs": 1184.6,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1155,
+          "totalMs": 1155,
+          "routeMs": 1081.1,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 993,
+          "totalMs": 1005,
+          "routeMs": 904,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1033,
+          "totalMs": 1034,
+          "routeMs": 950.3,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1062,
+          "totalMs": 1067,
+          "routeMs": 951.1,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 962,
+          "totalMs": 962,
+          "routeMs": 894.7,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/reserve",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 969,
+          "totalMs": 970,
+          "routeMs": 906.6,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/reserve/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1096,
+          "totalMs": 1097,
+          "routeMs": 1021.3,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/replacement",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 918,
+          "totalMs": 919,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/replacement/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 968,
+          "totalMs": 972,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        }
+      ],
+      "checks": 24,
+      "passed": true
+    },
+    {
+      "phase": "swap",
+      "at": "2026-12-07T18:54:16.686Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 6793,
+          "totalMs": 6814,
+          "routeMs": 5431.5,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1348,
+          "totalMs": 1349,
+          "routeMs": 1077.8,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 2764,
+          "totalMs": 2773,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1881,
+          "totalMs": 1888,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1838,
+          "totalMs": 1840,
+          "routeMs": 1756.1,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1219,
+          "totalMs": 1219,
+          "routeMs": 1136.2,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1249,
+          "totalMs": 1251,
+          "routeMs": 1087.4,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1100,
+          "totalMs": 1101,
+          "routeMs": 989.9,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/replacement",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1194,
+          "totalMs": 1196,
+          "routeMs": 1117.3,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/replacement/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1859,
+          "totalMs": 1860,
+          "routeMs": 1796,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_site",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1639,
+          "totalMs": 1643,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1234,
+          "totalMs": 1234,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        }
+      ],
+      "checks": 22,
+      "passed": true
+    },
+    {
+      "phase": "paused",
+      "at": "2026-12-07T18:55:15.434Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2013,
+          "totalMs": 2024,
+          "routeMs": 1566.1,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1435,
+          "totalMs": 1436,
+          "routeMs": 1369.4,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 2114,
+          "totalMs": 2117,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1136,
+          "totalMs": 1141,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 989,
+          "totalMs": 992,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1227,
+          "totalMs": 1229,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 975,
+          "totalMs": 977,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1631,
+          "totalMs": 1633,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/replacement",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1094,
+          "totalMs": 1097,
+          "routeMs": 1011.1,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/replacement/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1206,
+          "totalMs": 1207,
+          "routeMs": 1106.7,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        }
+      ],
+      "checks": 20,
+      "passed": true
+    },
+    {
+      "phase": "root-off",
+      "at": "2026-12-07T18:57:36.503Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 3105,
+          "totalMs": 3121,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1914,
+          "totalMs": 1917,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2179,
+          "totalMs": 2182,
+          "routeMs": 2102.5,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1751,
+          "totalMs": 1752,
+          "routeMs": 1666.2,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2542,
+          "totalMs": 2543,
+          "routeMs": 2388.2,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2243,
+          "totalMs": 2243,
+          "routeMs": 2133.8,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1720,
+          "totalMs": 1721,
+          "routeMs": 1654.4,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1749,
+          "totalMs": 1750,
+          "routeMs": 1655.4,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_site",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1728,
+          "totalMs": 1729,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        }
+      ],
+      "checks": 17,
+      "passed": true
+    },
+    {
+      "phase": "china-off",
+      "at": "2026-12-07T19:04:36.963Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 6013,
+          "totalMs": 6110,
+          "routeMs": 5168.3,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1356,
+          "totalMs": 1358,
+          "routeMs": 1231.5,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1474,
+          "totalMs": 1479,
+          "routeMs": 1255.3,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1240,
+          "totalMs": 1241,
+          "routeMs": 1172.7,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1165,
+          "totalMs": 1167,
+          "routeMs": 1081,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1048,
+          "totalMs": 1049,
+          "routeMs": 978.7,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1407,
+          "totalMs": 1408,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1254,
+          "totalMs": 1256,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        }
+      ],
+      "checks": 16,
+      "passed": true
+    },
+    {
+      "phase": "restored",
+      "at": "2026-12-07T19:05:42.202Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1660,
+          "totalMs": 1686,
+          "routeMs": 1182.8,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1107,
+          "totalMs": 1108,
+          "routeMs": 1006.5,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?slug=",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1978,
+          "totalMs": 1979,
+          "routeMs": 507.7,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1873,
+          "totalMs": 1874,
+          "routeMs": 539.9,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1009,
+          "totalMs": 1010,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_primary_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 847,
+          "totalMs": 850,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1191,
+          "totalMs": 1193,
+          "routeMs": 1095.7,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1154,
+          "totalMs": 1156,
+          "routeMs": 1082.1,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?slug=greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1836,
+          "totalMs": 1838,
+          "routeMs": 444.9,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=greece&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1490,
+          "totalMs": 1491,
+          "routeMs": 410.1,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 715,
+          "totalMs": 716,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 662,
+          "totalMs": 662,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1179,
+          "totalMs": 1180,
+          "routeMs": 1071.6,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1142,
+          "totalMs": 1142,
+          "routeMs": 1038.7,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?slug=africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1355,
+          "totalMs": 1355,
+          "routeMs": 458.9,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=africa&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1162,
+          "totalMs": 1163,
+          "routeMs": 376.4,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 577,
+          "totalMs": 578,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 651,
+          "totalMs": 653,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 2387,
+          "totalMs": 2389,
+          "routeMs": 2276.7,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1188,
+          "totalMs": 1188,
+          "routeMs": 1103.8,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?slug=china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1544,
+          "totalMs": 1544,
+          "routeMs": 540.2,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?slug=china&funnelQuiz=true",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1374,
+          "totalMs": 1374,
+          "routeMs": 513.6,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_site",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1058,
+          "totalMs": 1059,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 857,
+          "totalMs": 858,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_audit-quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 200,
+          "ttfbMs": 1233,
+          "totalMs": 1233,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        }
+      ],
+      "checks": 61,
+      "passed": true
+    },
+    {
+      "phase": "disconnected",
+      "at": "2026-12-07T19:07:12.675Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1089,
+          "totalMs": 1103,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 155,
+          "totalMs": 158,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/greece",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 151,
+          "totalMs": 154,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/greece/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 169,
+          "totalMs": 171,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/africa",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 201,
+          "totalMs": 203,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/africa/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 126,
+          "totalMs": 129,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/china",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 160,
+          "totalMs": 163,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        },
+        {
+          "path": "/china/quiz",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 404,
+          "ttfbMs": 128,
+          "totalMs": 134,
+          "routeMs": null,
+          "cache": "private, no-store",
+          "vary": "Host",
+          "vercelCache": null
+        }
+      ],
+      "checks": 16,
+      "passed": true
+    },
+    {
+      "phase": "cleaned",
+      "at": "2026-12-07T19:10:18.379Z",
+      "requests": [
+        {
+          "path": "/",
+          "base": "https://tpx-funnel-audit.travelprox.com",
+          "status": 200,
+          "ttfbMs": 431,
+          "totalMs": 439,
+          "routeMs": null,
+          "cache": "public, max-age=0, must-revalidate",
+          "vary": null,
+          "vercelCache": "HIT"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_site",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 1489,
+          "totalMs": 1489,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_primary_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 754,
+          "totalMs": 755,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_site",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 544,
+          "totalMs": 545,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 414,
+          "totalMs": 415,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_site",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 417,
+          "totalMs": 418,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 985,
+          "totalMs": 986,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_site",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 475,
+          "totalMs": 479,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        },
+        {
+          "path": "/api/public?id=individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_quiz",
+          "base": "https://preview.travelprox.com",
+          "status": 404,
+          "ttfbMs": 487,
+          "totalMs": 488,
+          "routeMs": null,
+          "cache": "no-store",
+          "vary": "Host",
+          "vercelCache": "MISS"
+        }
+      ],
+      "checks": 10,
+      "passed": true
+    }
+  ],
+  "publications": {
+    "root": {
+      "site": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_site",
+      "quiz": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_primary_quiz",
+      "funnelId": "primary"
+    },
+    "greece": {
+      "site": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_site",
+      "quiz": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_fd064cfc-bb82-403a-9849-4e03a5f11e6b_quiz",
+      "funnelId": "fd064cfc-bb82-403a-9849-4e03a5f11e6b"
+    },
+    "africa": {
+      "site": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_site",
+      "quiz": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_55823c9e-8a1e-4dbf-8395-9f959e594eb6_quiz",
+      "funnelId": "55823c9e-8a1e-4dbf-8395-9f959e594eb6"
+    },
+    "china": {
+      "site": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_site",
+      "quiz": "individual-93568810c62ab0bc265ac1e35f147dfb55e1dd6c5a83658cffb1b18979190970_f_c3076157-964b-48ef-bf81-a6a4b1bd60c4_quiz",
+      "funnelId": "c3076157-964b-48ef-bf81-a6a4b1bd60c4"
+    }
+  }
+}

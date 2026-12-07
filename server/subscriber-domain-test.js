@@ -55,6 +55,7 @@ export function createSubscriberDomainTestHandler({identity,connect,env=process.
     await db.runTransaction(async tx=>{await fixtureContext(tx);audit(tx,operator.uid,'subscriber-domain-audit-prepared',hostname);});return res.status(200).json({...state,hostname,realFirestore:true});
    }
    if(!manifest.workspaceId||!manifest.otherWorkspaceId)throw new HttpError(409,'domain-audit-prepare-required');
+   if(input.operation==='evidence'&&manifest.cleanedAt)return res.status(200).json({cleanedAt:manifest.cleanedAt,protectedFounderRecordsUnchanged:await db.runTransaction(async tx=>{await fixtureContext(tx);return (await protectedHash(tx,operator.uid))===manifest.baselineHash;})});
    if(multi&&liveFunnelOperations.includes(input.operation))return res.status(200).json(await liveFunnelOperation({db,uid,manifest,fixtureContext,manifestPath,hostname},input.operation));
    const state=await readSubscriberDomain(db,uid),adapters=adaptersFactory(db,env,registryHostname);
    if(input.operation==='inspect')return res.status(200).json({...state,hostname,realFirestore:true,cleanedAt:manifest.cleanedAt||null,automationEnabled:false});
@@ -66,7 +67,6 @@ export function createSubscriberDomainTestHandler({identity,connect,env=process.
    }
    if(input.operation==='evidence'){
     const guard=await db.runTransaction(async tx=>{await fixtureContext(tx);return (await protectedHash(tx,operator.uid))===manifest.baselineHash;});
-    if(manifest.cleanedAt)return res.status(200).json({cleanedAt:manifest.cleanedAt,protectedFounderRecordsUnchanged:guard});
     const leadState=await listLeads(db,uid),other=await listLeads(db,otherUid),stats=await db.get('workspaces/'+manifest.workspaceId+'/state/analytics');
     return res.status(200).json({hostname,siteId:manifest.workspaceId+'_site',quizId:manifest.workspaceId+'_audit-quiz',foreignSiteId:manifest.otherWorkspaceId+'_site',leads:leadState.leads.map(l=>({id:l.id,source:l.source,...(multi?{funnelId:l.funnelId||null,entryPath:l.entryPath||null,publicationRevision:l.publicationRevision||null}:{}),contactConsent:l.contactConsent,marketingConsent:l.marketingConsent,responses:l.responses.length})),otherWorkspaceLeads:other.leads.length,...(multi?{funnels:await readFunnels(db,uid)}:{}),analytics:stats?.data||null,protectedFounderRecordsUnchanged:guard,realFirestore:true});
    }

@@ -44,6 +44,7 @@ test('real API lifecycle uses two isolated temporary accounts and preserves foun
  assert.equal([...f.db.docs.keys()].some(p=>p.startsWith('published/')),false);
  for(const[p,v]of protectedBefore)assert.deepEqual(f.db.docs.get(p),v);
  assert.equal((await f.invoke('prepare')).data.error,'domain-audit-completed');
+ const cleanedEvidence=await f.invoke('evidence');assert.equal(cleanedEvidence.status,200);assert.equal(cleanedEvidence.data.cleanedAt,cleaned.data.cleanedAt);assert.equal(cleanedEvidence.data.protectedFounderRecordsUnchanged,true);
 });
 test('foreign claim is never reassigned and revoked operator cannot clean fixtures',async()=>{
  const f=await fixture(),claim={kind:'subscriber',hostname,ownerUid:'someone-else',workspaceId:'foreign',publicationId:'foreign_site',status:'pending'};

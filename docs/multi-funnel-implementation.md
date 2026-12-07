@@ -1,5 +1,7 @@
 # Independent multi-funnel implementation
 
+**December 7 continuation:** The controlled live hostname/path gate is now complete and cleaned up. See [live-hostname-path-validation.md](live-hostname-path-validation.md) for the recovered checkpoint, remaining live checks, expiry-resume fix, evidence and Preview-only release. Statements below describing that gate as outstanding record the earlier release's scope.
+
 Starting point: `aa98b28a573d069ff223ddd92ee2d2499fe74eff`, branch `preview/multi-tenant-foundation`. This report supersedes the implementation gaps in the earlier architecture review; the earlier live hostname audit remains a historical record. Preview only; no production rollout or hostname activation is included.
 
 ## Approved product decisions
