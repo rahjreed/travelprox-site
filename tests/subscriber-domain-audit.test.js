@@ -68,3 +68,20 @@ test('live fixture seeds distinct root and three destinations, enforces capacity
  assert.equal((await f.invoke('disconnect')).data.domain.status,'disconnected');assert.equal((await f.invoke('cleanup')).data.error,'domain-audit-remove-attachment-first');f.removeProvider();const cleanup=await f.invoke('cleanup');assert.equal(cleanup.status,200);assert.equal(cleanup.data.protectedFounderRecordsUnchanged,true);for(const[p,record]of f.db.docs)if(p.endsWith('/publishing/current'))assert.deepEqual(record.publishedIds,[]);
  assert.equal((await f.invoke('prepare')).data.error,'domain-audit-completed');
 });
+
+test('resuming expired live fixtures renews both evidence readers without rewriting content or accepting foreign grants',async()=>{
+ const f=await fixture(true);for(const stage of ['prepare','seed-core'])assert.equal((await f.invoke(stage)).status,200);
+ const manifest=[...f.db.docs].find(([p])=>p.startsWith('platformDomainTests/'))[1];
+ const primary='workspaces/'+manifest.workspaceId+'/entitlements/current',other='workspaces/'+manifest.otherWorkspaceId+'/entitlements/current';
+ for(const p of [primary,other])f.db.docs.set(p,{...f.db.docs.get(p),validUntil:'2026-01-01T00:00:00.000Z'});
+ assert.equal((await f.invoke('evidence')).data.error,'membership-required');
+ const content=[...f.db.docs].filter(([p])=>p.startsWith('published/')||p.includes('/funnels/')||p.includes('/publishing/')||p.startsWith(f.path));
+ assert.equal((await f.invoke('business')).status,200);
+ const evidence=await f.invoke('evidence');assert.equal(evidence.status,200);assert.equal(evidence.data.otherWorkspaceLeads,0);assert.equal(evidence.data.protectedFounderRecordsUnchanged,true);
+ for(const[p,v]of content)assert.deepEqual(f.db.docs.get(p),v);
+ assert.ok(Date.parse(f.db.docs.get(other).validUntil)>Date.now());
+ for(const change of [{source:'stripe'},{lifetime:true},{status:'revoked'}]){
+  const original=f.db.docs.get(other);f.db.docs.set(other,{...original,...change});const before=structuredClone(f.db.docs.get(primary));
+  assert.equal((await f.invoke('economy')).data.error,'live-audit-fixture-collision');assert.deepEqual(f.db.docs.get(primary),before);f.db.docs.set(other,original);
+ }
+});

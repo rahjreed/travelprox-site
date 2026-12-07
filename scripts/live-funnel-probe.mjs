@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 const host='https://tpx-funnel-audit.travelprox.com',platform='https://preview.travelprox.com';
 const phase=process.argv[2]||'baseline',foreign=process.argv.find(a=>a.startsWith('--foreign='))?.slice(10);
 const file='artifacts/live-multi-funnel.json';await mkdir('artifacts',{recursive:true});
-let report;try{report=JSON.parse(await readFile(file,'utf8'));}catch{report={host,phases:[],publications:{}};}
+let report;try{report=JSON.parse(await readFile(file,'utf8'));}catch{report={host,runId:randomUUID(),phases:[],publications:{}};}
 const phaseResult={phase,at:new Date().toISOString(),requests:[],checks:0};report.phases.push(phaseResult);
 async function request(path,status=200,{base=host,...options}={}){
  const start=performance.now(),response=await fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(30000),...options}),ttfb=performance.now()-start,text=await response.text();
@@ -15,7 +15,7 @@ async function request(path,status=200,{base=host,...options}={}){
  if(base===host&&phase!=='cleaned'){assert.match(record.cache||'',/no-store/);phaseResult.checks++;}
  return {text,json:()=>JSON.parse(text),headers:response.headers};
 }
-async function state(paths){for(const[path,status]of Object.entries(paths)){await request(path,status);if(!['/reserve','/replacement'].includes(path))await request((path==='/'?'':path)+'/quiz',status);}}
+async function state(paths){for(const[path,status]of Object.entries(paths)){await request(path,status);await request((path==='/'?'':path)+'/quiz',status);}}
 try{
  if(phase==='baseline'||phase==='restored'){
   for(const slug of ['','greece','africa','china']){
@@ -26,7 +26,7 @@ try{
    report.publications[slug||'root']={site:site.publicationId,quiz:quiz.publicationId,funnelId:site.funnelId};
    await request('/api/public?id='+site.publicationId,200,{base:platform});await request('/api/public?id='+quiz.publicationId,200,{base:platform});
    if(phase==='baseline'&&process.argv.includes('--submit')){
-    const payload={action:'submit',id:quiz.publicationId,publicationRevision:quiz.publicationRevision,eventId:randomUUID(),source:title+' live campaign',answers:quiz.data.questions.map(()=>0),name:title+' disposable visitor',email:(slug||'root')+'-live@example.invalid',contactConsent:true,marketingConsent:false};
+    const payload={action:'submit',id:quiz.publicationId,publicationRevision:quiz.publicationRevision,eventId:'live-'+(slug||'root')+'-'+report.runId,source:title+' live campaign',answers:quiz.data.questions.map(()=>0),name:title+' disposable visitor',email:(slug||'root')+'-live@example.invalid',contactConsent:true,marketingConsent:false};
     const options={method:'POST',headers:{'Content-Type':'application/json',Origin:host},body:JSON.stringify(payload)};
     const first=(await request('/api/public',200,options)).json(),retry=(await request('/api/public',200,options)).json();assert.deepEqual(first,retry);assert.equal(first.result.title,title+' result 1');phaseResult.checks+=2;
    }
@@ -35,7 +35,7 @@ try{
   if(phase==='baseline'){
    for(const path of ['/dashboard/','/super-admin/','/api/member','/api/admin','/api/billing','/login/','/auth/account/','/domain-site/index.html','/member/client.js','/missing-path','/greece/unknown'])await request(path,404);
    const spoofed=(await request('/api/public?slug=',200,{headers:{'X-Forwarded-Host':'foreign.example.com','X-Original-Host':'foreign.example.com','X-Tenant-Id':'foreign'}})).json();assert.equal(spoofed.publicationId,root);phaseResult.checks++;
-   if(foreign){assert.match(foreign,/^[a-zA-Z0-9_-]{1,128}$/);await request('/api/public?id='+foreign,200,{base:platform});await request('/api/public?id='+foreign,404);}
+   if(foreign){assert.match(foreign,/^[a-zA-Z0-9_-]{1,128}$/);await request('/api/public?id='+foreign,200,{base:platform});await request('/api/public?id='+foreign,404);await request('/greece?id='+foreign,404);const foreignQuiz=foreign.replace(/_site$/,'_audit-quiz');await request('/api/public?id='+foreignQuiz,200,{base:platform});await request('/api/public',404,{method:'POST',headers:{'Content-Type':'application/json',Origin:host},body:JSON.stringify({action:'submit',id:foreignQuiz,eventId:'foreign-denied-'+report.runId,source:'Foreign denial',answers:[0,0],name:'Isolation test',email:'isolation@example.invalid',contactConsent:true,marketingConsent:false})});}
    for(let i=0;i<2;i++)for(const slug of ['','greece','africa','china'])await request('/api/public?slug='+slug);
   }
  }else if(phase==='limit')await state({'/':200,'/greece':200,'/africa':200,'/china':200,'/reserve':200,'/replacement':404});

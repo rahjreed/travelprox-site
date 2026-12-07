@@ -24,7 +24,16 @@ export async function liveFunnelOperation({db,uid,manifest,fixtureContext,manife
   await db.runTransaction(async tx=>{const m=await fixtureContext(tx);tx.set(manifestPath,{...m,[operation]:true});});return {seeded:operation,...await readFunnels(db,uid)};
  }
  if(['economy','business'].includes(operation)){
-  await db.runTransaction(async tx=>{await fixtureContext(tx);const workspace=await tx.get(path),grant=await tx.get(path+'/entitlements/current');if(workspace?.ownerUid!==uid||workspace.auditFixture!==hostname||grant?.source!=='complimentary'||grant.lifetime!==false||grant.status!=='active')throw new HttpError(409,'live-audit-fixture-collision');tx.set(path+'/entitlements/current',{...grant,plan:operation,validUntil:new Date(Date.now()+7200000).toISOString()});});
+  await db.runTransaction(async tx=>{
+   const m=await fixtureContext(tx),rows=[];
+   for(const [owner,workspaceId]of [[uid,m.workspaceId],[m.otherUid,m.otherWorkspaceId]]){
+    const fixturePath='workspaces/'+workspaceId,workspace=await tx.get(fixturePath),grant=await tx.get(fixturePath+'/entitlements/current');
+    if(!owner||!workspaceId||workspace?.ownerUid!==owner||workspace.auditFixture!==hostname||grant?.source!=='complimentary'||grant.lifetime!==false||grant.status!=='active')throw new HttpError(409,'live-audit-fixture-collision');
+    rows.push({fixturePath,grant,primary:owner===uid});
+   }
+   const validUntil=new Date(Date.now()+7200000).toISOString();
+   for(const row of rows)tx.set(row.fixturePath+'/entitlements/current',{...row.grant,...(row.primary?{plan:operation}:{}),validUntil});
+  });
   return {fixturePlan:operation,...await readFunnels(db,uid)};
  }
  if(operation==='fill-limit'){
