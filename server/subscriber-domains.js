@@ -11,7 +11,7 @@ export async function readSubscriberDomain(db,uid){
   const ctx=await domainContext(tx,uid),pointer=await tx.get(pointerPath(ctx.workspaceId));
   const claim=pointer?await tx.get('customDomains/'+pointer.claimId):null;
   if(pointer){owned(claim,ctx,uid);if(pointer.claimId!==customDomainId(claim.hostname))throw new HttpError(409,'domain-pointer-mismatch');}
-  return {domain:publicClaim(claim,ctx,Date.now()),eligible:ctx.entitlements.active&&ctx.entitlements.funnels>0,publishedUrl:ctx.site?'/p/?id='+ctx.publicationId:null,whiteLabel:ctx.entitlements.whiteLabel===true&&ctx.site?.data?.whiteLabel===true};
+  return {domain:publicClaim(claim,ctx,Date.now()),eligible:ctx.entitlements.active&&ctx.entitlements.funnels>0,publishedUrl:ctx.availablePublicationId?'/p/?id='+ctx.availablePublicationId:null,whiteLabel:ctx.entitlements.whiteLabel===true&&ctx.site?.data?.whiteLabel===true};
  });
 }
 export async function subscriberDomainAction(db,uid,input,{adapters=readOnlyDomainAdapters(db,process.env,registryHostname),now=Date.now}={}){

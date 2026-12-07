@@ -1,5 +1,5 @@
 import './universal-quiz.js';
-const ui=window.tpxQuizUI;const app=document.getElementById('quiz'),params=new URLSearchParams(location.search),id=params.get('id'),source=(params.get('utm_source')||'direct').slice(0,80),eventId=crypto.randomUUID();
+const ui=window.tpxQuizUI;const app=document.getElementById('quiz'),params=new URLSearchParams(location.search),source=(params.get('utm_source')||'direct').slice(0,80),eventId=crypto.randomUUID();let id=params.get('id'),publicationRevision;
 const el=(tag,text,parent=app,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
 let quiz,step=0,answers=[],draft={name:'',email:'',contact:false,marketing:false},busy=false,pending=null;
 function button(text,fn,parent=app,cls='quiz-primary'){const b=el('button',text,parent,cls);b.type='button';b.onclick=fn;return b;}
@@ -38,14 +38,14 @@ function draw(){
   event.preventDefault();if(busy)return;remember();
   if(!name.value.trim()||!email.value.trim()||!contact.checked){status.textContent='Enter your name and email and confirm contact permission.';return;}
   if(!form.reportValidity())return;
-  const payload={action:'submit',id,eventId,source,answers:[...answers],name:name.value.trim(),email:email.value.trim(),contactConsent:contact.checked,marketingConsent:marketing.checked};
+  const payload={action:'submit',id,eventId,source,answers:[...answers],name:name.value.trim(),email:email.value.trim(),contactConsent:contact.checked,marketingConsent:marketing.checked,...(publicationRevision?{publicationRevision}:{})};
   if(pending&&JSON.stringify(pending)!==JSON.stringify(payload)){status.textContent='Please retry with the same submitted answers and contact details, or reload to start a new response.';return;}
   pending=payload;busy=true;submit.disabled=true;back.disabled=true;for(const input of form.querySelectorAll('input'))input.disabled=true;status.textContent='Preparing your result…';
   try{
    let identityHeaders={};try{const {visitorHeaders}=await import('./visitor.js');identityHeaders=await visitorHeaders();}catch{}
    const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json',...identityHeaders},body:JSON.stringify(pending)});
    const data=await response.json();
-   if(!response.ok){if(response.status===400)pending=null;throw Error(data.error==='invalid-contact'?'Enter a valid name and email address.':data.error==='contact-consent-required'?'Please confirm contact permission.':'Your result could not be saved. Please try again.');}
+   if(!response.ok){if(response.status===400)pending=null;throw Error(data.error==='funnel-publication-changed'?'This quiz was updated. Reload to start the current version.':data.error==='invalid-contact'?'Enter a valid name and email address.':data.error==='contact-consent-required'?'Please confirm contact permission.':'Your result could not be saved. Please try again.');}
    app.replaceChildren();const result=el('div',undefined,app,'quiz-result');const check=el('span','✓',result,'quiz-result-mark');check.setAttribute('aria-hidden','true');el('p','YOUR PERSONALIZED RESULT',result,'quiz-kicker');const resultHeading=el('h1',data.result.title,result);el('p',data.result.description,result,'quiz-result-description');
    if(data.result.cta){const next=el('div',undefined,app,'quiz-next');el('h2','Your next step',next);el('p',data.result.cta,next);}
    ui.resultExtras(result,data.result);el('p','Thank you! Your answers and contact permission were recorded.',app,'quiz-success');focusHeading(resultHeading);
@@ -55,8 +55,9 @@ function draw(){
  focusHeading(heading);
 }
 try{
- const response=await fetch('/api/public?id='+encodeURIComponent(id||''),{cache:'no-store'});if(!response.ok)throw Error('This quiz is not currently available.');
- const data=await response.json();if(data.type!=='quiz')throw Error('Quiz unavailable.');quiz=data.data;app.classList.add('universal-quiz');ui.colors(app,quiz.primary,quiz.accent);
+ const segments=location.pathname.split('/').filter(Boolean),slug=segments.length>1&&segments[0]!=='q'?segments[0]:'';
+ const response=await fetch(id?'/api/public?id='+encodeURIComponent(id):'/api/public?funnelQuiz=true&slug='+encodeURIComponent(slug),{cache:'no-store'});if(!response.ok)throw Error('This quiz is not currently available.');
+ const data=await response.json();if(data.type!=='quiz')throw Error('Quiz unavailable.');id=data.publicationId||id;publicationRevision=data.publicationRevision;quiz=data.data;app.classList.add('universal-quiz');ui.colors(app,quiz.primary,quiz.accent);
  document.getElementById('quizBrand').textContent=quiz.brand||'Travel quiz';document.getElementById('quizCredit').hidden=quiz.whiteLabel===true;
  document.title=quiz.title+(quiz.brand?' | '+quiz.brand:'');draw();
  fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'view',id,eventId:crypto.randomUUID(),source})}).catch(()=>{});

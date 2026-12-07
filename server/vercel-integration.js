@@ -1,7 +1,7 @@
 import {randomBytes,randomUUID,createHash,createCipheriv,createDecipheriv} from 'node:crypto';
 import {HttpError} from './http.js';
 import {requireSuperAdmin,audit} from './admin.js';
-import {mutationWindow,subscriberAuditEnabled} from './domain-test-scope.js';
+import {mutationWindow,subscriberAuditEnabled,funnelValidationEnabled} from './domain-test-scope.js';
 
 export const vercelScope=Object.freeze({projectId:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',teamId:'team_4DmeYQFJsRmDgmNg1LLsxfid',gitBranch:'preview/multi-tenant-foundation'});
 export const integrationOrigin='https://preview.travelprox.com';
@@ -120,7 +120,7 @@ function isBound(record,config){
     Object.entries(vercelScope).every(([key,value])=>record[key]===value);
 }
 export async function vercelInstallationStatus(db,uid,config){
-  return db.runTransaction(async tx=>{await requireSuperAdmin(tx,uid);const record=await tx.get(installationPath);return {configured:!!config,status:record?.status||'not-installed',connected:!!config&&isBound(record,config),automationEnabled:mutationWindow(process.env.TPX_CUSTOM_DOMAIN_TEST_HOSTNAME),subscriberAuditEnabled:subscriberAuditEnabled()};});
+  return db.runTransaction(async tx=>{await requireSuperAdmin(tx,uid);const record=await tx.get(installationPath);return {configured:!!config,status:record?.status||'not-installed',connected:!!config&&isBound(record,config),automationEnabled:mutationWindow(process.env.TPX_CUSTOM_DOMAIN_TEST_HOSTNAME),subscriberAuditEnabled:subscriberAuditEnabled(),funnelValidationEnabled:funnelValidationEnabled()};});
 }
 export async function integrationAccessToken(db,config,{request=fetch,now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),minimumValidityMs=120000}={}){
   if(!db||!config)throw fail('vercel-auth-not-configured');

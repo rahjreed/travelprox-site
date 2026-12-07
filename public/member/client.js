@@ -5,7 +5,7 @@ export async function request(path='/api/member',data) {
   const user=auth.currentUser;if(!user)throw Error('Sign in to continue.');
   const response=await fetch(path,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
   const result=await response.json();if(!response.ok)throw Error(({ 'save-conflict':'This record changed in another session. Reload before saving.','membership-required':'Your current membership does not include this feature.','quiz-limit-exceeded':'Your membership quiz limit was reached.','invalid-website':'Check your website fields and keep combined images below 700 KB.'})[result.error]||result.error||'Unable to complete this request.');
-  if(path==='/api/member'&&data&&(['save','publish'].includes(data.action)||(data.action==='activity'&&data.operation!=='begin')))window.dispatchEvent(new CustomEvent('tpx:activity-confirmed'));
+  if(path==='/api/member'&&data&&(['save','publish'].includes(data.action)||(data.action==='funnel'&&['save','publish','swap'].includes(data.operation))||(data.action==='activity'&&data.operation!=='begin')))window.dispatchEvent(new CustomEvent('tpx:activity-confirmed'));
   return result;
 }
 export const ready=new Promise((resolve,reject)=>onAuthStateChanged(auth,async user=>{

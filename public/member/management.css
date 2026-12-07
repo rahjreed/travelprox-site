@@ -3,3 +3,7 @@
 
 /* Brand Studio bottom actions — separate, comfortable mobile tap targets. */
 .website-publish-panel{margin-top:20px;margin-bottom:20px}.website-publish-panel h2{margin:0 0 16px}.website-publish-actions{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}.website-publish-actions>button{margin:0;min-height:48px;width:100%;text-align:center;box-sizing:border-box}.website-publish-actions>button.website-action-secondary{background:transparent;color:#fbbf24;border:1px solid #927329}.website-publish-actions>button.website-action-secondary:disabled{opacity:.5}.website-publish-panel>p:empty{display:none}.website-publish-panel>p:not(:empty){margin:16px 0 0;overflow-wrap:anywhere}.website-sign-out{margin-top:8px!important;margin-bottom:24px!important;background:transparent!important;border:1px solid #64748b!important;color:#cbd5e1!important}@media(min-width:760px){.website-publish-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Reuse dashboard panels for funnel confirmations. */
+.funnel-library .textlink{overflow-wrap:anywhere}.funnel-library .card-actions{flex-wrap:wrap}
+main dialog.panel{width:min(92vw,620px);max-height:85vh;overflow:auto;background:#0f172a;color:#f8fafc;border:1px solid #b38d45;border-radius:18px;padding:24px}main dialog.panel::backdrop{background:rgb(2 6 23 / .8)}main dialog.panel label{display:block;margin:16px 0}main dialog.panel input:not([type=checkbox]),main dialog.panel select{width:100%;box-sizing:border-box}main dialog.panel input[type=checkbox]{margin-right:10px}

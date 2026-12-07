@@ -15,12 +15,14 @@ export async function journey(db,uid,input={}) {
   if(Object.keys(input).some(k=>!['action','operation','lesson','answer'].includes(k))||(input.operation!==undefined&&!['celebrate','check','confirm-recording'].includes(input.operation))||(input.operation!=='check'&&(input.lesson!==undefined||input.answer!==undefined)))throw new HttpError(400,'invalid-action');
   return db.runTransaction(async tx=>{
     const {path,workspaceId,entitlements}=await memberContext(tx,uid);
-    const [old,quizzes,website,links,ledger]=await Promise.all([tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),tx.get(path+'/state/links'),rewardState(tx,path)]);
+    let [old,quizzes,website,links,ledger]=await Promise.all([tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),tx.get(path+'/state/links'),rewardState(tx,path)]);
+    const funnelManifest=await tx.get(path+'/publishing/current');let funnelEvidence=null,funnelPublished=false;
+    if(funnelManifest){const rows=await tx.list(path+'/funnels',{limit:25}),drafts=await Promise.all(rows.filter(row=>row.data.ownerUid===uid&&row.data.workspaceId===workspaceId).map(async row=>({id:row.id,draft:await tx.get(path+'/funnels/'+row.id+'/content/draft')})));const ready=drafts.filter(row=>row.draft?.website&&row.draft?.quiz);funnelEvidence=ready.find(row=>funnelManifest.publishedIds.slice(0,entitlements.funnels).includes(row.id))||ready[0];if(funnelEvidence){website={data:funnelEvidence.draft.website};const published=await tx.get(path+'/funnels/'+funnelEvidence.id+'/publications/current');funnelPublished=funnelManifest.publishedIds.slice(0,entitlements.funnels).includes(funnelEvidence.id)&&!!published?.website&&!!published?.quiz;}}
     const before=JSON.stringify(ledger),now=new Date().toISOString(),business=entitlements.funnels>0;
     const eligible=journeySteps.filter(id=>business||!['quiz','website','publish','links'].includes(id));
     const quizIds=(quizzes?.data||[]).map(q=>q.id);
     const publications=await Promise.all(['site',...quizIds].map(id=>tx.get('published/'+workspaceId+'_'+id)));
-    const siteLive=publications[0],quizLive=publications.slice(1).some(Boolean),connected=quizIds.includes(website?.data?.quiz);
+    const siteLive=funnelManifest?(funnelPublished?{data:website.data}:null):publications[0],quizLive=funnelPublished||publications.slice(1).some(Boolean),connected=!!funnelEvidence||quizIds.includes(website?.data?.quiz);
     // Only the old server-observed milestones carry forward. Self-reported claims remain archived.
     if(!ledger.migrated){
       ledger.legacy=old||{};ledger.migrated=true;
@@ -29,6 +31,7 @@ export async function journey(db,uid,input={}) {
     }
     if(business){
       try{if(quizIds.length){validateQuizzes(quizzes.data,entitlements.funnels);award(ledger,'quiz',now);}}catch{}
+      if(funnelEvidence){validateQuizzes([funnelEvidence.draft.quiz],1);award(ledger,'quiz',now);}
       if(website?.data?.brandName?.trim())award(ledger,'website',now);
       if(quizLive)award(ledger,'quizPublished',now);
       if(siteLive)award(ledger,'sitePublished',now);
@@ -37,7 +40,7 @@ export async function journey(db,uid,input={}) {
     const completed=Object.fromEntries(Object.entries(ledger.achievements).map(([id,data])=>[id,data.at]));
     // The website mission includes connecting a saved quiz; XP remains governed by the existing award rules.
     if(!connected||!website?.data?.brandName?.trim())delete completed.website;
-    if(ledger.achievements.quizPublished&&ledger.achievements.sitePublished&&connected&&publications[quizIds.indexOf(website.data.quiz)+1]&&siteLive?.data?.quiz===website.data.quiz)completed.publish=ledger.achievements.sitePublished.at;
+    if(ledger.achievements.quizPublished&&ledger.achievements.sitePublished&&connected&&(funnelPublished||publications[quizIds.indexOf(website.data.quiz)+1]&&siteLive?.data?.quiz===website.data.quiz))completed.publish=ledger.achievements.sitePublished.at;
     // Existing confirmed milestones are grandfathered on migration. Future itinerary
     // destinations require both the server-scored knowledge check and real activity.
     if(!ledger.destinationChecks){ledger.destinationChecks={};for(const id of eligible)if(destinationChecks[id]&&completed[id])ledger.destinationChecks[id]=completed[id];}

@@ -2,6 +2,7 @@ import {request,ready} from './client.js';
 import {leadCsv} from './lead-export.js';
 const $=id=>document.getElementById(id),account=await ready;let rows=[],next='';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+const funnelFilter=el('select');funnelFilter.ariaLabel='Filter leads by funnel';const all=el('option','All funnels and legacy leads');all.value='';funnelFilter.append(all);const funnelIndex=await request('/api/member?action=funnels');for(const f of funnelIndex.items){const option=el('option',f.name);option.value=f.id;funnelFilter.append(option);}$('search').before(funnelFilter);
 const statuses=['New','Contacted','Interested','Follow-up','Converted','Not interested'];
 document.querySelectorAll('.notice').forEach(n=>{if(/Fictional contacts/.test(n.textContent))n.textContent='Private leads and quiz responses are saved to your workspace.';});
 $('reset').hidden=true;$('export').textContent='Export consented leads CSV';
@@ -10,7 +11,7 @@ function render(){
   $('stats').replaceChildren(...[['Loaded leads',rows.length],['With marketing consent',rows.filter(row=>row.marketingConsent).length],['New',rows.filter(row=>!row.status||row.status==='New').length]].map(([label,count])=>{const box=el('div');box.append(el('strong',count),el('span',label));return box;}));
   const search=$('search').value.toLowerCase();$('leads').replaceChildren();
   const filtered=rows.filter(row=>(!$('type').value||row.type===$('type').value)&&(!$('filter').value||(row.status||'New')===$('filter').value)&&[row.name,row.email,row.quiz,row.result].join(' ').toLowerCase().includes(search));
-  for(const row of filtered){const card=el('details');card.className='leadCard';const summary=el('summary');summary.append(el('strong',row.name),el('span',(row.type||'Contact')+' · '+(row.status||'New')));card.append(summary);const detail=el('div');detail.className='leadDetails';detail.append(el('p',row.email),el('p',(row.quiz||'Direct lead')+' · '+(row.result||'')),el('p','Source: '+(row.source||'direct')),el('p','Marketing email consent: '+(row.marketingConsent?'Yes':'No')));
+  for(const row of filtered){const card=el('details');card.className='leadCard';const summary=el('summary');summary.append(el('strong',row.name),el('span',(row.type||'Contact')+' · '+(row.status||'New')));card.append(summary);const detail=el('div');detail.className='leadDetails';detail.append(el('p',row.email),el('p',(row.quiz||'Direct lead')+' · '+(row.result||'')),el('p','Funnel: '+(row.entryPath||'Legacy / standalone quiz')),el('p','Source: '+(row.source||'direct')),el('p','Marketing email consent: '+(row.marketingConsent?'Yes':'No')));
     for(const [question,answer]of row.responses||[]){const p=el('p');p.append(el('strong',question),el('br'),document.createTextNode(answer));detail.append(p);}
     const status=el('select');status.ariaLabel='Lead status';statuses.forEach(value=>status.append(el('option',value)));status.value=row.status||'New';const notes=el('textarea');notes.ariaLabel='Private notes';notes.maxLength=2000;notes.value=row.notes||'';const follow=el('input');follow.type='date';follow.ariaLabel='Follow-up date';follow.value=row.follow||'';const save=el('button','Save follow-up');
     save.onclick=async()=>{save.disabled=true;try{const result=await request('/api/member',{action:'lead',id:row.id,status:status.value,notes:notes.value,follow:follow.value,revision:row.revision||0});Object.assign(row,result.lead);$('message').textContent='Follow-up saved.';}catch(error){$('message').textContent=error.message;}finally{save.disabled=false;}};
@@ -18,8 +19,9 @@ function render(){
   }
   if(!filtered.length)$('leads').append(el('p','No matching leads. Publish a quiz to start collecting voluntary responses.'));
 }
-async function load(){const data=await request('/api/member?action=leads'+(next?'&after='+encodeURIComponent(next):''));rows.push(...data.leads);next=data.next;render();more.hidden=!next;}
+async function load(){const data=await request('/api/member?action=leads'+(funnelFilter.value?'&funnelId='+encodeURIComponent(funnelFilter.value):'')+(next?'&after='+encodeURIComponent(next):''));rows.push(...data.leads);next=data.next;render();more.hidden=!next;}
 const more=el('button','Load more leads');$('leads').after(more);more.onclick=()=>load().catch(error=>$('message').textContent=error.message);
 for(const id of['search','type','filter'])$(id).oninput=render;
 $('export').onclick=()=>{const data=leadCsv(rows);const url=URL.createObjectURL(new Blob([data],{type:'text/csv'})),link=el('a');link.href=url;link.download='travelprox-consented-leads.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+funnelFilter.onchange=async()=>{rows=[];next='';try{await load();}catch(error){$('message').textContent=error.message;}};
 await load();

@@ -1,6 +1,7 @@
 import {HttpError} from './http.js';
 import {normalizeCustomDomain} from './domain-names.js';
 import {isSubscriberHostname} from './subdomain-names.js';
+import {funnelPath} from './funnels.js';
 
 export const routingScope=Object.freeze({projectId:'prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn',teamId:'team_4DmeYQFJsRmDgmNg1LLsxfid',gitBranch:'preview/multi-tenant-foundation'});
 export function customRoutingScope(env=process.env){
@@ -39,5 +40,6 @@ export function customerRoute(pathname,method){
   if(['/q/','/q/index.html'].includes(pathname))return {kind:'quiz',target:'/domain-quiz/index.html'};
   if(['/go/','/go/index.html'].includes(pathname))return {kind:'link',target:'/domain-link/index.html'};
   if(domainAssets.some(file=>pathname==='/domain-assets/'+file))return {kind:'asset'};
+  const funnel=funnelPath(pathname);if(funnel)return {kind:funnel.quiz?'quiz':'site',target:funnel.quiz?'/domain-quiz/index.html':'/domain-site/index.html'};
   return null;
 }

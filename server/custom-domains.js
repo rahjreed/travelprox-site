@@ -28,9 +28,15 @@ export async function domainContext(tx,uid,{eligible=false,published=false,subsc
   const entitlements=await effectiveEntitlements(tx,uid,workspaceId,now);
   if(eligible&&(!entitlements.active||(subscriber?entitlements.funnels<1:!entitlements.customDomain||!['business','first'].includes(entitlements.plan))))throw new HttpError(403,subscriber?'website-membership-required':'custom-domain-membership-required');
   const publicationId=workspaceId+'_site',site=await tx.get('published/'+publicationId);
-  const available=site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===uid;
-  if(published&&!available)throw new HttpError(409,'published-website-required');
-  return {workspaceId,publicationId,site:available?site:null,entitlements};
+  const manifest=await tx.get('workspaces/'+workspaceId+'/publishing/current');
+  const available=site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===uid&&(!manifest||manifest.publishedIds.slice(0,entitlements.funnels).includes(manifest.rootFunnelId));
+  if(published&&!(manifest?entitlements.active&&manifest.publishedIds.slice(0,entitlements.funnels).length>0:available))throw new HttpError(409,'published-website-required');
+  const rootSnapshot=available&&site?.funnelId?await tx.get('workspaces/'+workspaceId+'/funnels/'+site.funnelId+'/publications/current'):null;
+  const activeIds=manifest&&entitlements.active?manifest.publishedIds.slice(0,entitlements.funnels):[];
+  const availablePublicationId=available?publicationId:activeIds[0]?workspaceId+'_f_'+activeIds[0]+'_site':null;
+  const landing=available?null:activeIds[0]?await tx.get('workspaces/'+workspaceId+'/funnels/'+activeIds[0]):null;
+  const landingPath=available?'/':landing?.ownerUid===uid&&landing.workspaceId===workspaceId?'/'+landing.slug:null;
+  return {workspaceId,publicationId,availablePublicationId,landingPath,hasPublished:!!availablePublicationId,site:available?(rootSnapshot?{...site,data:rootSnapshot.website}:site):null,entitlements};
 }
 const context=domainContext;
 function bound(claim,ctx,uid,hostname){
@@ -43,11 +49,12 @@ export function publicClaim(claim,ctx,now){
   const processing=claim.attempt?.expiresAt>now;
   const provider=claim.integration;
   const expired=claim.status!=='connected'&&claim.challenge?.expiresAt<=now;
-  const showProvider=eligible&&!!ctx.site&&claim.ownershipVerifiedAt&&!expired;
+  const showProvider=eligible&&ctx.hasPublished&&claim.ownershipVerifiedAt&&!expired;
   return {
     hostname:claim.hostname,status:claim.status,revision:claim.revision,eligible,
-    publishedUrl:ctx.site?'/p/?id='+ctx.publicationId:null,
-    effectiveConnected:claim.status==='connected'&&!!ctx.site&&eligible&&claim.provider?.validUntil>now,
+    publishedUrl:ctx.availablePublicationId?'/p/?id='+ctx.availablePublicationId:null,
+    landingPath:ctx.landingPath,
+    effectiveConnected:claim.status==='connected'&&ctx.hasPublished&&eligible&&claim.provider?.validUntil>now,
     verification:claim.challenge?{
       recordType:'TXT',recordName:domainTxtPrefix+'.'+claim.hostname,expiresAt:new Date(claim.challenge.expiresAt).toISOString(),
       expired,ownershipVerified:!!claim.ownershipVerifiedAt

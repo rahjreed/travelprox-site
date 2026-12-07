@@ -10,22 +10,25 @@ import {readSubscriberDomain,subscriberDomainAction} from '../server/subscriber-
 import {verifyCustomDomainOwnership} from '../server/custom-domains.js';
 import {trustedTxtResolver} from '../server/domain-verification.js';
 import {ensureDomainFresh} from '../server/domain-maintenance.js';
+import {readFunnels,funnelAction} from '../server/funnels.js';
 export const createHandler=({identity=authenticate,connect=database,domainConfig=domainAutomationConfig,domainAdapters=domainVerificationAdapters}={})=>endpoint(['GET','POST'],async req=>{
   const user=await identity(req),db=await connect();
   if(req.method==='GET') {
+    if(req.query?.action==='funnels')return readFunnels(db,user.uid,req.query.id);
     if(req.query?.action==='domains')return readCustomDomain(db,user.uid,{automationEnabled:!!domainConfig()});
     if(req.query?.action==='domain-settings'){
       const custom=await readCustomDomain(db,user.uid),subscriber=await readSubscriberDomain(db,user.uid);
       for(const state of [custom,subscriber])if(state.domain?.status==='connected')await ensureDomainFresh(db,state.domain.hostname);
       return {custom:custom.domain?.status==='connected'?await readCustomDomain(db,user.uid,{automationEnabled:!!domainConfig()}):{...custom,automationEnabled:!!domainConfig()},subscriber:subscriber.domain?.status==='connected'?await readSubscriberDomain(db,user.uid):subscriber};
     }
-    if(req.query?.action==='leads')return listLeads(db,user.uid,req.query.after);
-    if(req.query?.action==='analytics')return marketingAnalytics(db,user.uid);
-    if(req.query?.action==='responses')return listResponses(db,user.uid,req.query.after);
+    if(req.query?.action==='leads')return listLeads(db,user.uid,req.query.after,req.query.funnelId);
+    if(req.query?.action==='analytics')return marketingAnalytics(db,user.uid,req.query.funnelId);
+    if(req.query?.action==='responses')return listResponses(db,user.uid,req.query.after,req.query.funnelId);
     if(!req.query?.action||req.query.action==='state')return readMemberState(db,user.uid);
     throw new HttpError(400,'invalid-action');
   }
-  const input=body(req,['action','resource','data','revision','name','company','objective','id','status','notes','follow','type','quizId','publish','operation','kind','lesson','track','token','answer','recording','fields','hostname','label'],750000);
+  const input=body(req,['action','resource','data','revision','name','company','objective','id','status','notes','follow','type','quizId','publish','operation','kind','lesson','track','token','answer','recording','fields','hostname','label','slug','sourceId','operationId','outgoingId','outgoingRevision','ids','manifestRevision'],750000);
+  if(input.action==='funnel'){if(req.headers.origin!=='https://preview.travelprox.com')throw new HttpError(403,'funnel-origin-denied');return funnelAction(db,user.uid,input);}
   const actions={domain:['action','operation','hostname','revision'],activity:['action','operation','kind','lesson','track','token','answer','recording','fields'],journey:['action','operation','lesson','answer'],save:['action','resource','data','revision'],profile:['action','name','company','objective'],lead:['action','id','status','notes','follow','revision'],publish:['action','type','quizId','publish']};
   actions.subdomain=['action','operation','label','revision'];
   if(!Object.hasOwn(actions,input.action)||Object.keys(input).some(key=>!actions[input.action].includes(key)))throw new HttpError(400,'invalid-action');
