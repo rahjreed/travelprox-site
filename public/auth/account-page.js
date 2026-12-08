@@ -13,6 +13,7 @@ async function render(user) {
   $('verification').textContent = user ? (user.emailVerified ? 'Email verified.' : 'Email verification required.') : '';
   $('resend').disabled = !user || user.emailVerified;
   $('resend').hidden=user?.emailVerified===true;
+  $('refresh').textContent='Refresh verification status';
   $('refresh').hidden=user?.emailVerified===true;
   $('refresh').disabled = !user;
   $('logout').disabled = !user;
@@ -39,7 +40,10 @@ async function render(user) {
     if(generation===current)appendEnrollmentActions($('billing'),{onCheck:()=>render(user),canManageBilling:billingView?.canManageBilling===true});
   } catch (error) {
     if (generation !== current) return;
-    $('status').textContent = error.message === 'email-verification-required' ? 'Verify your email, then refresh your verification status.' : 'Your workspace could not be loaded. Please try refreshing your verification status.';
+    const needsVerification=error.message==='email-verification-required';
+    $('refresh').hidden=false;
+    $('refresh').textContent=needsVerification?'Refresh verification status':'Retry loading workspace';
+    $('status').textContent=needsVerification?'Verify your email, then refresh your verification status.':'Your workspace could not be loaded. Retry to continue.';
   }
 }
 onAuthStateChanged(auth,render);
