@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {accountSummary} from '../server/accounts.js';
+import {publishAsset,saveMemberState} from '../server/member.js';
+import {readPublication} from '../server/public-marketing.js';
 import {processStripeEvent,reconcileMembership,claimActivation,subscriptionAccess} from '../server/billing-sync.js';
 import {verifiedStripeEvent,rawRequest} from '../server/stripe-webhook.js';
 import {createHandler} from '../api/billing.js';
@@ -68,4 +70,46 @@ test('webhook API rejects unsigned requests before database access and preserves
   const handler=createHandler({identity:async()=>{throw new HttpError(401,'authentication-required');},connect:async()=>{connects++;return f.db;},configuration:()=>f.config,client:()=>f.stripe});
   const call=async(signature,payload=f.makeEvent('evt_signed'))=>{const raw=Buffer.from(JSON.stringify(payload)),req=Readable.from([raw]);req.method='POST';req.query={webhook:'1'};req.headers={'stripe-signature':signature===true?sdk.webhooks.generateTestHeaderString({payload:raw.toString(),secret}):signature};const res={setHeader(){},status(code){this.code=code;return this;},json(data){this.data=data;}};await handler(req,res);return res;};
   assert.equal((await call('invalid')).code,400);assert.equal(connects,0);assert.equal((await call(true)).code,200);assert.equal((await accountSummary(f.db,uid)).entitlements.active,true);process.env.VERCEL_ENV='production';assert.equal((await call(true)).code,404);
+});
+
+test('signed sandbox payment events gate serving without removing subscriber publications',async t=>{
+  const f=await fixture();
+  const before=process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV='preview';
+  t.after(()=>{if(before===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=before;});
+  const handler=createHandler({identity:async()=>assert.fail('webhook must use Stripe signature'),connect:async()=>f.db,configuration:()=>f.config,client:()=>f.stripe});
+
+  async function deliver(event) {
+    const payload=JSON.stringify(event);
+    const req=Readable.from([Buffer.from(payload)]);
+    req.method='POST';
+    req.query={webhook:'1'};
+    req.headers={'stripe-signature':sdk.webhooks.generateTestHeaderString({payload,secret})};
+    const res={setHeader(){},status(code){this.code=code;return this;},json(data){this.data=data;}};
+    await handler(req,res);
+    assert.equal(res.code,200);
+    return res.data.outcome;
+  }
+
+  await rejectCode(()=>publishAsset(f.db,uid,{type:'site',publish:true}),'membership-required');
+  assert.equal(await deliver(f.makeEvent('evt_firsttrial')),'active');
+  const website={template:'travel-education',brandName:'First subscriber site',primary:'#0f172a',accent:'#fbbf24'};
+  await saveMemberState(f.db,uid,{resource:'website',data:website,revision:0});
+  const {id,url}=await publishAsset(f.db,uid,{type:'site',publish:true});
+  const original=await readPublication(f.db,id);
+  assert.equal(original.data.brandName,website.brandName);
+
+  const failed={...f.makeEvent('evt_failedrenewal','invoice.payment_failed'),data:{object:{subscription:f.subscription.id}}};
+  f.subscription.status='past_due';
+  assert.equal(await deliver(failed),'inactive');
+  assert.equal(await deliver(failed),'duplicate');
+  await rejectCode(()=>readPublication(f.db,id),'publication-unavailable');
+  await rejectCode(()=>publishAsset(f.db,uid,{type:'site',publish:true}),'membership-required');
+  assert.ok(f.db.docs.has('published/'+id));
+
+  f.subscription.status='active';
+  const paid={...f.makeEvent('evt_paidrenewal','invoice.paid'),data:{object:{subscription:f.subscription.id}}};
+  assert.equal(await deliver(paid),'active');
+  assert.deepEqual(await readPublication(f.db,id),original);
+  assert.equal(url,'/p/?id='+id);
 });
