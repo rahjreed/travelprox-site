@@ -48,7 +48,7 @@ import ActionButton from '../../components/public/ActionButton';
 import TravelerQuiz from '../../components/public/TravelerQuiz';
 import * as assets from '../../config/publicAssets';
 const {OFFICIAL_HERO_IMAGE,ALTERNATIVE_HERO_IMAGE,TESTIMONIAL_VIDEO_URL,PERKS_VIDEO_URL,DIAGNOSTIC_VIDEO_URL,ROGER_PROFILE_IMAGE,DESTINATION_ASSETS,SAVINGS_FEED}=assets;
-const HomeView = ({ openWaitlist, setView }) => {
+const HomeView = () => {
   const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [hasPassedQuizButton, setHasPassedQuizButton] = useState(false);
   const heroQuizButton = useRef(null);
