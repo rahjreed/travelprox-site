@@ -34,7 +34,7 @@
             <div><small>Lives</small><span class="life"><canvas width="16" height="20" id="head" aria-hidden="true"></canvas><strong id="lives">3</strong></span></div>
           </div>
           <div class="screen" id="surface">
-            <canvas width="368" height="368" id="maze" tabindex="0" aria-label="Aruba maze. Use arrows, WASD, swipe or the arcade touch pad to turn."></canvas>
+            <canvas width="368" height="368" id="maze" tabindex="0" aria-label="Aruba maze. Steer with a controller, keyboard, swipe or the arcade touch pad."></canvas>
             <div class="titles" id="titles"><div class="island"><i></i> <span id="titleIslandName">ARUBA</span> <i></i></div>
               <div class="logo" aria-label="Coconut Escape"><span>COCONUT</span><span>ESCAPE</span></div>
             </div>
@@ -62,6 +62,10 @@
             <div class="legend"><canvas width="18" height="18" data-item="fruit" aria-hidden="true"></canvas><span>Bonus fruit</span><b>100–5000 pts</b></div>
             <p class="hint">Two bonus fruits appear as you clear coconuts. Collect them within 12 seconds for extra points; they are optional.</p>
             <p class="hint">Grab a drink to turn the tables. Catch bosses in a row for 200, 400, 800 and 1,600 points.</p>
+          </section>
+          <section class="side-card"><h2>Controller</h2>
+            <p id="controllerStatus" role="status">Pair a controller in your device’s Bluetooth settings, then press a controller button here.</p>
+            <p class="hint">Steer with the D-pad or left stick. Press the bottom face button to start, or Start/Menu to pause and resume.</p>
           </section>
           <section class="side-card roster"><h2>Meet the bosses</h2><ul>
             <li><canvas data-boss="0"></canvas><div><b>Manager</b><small>Follows your trail</small></div></li>

@@ -64,16 +64,58 @@ def exercise(browser, device, width, height, mobile):
             i%4===0 && value===r && pixels[i+1]===g && pixels[i+2]===b);
     }""")
     assert page.locator("#music").count() == 0
+    if page.locator("#sound").get_attribute("aria-pressed") == "true":
+        page.locator("#sound").click()
     page.locator("#sound").click()
-    page.wait_for_function("sessionAudio.ctx?.state === 'running'", polling=20)
-    page.locator("#action").click()
-    page.evaluate("framesFor(92)")
-    assert page.evaluate("!sessionAudio.siren && !sessionAudio.cue")
-    assert page.evaluate("hasColor(actorPixels(sessionGame.player),182,106,62)")  # Kai's face
-    assert page.evaluate("hasColor(actorPixels(sessionGame.player),245,67,68)")  # Kai's shirt
-    page.locator("#pause").click()
-    page.locator('[data-style="woman"]').click()
+    page.wait_for_function("window.sessionAudio?.ctx?.state === 'running'", polling=20)
+    # Exercise the page's real controller polling loop with a virtual device.
+    page.evaluate("""() => {
+        window.testPad={index:2,connected:true,mapping:'standard',axes:[0,0],
+            buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+        window.pads=[null,null,testPad];
+        Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>pads});
+        window.press=(index,held=true)=>{
+            testPad.buttons[index]={pressed:held,value:Number(held)};
+            framesFor(1);
+        };
+        window.tap=index=>{press(index);press(index,false);};
+        framesFor(1);
+    }""")
+    assert page.locator("#controllerStatus").inner_text() == "Controller connected"
+    page.evaluate("tap(15)")
     assert page.locator('[data-style="woman"]').get_attribute("aria-pressed") == "true"
+    page.evaluate("tap(14);tap(0);framesFor(92)")
+    assert page.evaluate("!sessionAudio.siren && !sessionAudio.cue")
+    assert page.evaluate("hasColor(actorPixels(sessionGame.player),182,106,62)")
+    assert page.evaluate("hasColor(actorPixels(sessionGame.player),245,67,68)")
+    page.evaluate("testPad.axes=[.2,-.15];framesFor(1)")
+    assert page.evaluate("sessionGame.player.dir==='left' && !sessionGame.player.want")
+    page.evaluate("testPad.axes=[.9,.1];framesFor(2);testPad.axes=[0,0];framesFor(2)")
+    assert page.evaluate("sessionGame.player.dir==='right'")
+    page.evaluate("tap(14);tap(12)")
+    assert page.evaluate("sessionGame.player.want==='up'")
+    page.evaluate("framesFor(30)")
+    assert page.evaluate("sessionGame.player.dir==='up' && sessionGame.player.y<17")
+    page.evaluate("press(9);framesFor(60)")
+    assert page.evaluate("sessionGame.phase==='paused'")
+    page.evaluate("press(9,false);tap(9);framesFor(2)")
+    assert page.evaluate("sessionGame.phase==='play'")
+    page.evaluate("pads[2]=null;framesFor(1)")
+    assert page.evaluate("sessionGame.phase==='paused'")
+    page.evaluate("pads[2]=testPad;framesFor(4)")
+    assert page.evaluate("sessionGame.phase==='paused'")
+    page.evaluate("tap(0);framesFor(1)")
+    assert page.evaluate("sessionGame.phase==='play'")
+    # Finish the last life, then select Maya and replay from Vacation over.
+    page.evaluate("""() => {
+        const g=sessionGame;g.lives=1;
+        Object.assign(g.bosses[0],{x:g.player.x,y:g.player.y,state:'active',scared:false});
+        framesFor(80);
+    }""")
+    assert page.evaluate("sessionGame.phase==='over'")
+    page.evaluate("tap(15);tap(9)")
+    assert page.locator('[data-style="woman"]').get_attribute("aria-pressed") == "true"
+    page.locator("#pause").click()
     page.locator("#restart").click()
     page.evaluate("framesFor(91)")
     assert page.evaluate("sessionGame.phase") == "play"
@@ -219,7 +261,30 @@ def exercise(browser, device, width, height, mobile):
     page.wait_for_function("document.querySelector('#best').textContent!=='000000'")
     assert page.locator("#best").inner_text() == best
     assert not errors, errors
-    print(f"{device} {width}x{height} passed: keyboard/swipes, sprites, sound, warning flash and siren expiry, pauses, progression, persistence.")
+    print(f"{device} {width}x{height} passed: simulated controller, keyboard/swipes, sprites, sound, warning flash and siren expiry, pauses, progression, persistence.")
+    ctx.close()
+
+
+def offline_controller(browser):
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    page.goto(origin + "/coconut-escape/")
+    page.evaluate("navigator.serviceWorker.ready")
+    page.wait_for_function("!!navigator.serviceWorker.controller")
+    ctx.set_offline(True)
+    page.reload()
+    page.evaluate("""() => {
+        const buttons = Array.from({length:17},()=>({pressed:false}));
+        window.controllerButtons = buttons;
+        Object.defineProperty(navigator,'getGamepads',{value:()=>[
+            {index:0,connected:true,buttons,axes:[0,0],mapping:'standard'}
+        ]});
+        buttons[9].pressed = true;
+    }""")
+    page.wait_for_function("document.querySelector('#banner').textContent==='Ready!'")
+    page.evaluate("controllerButtons[9].pressed=false;controllerButtons[15].pressed=true")
+    page.wait_for_function("Number(document.querySelector('#score').textContent)>0")
+    print("Standalone offline reload passed: controller start and movement.")
     ctx.close()
 
 
@@ -230,4 +295,5 @@ if __name__ == "__main__":
         for config in [("Desktop", 1280, 900, False), ("Android portrait", 393, 873, True),
                        ("iPhone portrait", 390, 844, True)]:
             exercise(browser, *config)
+        offline_controller(browser)
         browser.close()

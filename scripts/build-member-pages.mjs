@@ -20,7 +20,7 @@ await walk(target);
 // Build a standalone arcade from the same approved source; no member bootstrap.
 const arcadeSource=source+'/studio/coconut-escape',arcadeTarget='dist/coconut-escape';
 await mkdir(arcadeTarget,{recursive:true});
-const arcadeFiles=["index.html","game.css","game.js","engine.js","maze.js","render.js","sprites.js","scenery.js","characters.js","audio.js","cabinet.woff"];
+const arcadeFiles=["index.html","game.css","game.js","gamepad.js","engine.js","maze.js","render.js","sprites.js","scenery.js","characters.js","audio.js","cabinet.woff"];
 for(const file of arcadeFiles)await cp(arcadeSource+'/'+file,arcadeTarget+'/'+file);
 let arcade=await readFile(arcadeTarget+'/index.html','utf8');
 arcade=arcade.replace('<title>Coconut Escape | Travel Studio Arcade</title>','<title>Coconut Escape Arcade</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script type="module" src="./pwa.js"></script>');

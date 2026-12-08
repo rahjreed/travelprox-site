@@ -1,3 +1,4 @@
+import {controllerInput} from './gamepad.js';
 import {Game,HZ} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,drink,fruit} from './sprites.js';
@@ -48,7 +49,7 @@ function update() {
   setText($('best'),pad(best,6));setText($('level'),pad(game.level,2));setText($('lives'),String(game.lives));
   setText($('islandName'),game.destination.toUpperCase());
   setText($('titleIslandName'),game.destination.toUpperCase());
-  canvas.setAttribute('aria-label',game.destination+' maze. Use arrows, WASD, swipe or the arcade touch pad to turn.');
+  canvas.setAttribute('aria-label',game.destination+' maze. Steer with a controller, keyboard, swipe or the arcade touch pad.');
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   $('titles').hidden=!title&&!over;
@@ -143,7 +144,29 @@ surface.addEventListener('lostpointercapture',()=>{contact=null;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.addEventListener('pagehide',pause);
 
+function controllerConfirm() {
+  if(game.phase==='paused') resume();
+  else if(game.phase==='title'||game.phase==='over') start();
+}
+const pollController=controllerInput({
+  steer(dir) {
+    if(game.phase==='title'||game.phase==='over') {
+      if(dir==='left'||dir==='right') {
+        const style=dir==='left'?'man':'woman';
+        document.querySelector('[data-style="'+style+'"]').click();
+      }
+    } else game.input(dir);
+  },
+  confirm:controllerConfirm,
+  menu() {
+    if(['title','over','paused'].includes(game.phase)) controllerConfirm();
+    else pause();
+  },
+  disconnected:pause,
+  status:message=>setText($('controllerStatus'),message)
+});
 function frame(now) {
+  pollController();
   const active=!['title','over','paused'].includes(game.phase);
   if(lastTime!==null && active) debt+=Math.min(now-lastTime,250);
   lastTime=now;
