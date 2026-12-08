@@ -14,7 +14,7 @@ export async function readSubscriberDomain(db,uid){
   return {domain:publicClaim(claim,ctx,Date.now()),eligible:ctx.entitlements.active&&ctx.entitlements.funnels>0,publishedUrl:ctx.availablePublicationId?'/p/?id='+ctx.availablePublicationId:null,whiteLabel:ctx.entitlements.whiteLabel===true&&ctx.site?.data?.whiteLabel===true};
  });
 }
-export async function subscriberDomainAction(db,uid,input,{adapters=readOnlyDomainAdapters(db,process.env,registryHostname),now=Date.now,authorize}={}){
+export async function subscriberDomainAction(db,uid,input,{adapters=readOnlyDomainAdapters(db,process.env,registryHostname),now=Date.now,authorize,onChange,operatorUid=uid}={}){
  if(!input||input.action!=='subdomain'||!['availability','claim','verify','disconnect'].includes(input.operation)||Object.keys(input).some(k=>!['action','operation','label','revision'].includes(k)))throw new HttpError(400,'invalid-domain-action');
  const hostname=subscriberLabel(input.label)+'.travelprox.com',path=claimPath(hostname),token=randomUUID();
  async function load(tx,eligible=true){
@@ -40,7 +40,7 @@ export async function subscriberDomainAction(db,uid,input,{adapters=readOnlyDoma
   if(!Number.isSafeInteger(input.revision)||input.revision!==claim.revision)throw new HttpError(409,'domain-claim-changed');
   if(input.operation==='disconnect'){
    const next={...claim,status:'disconnected',revision:claim.revision+1,attempt:null,revalidation:null,ownershipVerifiedAt:null};tx.set(path,next);
-   tx.set('workspaces/'+ctx.workspaceId+'/domainAudit/'+token,{actorUid:uid,hostname,action:'subscriber-domain-disconnected',at:new Date(now()).toISOString()},true);
+   tx.set('workspaces/'+ctx.workspaceId+'/domainAudit/'+token,{actorUid:operatorUid,hostname,action:'subscriber-domain-disconnected',revision:next.revision,at:new Date(now()).toISOString()},true);onChange?.(tx,next);
    return {result:{domain:publicClaim(next,ctx,now())}};
   }
   if(claim.status==='disconnected')throw new HttpError(409,'domain-state-conflict');
@@ -62,7 +62,7 @@ export async function subscriberDomainAction(db,uid,input,{adapters=readOnlyDoma
   const {ctx,pointer,claim}=await load(tx);owned(claim,ctx,uid);
   if(pointer?.claimId!==customDomainId(hostname)||claim.revision!==before.revision||claim.status==='disconnected'||claim.attempt?.token!==token||claim.attempt.expiresAt<=now())throw new HttpError(409,'domain-claim-changed');
   const next={...claim,status:failure?'pending':'connected',revision:claim.revision+1,failure,provider:failure?null:providerLease(facts,adapters.scope,now()),attempt:{token:null,expiresAt:0,nextCheckAt:now()+(facts?.retryAfterMs||30000)},integration:{status:failure?'platform_activation_pending':'connected',vercelVerified:facts?.verified??false,dnsConfigured:facts?.configured??false,tlsReady:facts?.tlsReady??false,checkedAt:new Date(now()).toISOString()}};
-  tx.set(path,next);tx.set('workspaces/'+ctx.workspaceId+'/domainAudit/'+token,{actorUid:uid,hostname,action:'subscriber-domain-checked',success:!failure,failure,at:new Date(now()).toISOString()},true);
+  tx.set(path,next);tx.set('workspaces/'+ctx.workspaceId+'/domainAudit/'+token,{actorUid:operatorUid,hostname,action:'subscriber-domain-checked',revision:next.revision,success:!failure,failure,at:new Date(now()).toISOString()},true);onChange?.(tx,next);
   return {domain:publicClaim(next,ctx,now())};
  });
 }

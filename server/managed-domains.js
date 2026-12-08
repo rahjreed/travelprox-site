@@ -39,7 +39,7 @@ export async function activateReservedDomains(db,uid,{env=process.env,adapters=m
  for(const [kind,read]of [['subscriber',readSubscriberDomain],['custom',readCustomDomain]]){
   const state=await read(db,uid),d=state.domain;
   if(!d||!state.eligible||!d.publishedUrl||d.status==='disconnected'||d.effectiveConnected||d.integration?.nextCheckAt||!await managedEnabled(db,d.hostname,env))continue;
-  if(kind==='custom'&&!d.verification)continue;
+  if(kind==='custom'&&(!d.verification?.ownershipVerified||d.verification.expired))continue;
   try{
    if(kind==='subscriber')await subscriberDomainAction(db,uid,{action:'subdomain',operation:'verify',label:d.hostname.split('.')[0],revision:d.revision},{adapters});
    else if(d.status!=='connected')await customDomainAction(db,uid,{action:'domain',operation:'verify',hostname:d.hostname,revision:d.revision},{automation:adapters});

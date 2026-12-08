@@ -1,9 +1,9 @@
 import {createHash,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {HttpError} from './http.js';
-import {requireWorkspace,effectiveEntitlements} from './accounts.js';
+import {effectiveEntitlements} from './accounts.js';
 import {normalizeCustomDomain,domainTxtPrefix} from './domain-names.js';
 import {isControlledTestHost} from './domain-test-scope.js';
-import {requireSuperAdmin} from './admin.js';
+import {requireSuperAdmin,validId} from './admin.js';
 import {isSubscriberHostname} from './subdomain-names.js';
 
 export const customDomainStates=Object.freeze(['pending','verification_required','connected','failed','disconnected']);
@@ -24,11 +24,15 @@ const proofHash=(claim,value)=>digest([claim.hostname,claim.workspaceId,claim.ow
 const clock=options=>options?.now??Date.now();
 export async function domainContext(tx,uid,{eligible=false,published=false,subscriber=false,now=Date.now()}={}){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');
-  const workspaceId=user.personalWorkspaceId;await requireWorkspace(tx,uid,workspaceId);
-  const entitlements=await effectiveEntitlements(tx,uid,workspaceId,now);
+  const workspaceId=user.personalWorkspaceId;
+  if(!validId(workspaceId)||workspaceId.length>100)throw new HttpError(400,'invalid-workspace');
+  const [entitlements,site,manifest]=await Promise.all([
+    effectiveEntitlements(tx,uid,workspaceId,now),
+    tx.get('published/'+workspaceId+'_site'),
+    tx.get('workspaces/'+workspaceId+'/publishing/current')
+  ]);
   if(eligible&&(!entitlements.active||(subscriber?entitlements.funnels<1:!entitlements.customDomain||!['business','first'].includes(entitlements.plan))))throw new HttpError(403,subscriber?'website-membership-required':'custom-domain-membership-required');
-  const publicationId=workspaceId+'_site',site=await tx.get('published/'+publicationId);
-  const manifest=await tx.get('workspaces/'+workspaceId+'/publishing/current');
+  const publicationId=workspaceId+'_site';
   const available=site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===uid&&(!manifest||manifest.publishedIds.slice(0,entitlements.funnels).includes(manifest.rootFunnelId));
   if(published&&!(manifest?entitlements.active&&manifest.publishedIds.slice(0,entitlements.funnels).length>0:available))throw new HttpError(409,'published-website-required');
   const rootSnapshot=available&&site?.funnelId?await tx.get('workspaces/'+workspaceId+'/funnels/'+site.funnelId+'/publications/current'):null;
@@ -72,9 +76,9 @@ export function publicClaim(claim,ctx,now){
     failure:claim.failure||null
   };
 }
-function write(tx,claim,action,now){
+function write(tx,claim,action,now,actorUid=claim.ownerUid){
   tx.set(claimPath(claim.hostname),claim);
-  tx.set('workspaces/'+claim.workspaceId+'/domainAudit/'+randomUUID(),{action,hostname:claim.hostname,actorUid:claim.ownerUid,revision:claim.revision,status:claim.status,failure:claim.failure||null,at:new Date(now).toISOString()},true);
+  tx.set('workspaces/'+claim.workspaceId+'/domainAudit/'+randomUUID(),{action,hostname:claim.hostname,actorUid,revision:claim.revision,status:claim.status,failure:claim.failure||null,at:new Date(now).toISOString()},true);
 }
 export async function readCustomDomain(db,uid,options={}){
   const now=clock(options);
@@ -110,7 +114,7 @@ export async function customDomainAction(db,uid,input,options={}){
     if(input.operation==='disconnect'){
       const next={...claim,status:'disconnected',challenge:null,ownershipVerifiedAt:null,failure:null,attempt:null,revalidation:null,revision:claim.revision+1,updatedAt:new Date(now).toISOString()};
       // Keep the global reservation and any provider metadata for safe CD2 cleanup.
-      write(tx,next,'domain-disconnected',now);return {domain:publicClaim(next,ctx,now)};
+      write(tx,next,'domain-disconnected',now,options.operatorUid);options.onChange?.(tx,next);return {domain:publicClaim(next,ctx,now)};
     }
     if(!['pending','verification_required','failed'].includes(claim.status))throw new HttpError(409,'domain-state-conflict');
     const value='tpx-domain-verification='+randomBytes(32).toString('hex');
@@ -210,7 +214,7 @@ async function verifyCustomDomain(db,uid,hostname,revision,options){
         failure:failure||providerFailure||(status==='vercel_ownership_required'&&!integration.ownershipRecords.length?'vercel-verification-record-unavailable':null),
         attempt:{token:null,expiresAt:0,nextCheckAt:now+retryAfterMs},
         revision:claim.revision+1,updatedAt:checkedAt};
-      write(tx,next,'domain-verification-checked',now);
+      write(tx,next,'domain-verification-checked',now,options.operatorUid);options.onChange?.(tx,next);
       return {domain:publicClaim(next,ctx,now)};
     });
     completed=true;

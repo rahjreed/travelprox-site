@@ -91,7 +91,7 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,allowWi
   if(typeof config.getAccessToken!=='function')throw providerFailure('domain-automation-not-configured');
   if(config.projectId!==projectId||config.teamId!==teamId||config.gitBranch!==gitBranch)throw providerFailure('domain-automation-not-configured');
   const routes='/projects/'+projectId+'/domains';
-  async function api(path,{method='GET',body,query={}}={}){
+  async function api(path,{method='GET',body,query={},authorizeMutation}={}){
     const url=new URL(path,'https://api.vercel.com');
     url.search=new URLSearchParams({...query,teamId});
     const token=await config.getAccessToken();
@@ -100,6 +100,7 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,allowWi
       options.headers['Content-Type']='application/json';
       options.body=JSON.stringify(body);
     }
+    if(authorizeMutation)await authorizeMutation();
     let result=await lookupJson(request,url,options);
     if(method==='GET'&&transient(result.status)){
       await pause();result=await lookupJson(request,url,options);
@@ -124,6 +125,11 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,allowWi
       if(status!==200)throw responseError(status,retryAfter);
       return bound(data);
     }
+    async function authorizeMutation(){
+      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
+      await beforeMutation();
+      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
+    }
     let domain=await read();
     // Read-only wildcard reuse is valid only in the same deployment scope.
     // A production wildcard never authorizes a Preview hostname; exact foreign
@@ -136,9 +142,7 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,allowWi
     if(!domain){
       if(readOnly)throw providerFailure('vercel-domain-missing',409);
       if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
-      await beforeMutation();
-      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
-      const {status,data,retryAfter}=await api('/v10'+routes,{method:'POST',body:{name:hostname,gitBranch}});
+      const {status,data,retryAfter}=await api('/v10'+routes,{method:'POST',body:{name:hostname,gitBranch},authorizeMutation});
       if(status===200||status===201)domain=bound(data);
       else if(status===400||status===409||transient(status)){
         // A duplicate or lost response is resolved by reading the target
@@ -149,9 +153,7 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,allowWi
     }
     if(!domain.verified&&!readOnly&&domain.name===hostname){
       if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
-      await beforeMutation();
-      if(!canMutate(hostname))throw providerFailure('vercel-mutation-window-required');
-      const {status,data,retryAfter}=await api(domainPath+'/verify',{method:'POST'});
+      const {status,data,retryAfter}=await api(domainPath+'/verify',{method:'POST',authorizeMutation});
       if(status===200)domain=bound(data);
       else if(status===400||status===409||transient(status)){
         const current=await read();
@@ -186,9 +188,9 @@ export function vercelDomainAdapter(config,request=fetch,{readOnly=false,allowWi
 
 // Member verification can inspect existing assignments while all writes remain
 // disabled. It cannot attach, reassign, verify with POST, or remove a hostname.
-export function readOnlyDomainAdapters(db,env=process.env,normalizeHost=normalizeCustomDomain){
+export function readOnlyDomainAdapters(db,env=process.env,normalizeHost=normalizeCustomDomain,{allowWildcard=true}={}){
  const auth=integrationConfig(env);if(!auth)return null;
- return {resolveTxt:trustedTxtResolver(),scope:vercelScope,verifyDomain:vercelDomainAdapter({...vercelScope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,allowWildcard:true,normalizeHost})};
+ return {resolveTxt:trustedTxtResolver(),scope:vercelScope,verifyDomain:vercelDomainAdapter({...vercelScope,getAccessToken:()=>integrationAccessToken(db,auth),rejectAccessToken:t=>rejectIntegrationToken(db,auth,t)},fetch,{readOnly:true,allowWildcard,normalizeHost})};
 }
 
 export function domainVerificationAdapters(config,db){

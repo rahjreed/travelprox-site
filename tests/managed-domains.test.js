@@ -5,7 +5,7 @@ import {routingScope} from '../server/domain-hosts.js';
 import {managedScope,managedEnabled,managedAdapters,managedControlPath,activateReservedDomains,managedStatus} from '../server/managed-domains.js';
 import {managedDomainAdmin} from '../server/managed-domain-admin.js';
 import {subscriberDomainAction,readSubscriberDomain} from '../server/subscriber-domains.js';
-import {customDomainAction,customDomainId,registryHostname,resolveConnectedCustomDomain} from '../server/custom-domains.js';
+import {customDomainAction,customDomainId,registryHostname,resolveConnectedCustomDomain,verifyCustomDomainOwnership} from '../server/custom-domains.js';
 import {vercelDomainAdapter} from '../server/domain-verification.js';
 const host='cd4-local.travelprox.com',label='cd4-local';
 const env=()=>({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:routingScope.gitBranch,TPX_CUSTOM_DOMAIN_PROJECT_ID:routingScope.projectId,TPX_CUSTOM_DOMAIN_TEAM_ID:routingScope.teamId,TPX_CUSTOM_DOMAIN_GIT_BRANCH:routingScope.gitBranch,TPX_MANAGED_DOMAIN_HOSTS:host,TPX_MANAGED_DOMAIN_ACTIVATION_UNTIL:new Date(Date.now()+3600000).toISOString(),TPX_VERCEL_INTEGRATION_AUTH_ENABLED:'true',TPX_VERCEL_INTEGRATION_CLIENT_ID:'oac_synthetic',TPX_VERCEL_INTEGRATION_CLIENT_SECRET:'synthetic-client-secret',TPX_VERCEL_INTEGRATION_TOKEN_KEY:'a'.repeat(64)});
@@ -54,4 +54,69 @@ test('Super Admin controls are paged, revision-checked and audited; ordinary sub
  const listing=await managedDomainAdmin(f.db,'operator',{operation:'list'},{env:e});assert.equal(listing.domains[0].ownerUid,f.uid);assert.equal(JSON.stringify(listing).includes('hash'),false);
  const pause=await managedDomainAdmin(f.db,'operator',{operation:'pause',revision:1},{env:e});assert.equal(pause.paused,true);await assert.rejects(()=>managedDomainAdmin(f.db,'operator',{operation:'resume',revision:1},{env:e}),/domain-claim-changed/);
  const r=await managedDomainAdmin(f.db,'operator',{operation:'disconnect',hostname:host,revision:listing.domains[0].revision},{env:e});assert.equal(r.domain.status,'disconnected');const history=await managedDomainAdmin(f.db,'operator',{operation:'history',hostname:host},{env:e});assert.ok(history.events.length>=2);assert.deepEqual(f.db.docs.get('published/'+f.siteId),original);
+});
+
+test('operator retry recovers a rate-limited reservation and audits the real actor and committed revision',async()=>{
+ const f=await fixture(),e=env(),p=provider(),adapters=managedAdapters(f.db,e,p);
+ const reserved=await reserve(f),input={operation:'retry',hostname:host,revision:reserved.domain.revision};
+ await managedDomainAdmin(f.db,'operator',{operation:'pause',revision:1},{env:e});
+ await assert.rejects(()=>managedDomainAdmin(f.db,'operator',input,{env:e,adapters}),/managed-activation-paused/);
+ assert.equal(p.calls.length,0);
+ assert.equal(f.db.docs.get('customDomains/'+customDomainId(host)).revision,input.revision);
+ await managedDomainAdmin(f.db,'operator',{operation:'resume',revision:2},{env:e});
+ const failed=await managedDomainAdmin(f.db,'operator',input,{env:e,adapters:managedAdapters(f.db,e,provider({outage:429}))});
+ assert.equal(failed.domain.effectiveConnected,false);
+ await assert.rejects(()=>managedDomainAdmin(f.db,'operator',input,{env:e,adapters}),/domain-claim-changed/);
+ input.revision=failed.domain.revision;
+ await assert.rejects(()=>managedDomainAdmin(f.db,'operator',input,{env:e,adapters}),/domain-verification-rate-limited/);
+ f.db.docs.get('customDomains/'+customDomainId(host)).attempt.nextCheckAt=0;
+ const connected=await managedDomainAdmin(f.db,'operator',input,{env:e,adapters});
+ assert.equal(connected.domain.effectiveConnected,true);
+ assert.equal(p.calls.filter(call=>call.method==='POST').length,1);
+ const history=await managedDomainAdmin(f.db,'operator',{operation:'history',hostname:host},{env:e});
+ assert.ok(history.events.some(event=>event.actorUid==='operator'&&event.success&&event.revision===connected.domain.revision));
+ const audit=[...f.db.docs.entries()].filter(([path])=>path.startsWith('platformAudit/')).map(([,entry])=>entry);
+ assert.ok(audit.some(event=>event.actorUid==='operator'&&event.action==='managed-domain-retry'&&event.details.revision===connected.domain.revision));
+ const data=structuredClone(f.db.docs.get('published/'+f.siteId));
+ await managedDomainAdmin(f.db,'operator',{operation:'pause',revision:3},{env:e});
+ assert.ok(await resolveConnectedCustomDomain(f.db,host,routingScope));
+ await managedDomainAdmin(f.db,'operator',{operation:'disconnect',hostname:host,revision:connected.domain.revision},{env:e});
+ assert.equal(await resolveConnectedCustomDomain(f.db,host,routingScope),null);
+ assert.deepEqual(f.db.docs.get('published/'+f.siteId),data);
+ assert.equal(p.calls.some(call=>call.method==='DELETE'),false);
+});
+
+test('customer-owned hostname auto-activates after explicit ownership verification and fresh provider proof',async()=>{
+ const f=await fixture(),hostname='trips.example.com',e={...env(),TPX_MANAGED_DOMAIN_HOSTS:hostname};
+ let claim=await customDomainAction(f.db,f.uid,{action:'domain',operation:'claim',hostname});
+ claim=await customDomainAction(f.db,f.uid,{action:'domain',operation:'challenge',hostname,revision:claim.domain.revision});
+ let txt=[[claim.verification.recordValue]],lookups=0,checks=0;
+ const adapters={scope:routingScope,resolveTxt:async()=>{lookups++;return txt;},verifyDomain:async(host,before)=>{await before();checks++;return facts(host);}};
+ await activateReservedDomains(f.db,f.uid,{env:e,adapters});
+ assert.equal(lookups,0);
+ await verifyCustomDomainOwnership(f.db,f.uid,{hostname,revision:claim.domain.revision},{resolveTxt:adapters.resolveTxt});
+ txt=[];
+ await activateReservedDomains(f.db,f.uid,{env:e,adapters});
+ assert.equal(checks,0);
+ assert.equal(await resolveConnectedCustomDomain(f.db,hostname,routingScope),null);
+ const record=f.db.docs.get('customDomains/'+customDomainId(hostname));
+ assert.equal(record.ownershipVerifiedAt,null);
+ record.attempt.nextCheckAt=0;
+ txt=[[claim.verification.recordValue]];
+ await verifyCustomDomainOwnership(f.db,f.uid,{hostname,revision:record.revision},{resolveTxt:adapters.resolveTxt});
+ await activateReservedDomains(f.db,f.uid,{env:e,adapters});
+ assert.equal(checks,1);
+ assert.equal((await resolveConnectedCustomDomain(f.db,hostname,routingScope)).publicationId,f.siteId);
+});
+
+test('pausing while the provider token is acquired prevents a queued attachment write',async()=>{
+ const f=await fixture(),e=env(),p=provider();
+ let calls=0;
+ const adapters=managedAdapters(f.db,e,{...p,accessToken:async()=>{
+  if(++calls===3)f.db.docs.set(managedControlPath,{paused:true,revision:2});
+  return 'synthetic';
+ }});
+ await assert.rejects(()=>adapters.verifyDomain(host,async()=>{}),/managed-activation-paused/);
+ assert.equal(p.calls.length,2);
+ assert.ok(p.calls.every(call=>call.method==='GET'));
 });

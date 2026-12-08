@@ -131,15 +131,20 @@ export async function funnelAction(db,uid,input){
 }
 
 export async function resolveFunnelPublication(tx,asset,ctx){
- const manifest=await tx.get(ctx.path+'/publishing/current'),meta=await owned(tx,ctx,asset.funnelId),snapshot=await tx.get(base(ctx,asset.funnelId)+'/publications/current');
+ const [manifest,meta]=await Promise.all([tx.get(ctx.path+'/publishing/current'),owned(tx,ctx,asset.funnelId)]);
+ const snapshot=await tx.get(base(ctx,asset.funnelId)+'/publications/current');
  if(!snapshot||meta.status!=='published'||!effectiveFunnelIds(manifest,ctx.entitlements).includes(asset.funnelId)||(asset.type==='quiz'&&!snapshot.quiz))throw new HttpError(404,'publication-unavailable');
  return {asset:{...asset,data:asset.type==='site'?snapshot.website:snapshot.quiz},funnelId:asset.funnelId,publicationRevision:snapshot.revision,entryPath:meta.root?'/':'/'+meta.slug,quizId:snapshot.quiz?publicIds(ctx,meta.id).quiz:null,funnelWhiteLabel:ctx.entitlements.whiteLabel&&snapshot.website?.whiteLabel===true,funnelColors:{primary:snapshot.website?.primary,accent:snapshot.website?.accent}};
 }
 export async function funnelPublicationForPath(tx,route,slug,quiz=false){
  slug=slug?funnelSlug(slug):'';
- const path='workspaces/'+route.workspaceId,manifest=await tx.get(path+'/publishing/current');
+ const path='workspaces/'+route.workspaceId;
+ const [manifest,claim]=await Promise.all([
+  tx.get(path+'/publishing/current'),
+  slug?tx.get(path+'/funnelPaths/'+slug):null
+ ]);
  if(!manifest){if(!slug&&!quiz)return route.publicationId;throw new HttpError(404,'publication-unavailable');}
- const claim=slug?await tx.get(path+'/funnelPaths/'+funnelSlug(slug)):null,id=slug?(claim?.status==='current'?claim.funnelId:null):manifest.rootFunnelId;
+ const id=slug?(claim?.status==='current'?claim.funnelId:null):manifest.rootFunnelId;
  if(!id)throw new HttpError(404,'publication-unavailable');const meta=await tx.get(path+'/funnels/'+id);
  if(!meta||meta.workspaceId!==route.workspaceId||meta.ownerUid!==route.ownerUid||(slug&&meta.slug!==slug))throw new HttpError(404,'publication-unavailable');
  return publicIds({workspaceId:route.workspaceId},id)[quiz?'quiz':'site'];

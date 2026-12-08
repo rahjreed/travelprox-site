@@ -86,3 +86,40 @@ test('resuming expired live fixtures renews both evidence readers without rewrit
   assert.equal((await f.invoke('economy')).data.error,'live-audit-fixture-collision');assert.deepEqual(f.db.docs.get(primary),before);f.db.docs.set(other,original);
  }
 });
+
+test('CD4 cleanup requests exact provider evidence and can finish under a compatible wildcard',async()=>{
+ const {managedAuditHostname}=await import('../server/subscriber-domain-test.js');
+ const {managedControlPath}=await import('../server/managed-domains.js');
+ const {db}=await fixture();
+ db.docs.set(managedControlPath,{paused:false,revision:1});
+ const managedEnv={...env,TPX_MANAGED_DOMAIN_HOSTS:managedAuditHostname,TPX_MANAGED_DOMAIN_ACTIVATION_UNTIL:new Date(Date.now()+3600000).toISOString()};
+ let attached=true;
+ const handler=createSubscriberDomainTestHandler({
+  identity:async()=>({uid:'founder'}),connect:async()=>db,env:managedEnv,multi:true,managed:true,
+  adaptersFactory:(_db,_env,{allowWildcard=true}={})=>({
+   scope:routingScope,
+   verifyDomain:async hostname=>{
+    assert.equal(hostname,managedAuditHostname);
+    if(!attached&&!allowWildcard)throw Error('vercel-domain-missing');
+    return {...routingScope,hostname,verified:true,configured:true,tlsReady:true,tlsExpiresAt:Date.now()+86400000};
+   }
+  })
+ });
+ async function invoke(operation){
+  for(const [path,manifest] of db.docs)if(path.startsWith('platformDomainTests/'))db.docs.set(path,{...manifest,retryAt:0});
+  const response={};
+  await handler({method:'POST',headers:{host:'preview.travelprox.com',origin:'https://preview.travelprox.com'},body:{operation}},{
+   setHeader(){},status(code){response.status=code;return this;},json(data){response.data=data;return this;}
+  });
+  return response;
+ }
+ assert.equal((await invoke('prepare')).status,200);
+ assert.equal((await invoke('inspect')).data.domain.effectiveConnected,true);
+ assert.equal((await invoke('disconnect')).status,200);
+ assert.equal((await invoke('cleanup')).data.error,'domain-audit-remove-attachment-first');
+ attached=false;
+ const result=await invoke('cleanup');
+ assert.equal(result.status,200,JSON.stringify(result.data));
+ assert.equal(result.data.providerAttachmentAbsent,true);
+ assert.equal(result.data.protectedFounderRecordsUnchanged,true);
+});

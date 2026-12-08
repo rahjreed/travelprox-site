@@ -1,7 +1,7 @@
 import {request} from './client.js';
 document.title='Domains & publishing | Travel Pro X';
 const main=document.querySelector('main'),css=document.createElement('link');css.rel='stylesheet';css.href='/member/domains.css';document.head.append(css);main.classList.add('domains-page');
-let settings,proof=null,busy=false,polls=0;
+let settings,proof=null,busy=false,polls=0,activationTimer;
 const messages={'invalid-domain':'Enter a hostname only, such as trips.example.com. Leave out https:// and paths.','reserved-domain':'That hostname is reserved for the platform.','invalid-subdomain':'Use 3–40 letters, numbers or hyphens, beginning with a letter. Choose a name that is not reserved.','subdomain-unavailable':'That name is unavailable. Choose another.','workspace-subdomain-already-reserved':'Your workspace already has a reserved name. Contact support for a name change.','domain-already-claimed':'This hostname is unavailable. Contact support if you own it.','workspace-domain-already-claimed':'Your workspace already has a custom domain on file. Contact support to change it safely.','domain-claim-changed':'The domain changed in another session. Refresh its status before continuing.','domain-verification-rate-limited':'Please wait 30 seconds before checking again.','domain-verification-in-progress':'A check is already in progress. Refresh shortly.','published-website-required':'Publish your saved website in Brand Studio before setting up a domain.','custom-domain-membership-required':'Custom domains require active Business Class or First Class access.','website-membership-required':'A published website requires Economy or above.','domain-verifier-not-configured':'Platform verification is awaiting operator configuration. Your reservation is saved.','domain-challenge-expired':'The ownership record expired. Generate a new TXT record and replace only the old TPX verification value.'};
 const el=(tag,text,parent,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;parent?.append(node);return node;};
 function button(text,parent,fn,disabled=false){const b=el('button',text,parent);b.type='button';b.disabled=busy||disabled;b.onclick=fn;return b;}
@@ -27,8 +27,8 @@ function websiteActions(parent,path){
 }
 function record(parent,type,name,value){const box=el('div','',parent,'domain-record');el('strong',type,box);el('span',name,box);el('code',value||'Value is shown when you generate a TXT record.',box);if(value)button('Copy '+type+' value',box,async()=>{try{await navigator.clipboard.writeText(value);announce('DNS value copied.');}catch{announce('Select and copy the value shown above.');}});}
 function announce(text){document.getElementById('domainFeedback').textContent=text;}
-async function load(){settings=await request('/api/member?action=domain-settings');render();}
-async function perform(payload,success){if(busy)return;busy=true;document.querySelectorAll('main button').forEach(b=>b.disabled=true);announce('Checking your flight destination…');try{const result=await request('/api/member',payload);if(result.verification)proof=result.verification;await load();announce(success||'Status updated from the server.');}catch(error){announce(messages[error.message]||'Unable to complete this request. '+error.message);}finally{busy=false;renderControls();}}
+async function load(){settings=await request('/api/member?action=domain-settings');render();scheduleActivationPoll();}
+async function perform(payload,success){if(busy)return;busy=true;document.querySelectorAll('main button').forEach(b=>b.disabled=true);announce('Checking your flight destination…');try{const result=await request('/api/member',payload);if(result.verification)proof=result.verification;if(['claim','ownership','verify'].includes(payload.operation))polls=0;await load();announce(success||'Status updated from the server.');}catch(error){announce(messages[error.message]||'Unable to complete this request. '+error.message);}finally{busy=false;renderControls();}}
 function renderControls(){for(const b of document.querySelectorAll('main button'))b.disabled=b.dataset.locked==='true';}
 function status(parent,domain){
  const managed=domain?.kind==='subscriber';
@@ -99,6 +99,17 @@ function render(){
  button('Refresh domain status',main,async()=>{if(busy)return;busy=true;try{await load();announce('Domain status refreshed.');}catch(e){announce('Unable to refresh. '+e.message);}finally{busy=false;renderControls();}}).className='domain-secondary domain-refresh';
  if(focused)document.getElementById(focused)?.focus();renderControls();
 }
+// Arm the bounded poll after loading a pending claim, including claims made on this page.
+function scheduleActivationPoll(){
+ clearTimeout(activationTimer);
+ const {subscriber,custom}=settings;
+ const pending=domain=>domain?.eligible&&domain.publishedUrl&&domain.status!=='disconnected'&&!domain.effectiveConnected;
+ if(polls>=8||!(pending(subscriber.domain)||custom.automationEnabled&&custom.domain?.verification?.ownershipVerified&&pending(custom.domain)))return;
+ activationTimer=setTimeout(async()=>{
+  if(document.hidden||busy){scheduleActivationPoll();return;}
+  polls++;busy=true;
+  try{await load();}catch{scheduleActivationPoll();}
+  finally{busy=false;renderControls();}
+ },15000);
+}
 await load();
-// A bounded visible-page poll resumes certificate/DNS setup without a paid job.
-const activationPoll=setInterval(async()=>{if(document.hidden||busy)return;const pending=[settings.subscriber.domain,settings.custom.domain].some(d=>d&&d.status!=='disconnected'&&!d.effectiveConnected);if(!pending||polls>=8){clearInterval(activationPoll);return;}polls++;busy=true;try{await load();}catch{/* Keep the last verified state; never display a guessed success. */}finally{busy=false;renderControls();}},15000);

@@ -2,7 +2,7 @@ export async function mountManagedDomainAdmin(auth){
  const section=document.createElement('section');section.className='panel';section.hidden=true;document.querySelector('main').append(section);
  const el=(tag,text,parent=section)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;};
  const request=async(input,query='',action='managed-domains')=>{const r=await fetch('/api/admin?action='+action+query,{...(input?{method:'POST',body:JSON.stringify(input)}:{}),headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'}});const value=await r.json();if(!r.ok)throw Error(value.error||'Unable to manage domains');return value;};
- let cursor='',historyCursor='',control;
+ let cursor='',control;
  const button=(text,parent,fn)=>{const b=el('button',text,parent);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){feedback.textContent=e.message;}finally{b.disabled=false;}};return b;};
  el('h2','Managed activation controls');el('p','Preview only. Activation is limited to an exact-host allowlist and an expiring window. Pausing stops new activation writes; existing secure addresses keep their normal authorization checks.');
  const feedback=el('p','');feedback.role='status';const actions=el('div','');
@@ -16,8 +16,16 @@ export async function mountManagedDomainAdmin(auth){
   for(const d of control.domains){const card=el('article','',list);card.className='panel';el('h3',d.hostname,card);el('p','Subscriber: '+d.ownerUid+' · Workspace: '+d.workspaceId,card);el('p','State: '+d.status+(d.failure?' · Failure: '+d.failure:''),card);el('pre',JSON.stringify({provider:d.provider,integration:d.integration,retryAt:d.retryAt},null,2),card).style.whiteSpace='pre-wrap';
    button('Retry activation safely',card,async()=>{await request({operation:'retry',hostname:d.hostname,revision:d.revision});await load();});
    button('Disconnect address',card,async()=>{if(!confirm('Immediately stop serving '+d.hostname+'? Content and leads will remain. Provider attachment is retained for controlled cleanup.'))return;await request({operation:'disconnect',hostname:d.hostname,revision:d.revision});await load();});
-   const showHistory=async()=>{const result=await request(null,'&hostname='+encodeURIComponent(d.hostname)+(historyCursor?'&after='+encodeURIComponent(historyCursor):''));history.textContent=JSON.stringify(result.events,null,2);historyCursor=result.next||'';};
-   button('Read activation audit history',card,async()=>{historyCursor='';await showHistory();});button('Next audit page',card,showHistory);
+   let historyCursor='';
+   const showHistory=async after=>{
+    const result=await request(null,'&hostname='+encodeURIComponent(d.hostname)+(after?'&after='+encodeURIComponent(after):''));
+    history.textContent=JSON.stringify(result.events,null,2);
+    historyCursor=result.next||'';
+    nextHistory.hidden=!historyCursor;
+   };
+   button('Read activation audit history',card,()=>showHistory(''));
+   const nextHistory=button('Next audit page',card,()=>showHistory(historyCursor));
+   nextHistory.hidden=true;
   }
   if(control.next)button('Next domain page',list,async()=>{cursor=control.next;await load();});
  }

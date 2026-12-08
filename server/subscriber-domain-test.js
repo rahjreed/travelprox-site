@@ -16,7 +16,7 @@ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof v
 async function protectedHash(tx,uid){const user=await tx.get('users/'+uid),path=user?.personalWorkspaceId?'workspaces/'+user.personalWorkspaceId:null;const role=await tx.get('platformAdmins/'+uid),grant=path?await tx.get(path+'/entitlements/current'):null,billing=path?await tx.get(path+'/billing/test'):null;return createHash('sha256').update(JSON.stringify(canonical({role,grant,billing}))).digest('hex');}
 export function createSubscriberDomainTestHandler({identity,connect,env=process.env,adaptersFactory,multi=false,managed=false}={}){
  const hostname=managed?managedAuditHostname:multi?liveFunnelAuditHostname:subscriberAuditHostname,label=hostname.split('.')[0],enabled=managed?e=>!!managedScope(e)?.hosts.includes(hostname):multi?liveFunnelAuditEnabled:subscriberAuditEnabled;
- const factory=adaptersFactory||(managed?managedAdapters:readOnlyDomainAdapters);
+ const factory=adaptersFactory||(managed?managedAdapters:(db,env)=>readOnlyDomainAdapters(db,env,registryHostname));
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');let db,token,manifestPath;
   try{
@@ -56,14 +56,14 @@ export function createSubscriberDomainTestHandler({identity,connect,env=process.
     }
     const state=await subscriberDomainAction(db,uid,{action:'subdomain',operation:'claim',label});
     if(managed)await activateReservedDomains(db,uid,{env,adapters:factory(db,env)});
-    await db.runTransaction(async tx=>{await fixtureContext(tx);audit(tx,operator.uid,'subscriber-domain-audit-prepared',hostname);});return res.status(200).json({...state,hostname,realFirestore:true});
+    await db.runTransaction(async tx=>{await fixtureContext(tx);audit(tx,operator.uid,'subscriber-domain-audit-prepared',hostname);});return res.status(200).json({...(managed?await readSubscriberDomain(db,uid):state),hostname,realFirestore:true});
    }
    if(!manifest.workspaceId||!manifest.otherWorkspaceId)throw new HttpError(409,'domain-audit-prepare-required');
    if(input.operation==='evidence'&&manifest.cleanedAt)return res.status(200).json({cleanedAt:manifest.cleanedAt,protectedFounderRecordsUnchanged:await db.runTransaction(async tx=>{await fixtureContext(tx);return (await protectedHash(tx,operator.uid))===manifest.baselineHash;})});
    if(multi&&liveFunnelOperations.includes(input.operation))return res.status(200).json(await liveFunnelOperation({db,uid,manifest,fixtureContext,manifestPath,hostname},input.operation));
-   const state=await readSubscriberDomain(db,uid),adapters=input.operation==='cleanup'&&!adaptersFactory?readOnlyDomainAdapters(db,env,registryHostname):factory(db,env,registryHostname);
+   const state=await readSubscriberDomain(db,uid);
    if(input.operation==='inspect')return res.status(200).json({...state,hostname,realFirestore:true,cleanedAt:manifest.cleanedAt||null,automationEnabled:false});
-   if(input.operation==='verify')return res.status(200).json(await subscriberDomainAction(db,uid,{action:'subdomain',operation:'verify',label,revision:state.domain.revision},{adapters}));
+   if(input.operation==='verify')return res.status(200).json(await subscriberDomainAction(db,uid,{action:'subdomain',operation:'verify',label,revision:state.domain.revision},{adapters:factory(db,env)}));
    if(input.operation==='disconnect')return res.status(200).json(await subscriberDomainAction(db,uid,{action:'subdomain',operation:'disconnect',label,revision:state.domain.revision}));
    if(input.operation==='revalidate'){
     await db.runTransaction(async tx=>{await fixtureContext(tx);const path='customDomains/'+customDomainId(hostname),claim=await tx.get(path);if(claim?.ownerUid!==uid||claim.workspaceId!==manifest.workspaceId||claim.status!=='connected')throw new HttpError(409,'domain-audit-not-connected');tx.set(path,{...claim,provider:{...claim.provider,nextCheckAt:0}});});
@@ -75,6 +75,9 @@ export function createSubscriberDomainTestHandler({identity,connect,env=process.
     return res.status(200).json({hostname,siteId:manifest.workspaceId+'_site',quizId:manifest.workspaceId+'_audit-quiz',foreignSiteId:manifest.otherWorkspaceId+'_site',leads:leadState.leads.map(l=>({id:l.id,source:l.source,...(multi?{funnelId:l.funnelId||null,entryPath:l.entryPath||null,publicationRevision:l.publicationRevision||null}:{}),contactConsent:l.contactConsent,marketingConsent:l.marketingConsent,responses:l.responses.length})),otherWorkspaceLeads:other.leads.length,...(multi?{funnels:await readFunnels(db,uid)}:{}),analytics:stats?.data||null,protectedFounderRecordsUnchanged:guard,realFirestore:true});
    }
    if(state.domain?.status!=='disconnected')throw new HttpError(409,'domain-audit-disconnect-first');
+   // Cleanup confirms the exact assignment is absent, even with a compatible wildcard.
+   const exactOnly={allowWildcard:false};
+   const adapters=adaptersFactory?adaptersFactory(db,env,exactOnly):readOnlyDomainAdapters(db,env,registryHostname,exactOnly);
    if(!adapters)throw new HttpError(503,'domain-audit-provider-check-required');
    let absent=false;try{await adapters.verifyDomain(hostname,()=>{throw new Error('read-only');});}catch(error){if(error.message==='vercel-domain-missing')absent=true;else throw error;}
    if(!absent)throw new HttpError(409,'domain-audit-remove-attachment-first');
