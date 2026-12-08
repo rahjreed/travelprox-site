@@ -2,7 +2,7 @@ import {request} from './client.js';
 const selected=new URLSearchParams(location.search).get('funnelId')||'';const query=selected?'&funnelId='+encodeURIComponent(selected):'';
 const data=await request('/api/member?action=analytics'+query),section=document.createElement('section');section.className='panel';
 const filter=document.createElement('select');filter.ariaLabel='Filter analytics by funnel';filter.append(Object.assign(document.createElement('option'),{value:'',textContent:'All funnels and legacy activity'}));const funnels=await request('/api/member?action=funnels');for(const f of funnels.items)filter.append(Object.assign(document.createElement('option'),{value:f.id,textContent:f.name}));filter.value=selected;filter.onchange=()=>location.assign('/dashboard/business/analytics/'+(filter.value?'?funnelId='+encodeURIComponent(filter.value):''));section.append(filter);
-const heading=document.createElement('h2');heading.textContent='Marketing activity';section.append(heading);
+const heading=document.createElement('h1');heading.textContent='Marketing activity';section.prepend(heading);
 for(const [label,value]of[['Recorded page views',data.views],['Quiz submissions',data.submissions],['Consented leads',data.leads]]){const p=document.createElement('p');p.textContent=label+': '+value;section.append(p);}
 for(const source of Object.values(data.sources)){const p=document.createElement('p');p.textContent=source.name+' · '+source.views+' views · '+source.submissions+' submissions · '+source.leads+' leads';section.append(p);}
 const note=document.createElement('p');note.className='notice';note.textContent='These are recorded events, not unique visitors or revenue. Bots, blocking and repeated visits can affect counts.';section.append(note);
