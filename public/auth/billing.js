@@ -7,7 +7,15 @@ export async function renderBilling(user,isCurrent=()=>true,onComplete=()=>locat
   try{
     const state=await call();if(!isCurrent()||disposed)return;host.hidden=false;add('h2','Book your flight class');add('p','Callista Digital · Travel Pro X · Sandbox');
     const status=add('p','');status.role='status';status.className='billing-feedback';status.setAttribute('aria-live','polite');
-    if(!state.eligible){status.textContent=state.checkout?.status==='complete'?'Checkout is complete. We are verifying your membership. Use Check membership status to retry verification.':'Your existing membership is protected. A second subscription cannot be started here.';return {canManageBilling:state.checkout?.status==='complete'};}
+    if(!state.eligible){
+      const recovery={
+        payment:'Open Account & billing to update your payment method and review any open invoice.',
+        returning:'Your previous subscription ended. Open Account & billing for help returning with your saved work.',
+        expired:'Your membership access has ended. Open Account & billing to review options for your existing workspace.'
+      }[state.recovery];
+      status.textContent=recovery||(state.checkout?.status==='complete'?'Checkout is complete. Use Check membership status to retry verification.':'Your existing membership is protected. A second subscription cannot be started here.');
+      return {canManageBilling:!!recovery||state.checkout?.status==='complete'};
+    }
     if(!state.configured){status.textContent='Sandbox checkout is temporarily unavailable. No payment has been collected.';return;}
     const form=add('form'),label=add('label','Choose your flight class',form),select=add('select','',label);select.name='plan';
     for(const p of state.plans){const option=add('option',p.label+' · '+money(p.monthlyCents)+'/month',select);option.value=p.id;}

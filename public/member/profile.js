@@ -33,7 +33,7 @@ async function loadAccount(operation,attempt=0){
     }
     displayedOperation=operation??displayedOperation;
     const native=billing.nativeAvailable?createNativeBilling({main,billing,call:request,refresh:loadAccount}):null;
-    renderAccount(main,{account,billing,native,billingOperation:displayedOperation,saveProfile:fields=>request('/api/member',{action:'profile',...fields}),openPortal:async purpose=>{
+    renderAccount(main,{account,billing,native,refreshBilling:loadAccount,billingOperation:displayedOperation,saveProfile:fields=>request('/api/member',{action:'profile',...fields}),openPortal:async purpose=>{
       const result=await request('/api/billing',{action:'portal',purpose}),url=new URL(result.url);
       if(result.mode!=='test'||url.protocol!=='https:'||url.hostname!=='billing.stripe.com'||url.username||url.password)throw Error('Secure billing could not be opened.');
       location.assign(url.href);

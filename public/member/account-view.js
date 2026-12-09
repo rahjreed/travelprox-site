@@ -10,7 +10,7 @@ export function membershipPresentation(m){
   const status=({complimentary:'Complimentary membership',promotion:'Promotional membership',affiliate:'Partner membership',organization:'Organization membership'})[m.source];
   return {status:status|| (m.active?'Active membership':'Membership pending'),description:m.source==='organization'?'Your organization manages this membership.':m.active?'Your membership access is confirmed.':'Your membership is awaiting confirmation.',tone:m.active?'green':'muted'};
 }
-export function renderAccount(main,{account,billing,saveProfile,openPortal,logout,native,billingOperation}){
+export function renderAccount(main,{account,billing,saveProfile,openPortal,refreshBilling,logout,native,billingOperation}){
   const m=billing.membership,presentation=membershipPresentation(m),header=main.querySelector('header');main.replaceChildren();if(header)main.append(header);main.classList.add('account-page');
   const el=(tag,text,parent)=>{const node=document.createElement(tag);if(text)node.textContent=text;parent?.append(node);return node;};
   if(header){header.querySelectorAll('[data-plan]').forEach(n=>n.textContent=m.label);if(account.superAdmin&&!header.querySelector('[data-account-admin]')){const admin=el('a','Super Admin',header);admin.href='/super-admin/';admin.className='textlink';admin.dataset.accountAdmin='true';}}
@@ -48,8 +48,20 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,logou
   form.onsubmit=async event=>{event.preventDefault();save.disabled=true;save.textContent='Saving…';feedback.textContent='Saving your profile…';try{const result=await saveProfile(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])));if(result?.profile)account.profile=result.profile;feedback.textContent='Profile saved successfully.';feedback.dataset.tone='success';}catch(error){feedback.textContent=error.message;feedback.dataset.tone='error';}finally{save.disabled=false;save.textContent='Save profile';}};
   const controls=el('section','',columns);controls.className='account-panel';el('h2','Membership & billing',controls);el('p','Billing identity: Callista Digital',controls).className='billing-identity';
   const status=el('p','',controls);status.role='status';status.setAttribute('aria-live','polite');
-  async function portal(purpose,button){button.disabled=true;status.textContent='Opening secure billing…';try{await openPortal(purpose);}catch(error){status.textContent=({'stripe-read-permission-required':'Secure billing needs an account permission update. Contact support.','billing-operation-pending':'A membership change is still in progress. Refresh its status before making another change.','test-portal-not-configured':'Billing management is being prepared. Please try again later.'})[error.message]||'Secure billing could not be opened. Please try again.';}finally{button.disabled=false;}}
+  async function portal(purpose,button){button.disabled=true;status.textContent='Opening secure billing…';try{await openPortal(purpose);}catch(error){status.textContent=({'stripe-read-permission-required':'Secure billing needs an account permission update. Contact support.','billing-operation-pending':'A membership change is still in progress. Refresh its status before making another change.','test-portal-not-configured':'Billing management is being prepared. Please try again later.','scheduled-cancellation-unavailable':'This scheduled cancellation can no longer be reversed online. Refresh your membership status or contact support.'})[error.message]||'Secure billing could not be opened. Please try again.';}finally{button.disabled=false;}}
   const button=(label,fn,parent=controls,style='account-secondary')=>{const b=el('button',label,parent);b.type='button';b.className=style;b.onclick=()=>fn(b);return b;};
+  if(billing.recovery||m.cancellationAt||billing.unavailable){
+    if(billing.recovery==='payment')el('p','Update your payment method and review Billing history & invoices for an open invoice. Once payment is confirmed, refresh your membership status. Your saved work is retained.',controls);
+    if(billing.recovery==='returning')el('p','Your previous subscription has ended. Contact support from your existing account for help returning. Your saved work and billing history are retained.',controls);
+    if(billing.recovery==='expired')el('p','Your access period has ended. Refresh to check for a verified renewal, or contact support for help with your existing membership.',controls);
+    if(billing.resumeCancellationAvailable){
+      el('p','To keep your membership, choose Renew subscription in secure billing before the cancellation date. Review the renewal terms there, then return here to verify the change.',controls);
+      button('Review renewal in secure billing',b=>portal('resume',b),controls,'account-primary');
+    }else if(m.cancellationAt)el('p','Contact support for help reversing your scheduled cancellation.',controls);
+    const support=el('a','Contact Callista Digital support',controls);
+    support.href='mailto:hello@callistadigital.com?subject=Travel%20Pro%20X%20membership%20help';
+    if(!native&&refreshBilling)button('Refresh membership status',()=>refreshBilling());
+  }
   function retention(){
     const dialog=document.createElement('dialog');dialog.className='retention-dialog';dialog.setAttribute('aria-labelledby','retention-title');const close=el('button','Close',dialog);close.className='retention-close';close.type='button';close.onclick=()=>dialog.close();el('h2','Choose your next flight path',dialog).id='retention-title';
     const alternative=billing.retention.alternatives.at(-1);

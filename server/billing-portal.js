@@ -2,6 +2,7 @@ import {HttpError} from './http.js';
 import {catalog} from './accounts.js';
 import {billingPlans,billingOrigin,validatePrice} from './billing.js';
 import {lookup,managed,reconcileMembership} from './billing-sync.js';
+import {recoveryState,canResumeCancellation} from './billing-recovery.js';
 import {retentionPath,retentionEligible} from './billing-retention.js';
 
 const returnUrl=billingOrigin+'/dashboard/account/';
@@ -38,17 +39,20 @@ export async function managementSummary(db,uid,{config,stripe}={}){
       if(target&&target!==plan)scheduledChange={plan:target,effectiveAt:new Date(future.start_date*1000).toISOString()};
     }catch{scheduleUnavailable=true;}
   }
-  const cancellationAt=subscription?(record.cancelAt|| (record.cancelAtPeriodEnd?record.currentPeriodEnd:null)):null;
+  const cancellationAt=subscription&&record.subscriptionStatus!=='canceled'?(record.cancelAt|| (record.cancelAtPeriodEnd?record.currentPeriodEnd:null)):null;
   let offerAvailable=false;
   if(subscription&&verified&&config.nativeEnabled===true&&!redemption&&record.subscriptionStatus==='active'&&!record.scheduleId&&!record.cancelAtPeriodEnd&&!record.paymentPending){
     try{offerAvailable=await retentionEligible(stripe,config,{customerId:record.customerId,subscriptionId:record.subscriptionId,status:record.subscriptionStatus});}catch{/* Hide only the optional offer if billing evidence cannot be verified. */}
   }
-  return {membership:{plan,label:plan?billingPlans[plan].label:'Membership',source:grant?.source||'none',active,lifetime,status:grant?.status||'pending',subscriptionStatus:subscription?record.subscriptionStatus:null,trialEndsAt:subscription?grant.trialEndsAt:null,accessUntil:lifetime?null:grant?.validUntil||null,monthlyCents:subscription&&plan?catalog[plan].monthlyCents:null,nextBillingAt:subscription&&!cancellationAt&&['trialing','active'].includes(record.subscriptionStatus)?record.currentPeriodEnd:null,cancellationAt,paymentPending:subscription&&record.paymentPending===true,scheduledChange,scheduleUnavailable},operationPending:subscription&&['executing','submitted'].includes(record.nativeOperation?.status),paymentElementsAvailable:subscription&&config?.embeddedEnabled===true,nativeAvailable:subscription&&config?.nativeEnabled===true,upgradePending:subscription&&record.upgradeReceipt?.to===plan&&record.upgradeReceipt.id!==record.upgradeCelebratedId,portalAvailable:subscription&&verified&&config.portalEnabled===true,verified,unavailable,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),retention:{...retentionPolicy,offerAvailable,redeemed:!!redemption,active:redemption?.status==='redeemed'&&redemption.subscriptionId===record.subscriptionId&&redemption.endsAt*1000>Date.now()?{startsAt:new Date(redemption.startsAt*1000).toISOString(),endsAt:new Date(redemption.endsAt*1000).toISOString(),percentOff:50,cycles:3}:null,alternatives:plan?Object.values(billingPlans).filter(p=>p.monthlyCents<catalog[plan].monthlyCents):[]}};
+  return {membership:{plan,label:plan?billingPlans[plan].label:'Membership',source:grant?.source||'none',active,lifetime,status:grant?.status||'pending',subscriptionStatus:subscription?record.subscriptionStatus:null,trialEndsAt:subscription?grant.trialEndsAt:null,accessUntil:lifetime?null:grant?.validUntil||null,monthlyCents:subscription&&plan?catalog[plan].monthlyCents:null,nextBillingAt:subscription&&!cancellationAt&&['trialing','active'].includes(record.subscriptionStatus)?record.currentPeriodEnd:null,cancellationAt,paymentPending:subscription&&record.paymentPending===true,scheduledChange,scheduleUnavailable},operationPending:subscription&&['executing','submitted'].includes(record.nativeOperation?.status),paymentElementsAvailable:subscription&&config?.embeddedEnabled===true,nativeAvailable:subscription&&config?.nativeEnabled===true,upgradePending:subscription&&record.upgradeReceipt?.to===plan&&record.upgradeReceipt.id!==record.upgradeCelebratedId,portalAvailable:subscription&&verified&&config.portalEnabled===true,recovery:recoveryState(grant,record),resumeCancellationAvailable:subscription&&verified&&config.portalEnabled===true&&canResumeCancellation(grant,record),verified,unavailable,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),retention:{...retentionPolicy,offerAvailable,redeemed:!!redemption,active:redemption?.status==='redeemed'&&redemption.subscriptionId===record.subscriptionId&&redemption.endsAt*1000>Date.now()?{startsAt:new Date(redemption.startsAt*1000).toISOString(),endsAt:new Date(redemption.endsAt*1000).toISOString(),percentOff:50,cycles:3}:null,alternatives:plan?Object.values(billingPlans).filter(p=>p.monthlyCents<catalog[plan].monthlyCents):[]}};
 }
 export async function createPortalSession(db,uid,input,{config,stripe}={}){
-  if(!input||Object.keys(input).some(k=>!['action','purpose'].includes(k))||input.action!=='portal'||!['payment','history','change','cancel'].includes(input.purpose))throw new HttpError(400,'invalid-portal-action');
+  if(!input||Object.keys(input).some(k=>!['action','purpose'].includes(k))||input.action!=='portal'||!['payment','history','change','cancel','resume'].includes(input.purpose))throw new HttpError(400,'invalid-portal-action');
   let ctx=await owner(db,uid);requireManaged(ctx);
-  const membership=['change','cancel'].includes(input.purpose);
+  const resume=input.purpose==='resume',membership=resume||['change','cancel'].includes(input.purpose);
+  const checkResume=({grant,record})=>{
+    if(resume&&!canResumeCancellation(grant,record))throw new HttpError(409,'scheduled-cancellation-unavailable');
+  };
   const checkPending=record=>{
     if(input.purpose==='payment'&&record.paymentSetup?.status==='applying')throw new HttpError(409,'billing-operation-pending');
     if(membership&&(record.paymentSetup?.status==='applying'||record.paymentPending||['executing','submitted'].includes(record.nativeOperation?.status)))throw new HttpError(409,'billing-operation-pending');
@@ -56,13 +60,13 @@ export async function createPortalSession(db,uid,input,{config,stripe}={}){
   checkPending(ctx.record);
   if(!config?.portalEnabled||!stripe)throw new HttpError(503,'test-portal-not-configured');
   await reconcileMembership(db,uid,{config,stripe});ctx=await owner(db,uid);requireManaged(ctx);
-  checkPending(ctx.record);
+  checkPending(ctx.record);checkResume(ctx);
   if(membership&&!['trialing','active','past_due'].includes(ctx.record.subscriptionStatus))throw new HttpError(409,'subscription-management-unavailable');
   const kind=membership?'membership':'billing',id=membership?config.portalConfiguration:config.portalBillingConfiguration;
   const configuration=await stripe.billingPortal.configurations.retrieve(id,membership?{expand:['features.subscription_update.products']}:{});
   const prices=membership?await Promise.all(Object.keys(billingPlans).map(async plan=>{const price=await stripe.prices.retrieve(config.prices[plan],{expand:['product']});validatePrice(price,plan,config.prices[plan]);return price;})):[];
   validatePortalConfiguration(configuration,kind,prices);
-  const latest=await owner(db,uid);requireManaged(latest);checkPending(latest.record);
+  const latest=await owner(db,uid);requireManaged(latest);checkPending(latest.record);checkResume(latest);
   if(latest.record.customerId!==ctx.record.customerId||latest.record.subscriptionId!==ctx.record.subscriptionId)throw new HttpError(409,'portal-state-conflict');
   const flowType={payment:'payment_method_update',change:'subscription_update',cancel:'subscription_cancel'}[input.purpose];
   const flow_data=flowType?{type:flowType,after_completion:{type:'redirect',redirect:{return_url:returnUrl}},...(membership?{[flowType]:{subscription:ctx.record.subscriptionId}}:{})}:null;

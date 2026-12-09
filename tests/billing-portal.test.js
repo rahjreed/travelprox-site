@@ -67,3 +67,42 @@ test('retention alternatives are lower-priced and no discounts or free months ar
 test('membership cards distinguish trial, paid, lifetime and other statuses with readable prices/dates',()=>{
   assert.equal(membershipPresentation({source:'subscription',subscriptionStatus:'trialing',active:true}).status,'Free trial');assert.equal(membershipPresentation({source:'subscription',subscriptionStatus:'active',active:true}).status,'Paid active');assert.equal(membershipPresentation({source:'complimentary',lifetime:true}).status,'Complimentary lifetime');assert.equal(membershipPresentation({source:'subscription',subscriptionStatus:'past_due'}).status,'Payment overdue');assert.match(money(1900),/19/);assert.equal(dateLabel(null),'Not scheduled');assert.doesNotMatch(dateLabel('2026-12-09T12:00:00Z'),/T12|Z$/);
 });
+
+test('scheduled cancellation can be reviewed in the bound portal and only provider confirmation clears it',async()=>{
+  const f=await portalFixture(),trialEnd=f.subscription.trial_end;
+  const paths=['funnels/primary','state/website','members/'+uid+'/leads/retained','domain/current'];
+  for(const path of paths)f.db.docs.set(f.path+'/'+path,{retained:path});
+  f.subscription.cancel_at_period_end=true;f.subscription.cancel_at=f.subscription.items.data[0].current_period_end;
+  const pending=await managementSummary(f.db,uid,f);
+  assert.equal(pending.resumeCancellationAvailable,true);
+  assert.equal(pending.membership.trialEndsAt,new Date(trialEnd*1000).toISOString());
+  await createPortalSession(f.db,uid,{action:'portal',purpose:'resume'},f);
+  assert.deepEqual(f.portalRequests.at(-1),{customer:'cus_fixture',configuration:'bpc_membership',return_url:'https://preview.travelprox.com/dashboard/account/'});
+  assert.equal((await managementSummary(f.db,uid,f)).resumeCancellationAvailable,true);
+  f.subscription.cancel_at_period_end=false;f.subscription.cancel_at=null;
+  await processStripeEvent(f.db,f.makeEvent('evt_resume'),f);
+  const resumed=await managementSummary(f.db,uid,f);
+  assert.equal(resumed.resumeCancellationAvailable,false);
+  assert.equal(resumed.membership.cancellationAt,null);
+  assert.equal(resumed.membership.trialEndsAt,pending.membership.trialEndsAt);
+  assert.equal(f.db.docs.get(f.path+'/billing/test').trialUsed,true);
+  assert.equal(f.db.docs.get(f.path+'/billing/test').subscriptionId,'sub_fixture');
+  for(const path of paths)assert.deepEqual(f.db.docs.get(f.path+'/'+path),{retained:path});
+  await rejectCode(()=>createPortalSession(f.db,uid,{action:'portal',purpose:'resume'},f),'scheduled-cancellation-unavailable');
+  assert.equal(f.portalRequests.length,1);
+});
+test('payment, expired and ended access remain in the existing account and cannot resume an ended subscription',async()=>{
+  const f=await portalFixture();
+  f.subscription.cancel_at_period_end=true;f.subscription.cancel_at=f.subscription.items.data[0].current_period_end;
+  for(const [status,recovery] of [['past_due','payment'],['unpaid','payment'],['paused','expired'],['canceled','returning']]){
+    f.subscription.status=status;
+    const summary=await managementSummary(f.db,uid,f);
+    assert.equal(summary.recovery,recovery);
+    assert.equal(summary.membership.active,false);
+    assert.equal(summary.resumeCancellationAvailable,false);
+    assert.equal(summary.portalAvailable,true);
+    if(status==='canceled')assert.equal(summary.membership.cancellationAt,null);
+    await assert.rejects(()=>createPortalSession(f.db,uid,{action:'portal',purpose:'resume'},f),error=>error.status===409);
+  }
+  assert.equal(f.portalRequests.length,0);
+});

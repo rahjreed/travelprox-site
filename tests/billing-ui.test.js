@@ -138,3 +138,16 @@ test('customer-facing enrollment, comparisons, upgrades and billing copy consist
   environment(t);const files=['public/auth/billing.js','public/member/native-billing.js','public/member/account-view.js','public/member/upgrade.js','src/components/public/MembershipPlans.jsx'];
   for(const file of files){const source=await readFile(file,'utf8');assert.ok(!/\bquizzes\b|Quiz capacity|quiz limits/.test(source),file);}
 });
+
+test('returning and failed-payment subscribers get Account access without a second checkout form',async t=>{
+  const {main,host}=environment(t);
+  const {renderBilling,appendEnrollmentActions}=await loadModule('public/auth/billing.js');
+  for(const [recovery,label] of [['returning','previous subscription ended'],['payment','review any open invoice'],['expired','access has ended']]){
+    globalThis.fetch=async()=>({ok:true,json:async()=>({eligible:false,recovery})});
+    const view=await renderBilling({getIdToken:async()=> 'fixture'});
+    appendEnrollmentActions(host,{...view,onCheck(){}});
+    assert.ok(text(host).includes(label));
+    assert.ok(walk(main).some(n=>n.href==='/dashboard/account/'));
+    assert.ok(!walk(main).some(n=>n.tag==='form'));
+  }
+});
