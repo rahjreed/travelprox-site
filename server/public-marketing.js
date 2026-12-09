@@ -4,6 +4,7 @@ import {validId} from './admin.js';
 import {memberContext} from './member.js';
 import {rewardState,award,digest} from './rewards.js';
 import {resolveFunnelPublication} from './funnels.js';
+import {publicWriteBudget} from './public-rate-limit.js';
 
 export async function publicContext(tx,id) {
   if(!validId(id))throw new HttpError(400,'invalid-public-id');
@@ -24,7 +25,7 @@ export async function readPublication(db,id) {
   });
 }
 const validSource=v=>typeof v==='string'&&/^[a-zA-Z0-9 _.-]{0,80}$/.test(v);
-export async function recordMarketing(db,input,visitor=null) {
+export async function recordMarketing(db,input,visitor=null,budget=null) {
   if(!['view','submit'].includes(input.action)||!validId(input.eventId)||!validSource(input.source||''))throw new HttpError(400,'invalid-event');
   return db.runTransaction(async tx=>{
     const context=await publicContext(tx,input.id),{asset,path}=context;
@@ -32,6 +33,7 @@ export async function recordMarketing(db,input,visitor=null) {
     const fingerprint=createHash('sha256').update(JSON.stringify(input)).digest('hex'),eventPath=path+'/marketingEvents/'+input.eventId;
     const previous=await tx.get(eventPath);
     if(previous){if(previous.fingerprint!==fingerprint)throw new HttpError(409,'event-conflict');return previous.result;}
+    const reserve=budget&&await publicWriteBudget(tx,path,input.id,input.action,budget);
     const summary=await tx.get(path+'/state/analytics'),stats=summary?.data||{views:0,submissions:0,leads:0,sources:{}};
     const funnelStats=asset.funnelId?(await tx.get(path+'/funnelStats/'+context.funnelId)||{views:0,submissions:0,leads:0,sources:{}}):null;
     const now=new Date().toISOString(),source=(input.source||'direct').trim()||'direct';
@@ -63,6 +65,7 @@ export async function recordMarketing(db,input,visitor=null) {
       const [receipt,identityReceipt,ledger]=await Promise.all([tx.get(receiptPath),tx.get(path+'/activityReceipts/visitor-'+digest(visitor.uid)),rewardState(tx,path)]);
       if(!receipt&&!identityReceipt&&award(ledger,'lead',now,{repeat:true}))rewards=ledger;
     }
+    reserve?.();
     if(rewards){tx.set(receiptPath,{at:now,kind:'lead'});tx.set(path+'/activityReceipts/visitor-'+digest(visitor.uid),{at:now,kind:'lead'});tx.set(path+'/state/accomplishments',rewards);}
     if(lead)tx.set(path+'/members/'+asset.ownerUid+'/leads/'+input.eventId,lead,true);
     tx.set(path+'/state/analytics',{data:stats,updatedAt:now});

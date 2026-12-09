@@ -44,6 +44,10 @@ function draw(){
   try{
    let identityHeaders={};try{const {visitorHeaders}=await import('./visitor.js');identityHeaders=await visitorHeaders();}catch{}
    const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json',...identityHeaders},body:JSON.stringify(pending)});
+   if(response.status===429){
+    const delay=Number(response.headers.get('Retry-After'));
+    throw Error(Number.isInteger(delay)&&delay>0&&delay<=60?'Please wait '+delay+' seconds before trying again. Your answers are still here.':'Too many requests. Please wait a minute and try again. Your answers are still here.');
+   }
    const data=await response.json();
    if(!response.ok){if(response.status===400)pending=null;throw Error(data.error==='funnel-publication-changed'?'This quiz was updated. Reload to start the current version.':data.error==='invalid-contact'?'Enter a valid name and email address.':data.error==='contact-consent-required'?'Please confirm contact permission.':'Your result could not be saved. Please try again.');}
    app.replaceChildren();const result=el('div',undefined,app,'quiz-result');const check=el('span','✓',result,'quiz-result-mark');check.setAttribute('aria-hidden','true');el('p','YOUR PERSONALIZED RESULT',result,'quiz-kicker');const resultHeading=el('h1',data.result.title,result);el('p',data.result.description,result,'quiz-result-description');
