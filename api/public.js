@@ -6,8 +6,17 @@ import {hostPublicationStore} from '../server/domain-routing.js';
 import {customerCacheHeaders} from '../server/domain-hosts.js';
 import {readBlog} from '../server/blog.js';
 import {funnelPublicationForPath} from '../server/funnels.js';
-export const createHandler=({connect=database,identity=authenticate}={})=>{
+import {createPublicAttemptLimiter,publicClientNetwork} from '../server/public-rate-limit.js';
+export const createHandler=({connect=database,identity=authenticate,now=Date.now}={})=>{
+ const limitAttempts=createPublicAttemptLimiter();
  const handler=endpoint(['GET','POST'],async req=>{
+  let budget,input;
+  if(req.method==='POST'&&req.query?.resource!=='blog'){
+    input=body(req,['action','id','eventId','source','answers','name','email','contactConsent','marketingConsent','publicationRevision'],16000);
+    if(!['view','submit'].includes(input.action))throw new HttpError(400,'invalid-action');
+    budget={network:publicClientNetwork(req),now:now()};
+    limitAttempts(input.action,budget.network,budget.now);
+  }
   const scoped=hostPublicationStore(await connect(),req),db=scoped.db;
   if(req.query?.resource==='blog'){
     if(scoped.custom)throw new HttpError(404,'publication-unavailable');
@@ -25,10 +34,8 @@ export const createHandler=({connect=database,identity=authenticate}={})=>{
     }
     return readPublication(db,req.query?.id);
   }
-  const input=body(req,['action','id','eventId','source','answers','name','email','contactConsent','marketingConsent','publicationRevision'],16000);
-  if(!['view','submit'].includes(input.action))throw new HttpError(400,'invalid-action');
   const visitor=req.headers?.authorization?await identity(req):null;
-  return recordMarketing(db,input,visitor);
+  return recordMarketing(db,input,visitor,budget);
  });
  return (req,res)=>{
    for(const [key,value] of Object.entries(customerCacheHeaders))res.setHeader(key,value);

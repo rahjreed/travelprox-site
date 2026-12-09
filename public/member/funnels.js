@@ -7,7 +7,7 @@ const call=(operation,input={})=>request('/api/member',{action:'funnel',operatio
 const op=()=>crypto.randomUUID();
 const field=(title,parent)=>{const label=el('label',title,parent),input=el('input','',label);input.required=true;return input;};
 const editorUrl=(id,quiz=false)=>'/dashboard/business/'+(quiz?'funnels/':'website/')+'?funnel='+encodeURIComponent(id);
-const problems={'funnel-publishing-limit':'Your published funnel allowance is full. Use Swap Funnel to replace a live funnel.','funnel-draft-limit':'Your workspace has reached its 25-draft storage limit. Contact support for help retaining or exporting your work.','funnel-not-ready':'Save a website and a complete quiz before publishing this funnel.','funnel-path-unavailable':'That path is already reserved in your workspace. Choose another.','save-conflict':'This funnel changed in another session. Reload before continuing.','invalid-funnel-path':'Use up to 60 letters, numbers or single hyphens.','reserved-funnel-path':'That path is reserved. Choose another.','plan-feature-required':'Your saved white-label or domain settings exceed this membership. Adjust them in Brand Studio before publishing.'};
+const problems={'funnel-publishing-limit':'Your published funnel allowance is full. Use Swap Funnel to replace a live funnel.','funnel-draft-limit':'Your workspace has reached its 25-draft storage limit. Contact support for help retaining or exporting your work.','funnel-not-ready':'Save a website and a complete quiz before publishing this funnel.','funnel-path-unavailable':'That path is already reserved in your workspace. Choose another.','save-conflict':'This funnel changed in another session. Reload before continuing.','invalid-funnel-path':'Use up to 60 letters, numbers or single hyphens.','reserved-funnel-path':'That path is reserved. Choose another.','plan-feature-required':'Custom domains and white labeling require Business Class or First Class. In Brand Studio, you can adjust these settings before publishing on your current plan.'};
 const message=error=>problems[error.message]||error.message;
 
 export async function funnelLibrary(){
@@ -19,6 +19,10 @@ export async function funnelLibrary(){
  const run=async fn=>{if(busy)return;busy=true;body.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();await render();}catch(error){status.textContent=message(error);}finally{busy=false;body.querySelectorAll('button').forEach(b=>b.disabled=b.dataset.locked==='true');}};
  async function render(){
   library=await request('/api/member?action=funnels');body.replaceChildren(status);status.textContent='';
+  if(library.limit===0){
+   el('p','Launch includes no publishing slots. Your existing websites, quizzes and leads are kept. Upgrade to Economy or above to open the editors, create independent funnels or publish.',body);
+   link('Review your membership','/dashboard/account/',body);
+  }
   try{domains=await request('/api/member?action=domain-settings');}catch{domains=null;}
   if(library.migrationRequired){
    el('h2','Bring your primary website into My Funnels',body);el('p','Your existing website, publication links, standalone quizzes and lead history will be preserved. Nothing new will be published.',body);
@@ -26,12 +30,13 @@ export async function funnelLibrary(){
   }
   el('p',library.published+' / '+library.limit+' publishing slots · '+library.items.length+' / '+library.draftLimit+' saved funnels',body);
   el('p','Drafts use no publishing slots. Publishing includes the website, quiz, results and calls to action together.',body);
-  link('Manage standalone quizzes','/dashboard/business/funnels/',body);el('span',' · ',body);link('Domains & your TPX address','/dashboard/business/domains/',body);
+  if(library.limit>0){link('Manage standalone quizzes','/dashboard/business/funnels/',body);el('span',' · ',body);}
+  link('Domains & your TPX address','/dashboard/business/domains/',body);
   for(const item of library.items){
    const card=el('section',undefined,body);card.className='panel';el('h2',item.name+(item.root?' · Primary website':''),card);el('p',item.root?'/':'/'+item.slug,card);
    el('p',item.active?'Published':item.paused?'Paused by membership limit':'Draft',card).className='publication-status';
    if(item.active)for(const address of [domains?.subscriber?.domain,domains?.custom?.domain])if(address?.effectiveConnected){const url='https://'+address.hostname+(item.root?'/':'/'+item.slug);link(url,url,card);button('Copy funnel URL',card,async()=>{try{await navigator.clipboard.writeText(url);status.textContent='Funnel URL copied.';}catch{const copy=field('Copy this funnel URL',card);copy.value=url;copy.readOnly=true;copy.focus();copy.select();}});}
-   const actions=el('div',undefined,card);actions.className='card-actions';link('Edit website',editorUrl(item.id),actions);link('Edit quiz & results',editorUrl(item.id,true),actions);link('Preview Website','/dashboard/business/website/preview/?funnel='+encodeURIComponent(item.id),actions);
+   const actions=el('div',undefined,card);actions.className='card-actions';if(library.limit>0){link('Edit website',editorUrl(item.id),actions);link('Edit quiz & results',editorUrl(item.id,true),actions);link('Preview Website','/dashboard/business/website/preview/?funnel='+encodeURIComponent(item.id),actions);}
    if(item.active){link('Open published funnel','/p/?id='+item.site,actions);button('Publish saved changes',actions,()=>run(()=>call('publish',{id:item.id,revision:item.revision,operationId:op()})));button('Unpublish',actions,()=>{if(confirm('Unpublish '+item.name+'? Saved content and leads will remain. A retained funnel paused by your membership may take the available slot.'))run(()=>call('unpublish',{id:item.id,revision:item.revision,operationId:op()}));});}
    else if(item.paused){const selectSlot=button('Use a publishing slot',actions,()=>run(()=>call('priority',{ids:[item.id,...library.items.filter(x=>x.active).map(x=>x.id)].slice(0,library.limit),manifestRevision:library.manifestRevision})));selectSlot.disabled=library.limit===0;selectSlot.dataset.locked=String(selectSlot.disabled);}
    else{const b=button(library.published>=library.limit&&library.limit>0?'Swap Funnel':'Publish prepared draft',actions,()=>{if(library.published>=library.limit)swap(item);else run(()=>call('publish',{id:item.id,revision:item.revision,operationId:op()}));});b.disabled=library.limit===0;b.dataset.locked=String(library.limit===0);}

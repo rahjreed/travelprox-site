@@ -33,7 +33,7 @@ export async function domainContext(tx,uid,{eligible=false,published=false,subsc
   ]);
   if(eligible&&(!entitlements.active||(subscriber?entitlements.funnels<1:!entitlements.customDomain||!['business','first'].includes(entitlements.plan))))throw new HttpError(403,subscriber?'website-membership-required':'custom-domain-membership-required');
   const publicationId=workspaceId+'_site';
-  const available=site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===uid&&(!manifest||manifest.publishedIds.slice(0,entitlements.funnels).includes(manifest.rootFunnelId));
+  const available=entitlements.active&&entitlements.funnels>0&&site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===uid&&(!manifest||manifest.publishedIds.slice(0,entitlements.funnels).includes(manifest.rootFunnelId));
   if(published&&!(manifest?entitlements.active&&manifest.publishedIds.slice(0,entitlements.funnels).length>0:available))throw new HttpError(409,'published-website-required');
   const rootSnapshot=available&&site?.funnelId?await tx.get('workspaces/'+workspaceId+'/funnels/'+site.funnelId+'/publications/current'):null;
   const activeIds=manifest&&entitlements.active?manifest.publishedIds.slice(0,entitlements.funnels):[];

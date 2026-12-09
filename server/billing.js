@@ -1,6 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {catalog,requireWorkspace} from './accounts.js';
 import {HttpError} from './http.js';
+import {recoveryState} from './billing-recovery.js';
 
 export const billingPlans=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,plan])=>[id,{id,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[id],monthlyCents:plan.monthlyCents,trialDays:7}])));
 export const billingOrigin='https://preview.travelprox.com';
@@ -19,7 +20,7 @@ async function context(tx,uid){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');
   const {grant}=await requireWorkspace(tx,uid,user.personalWorkspaceId);
   const reason=grant?.source==='complimentary'&&grant.lifetime===true?'lifetime-membership-protected':grant?.source!=='none'||grant?.status!=='pending'?'membership-already-managed':null;
-  return {user,workspaceId:user.personalWorkspaceId,path:'workspaces/'+user.personalWorkspaceId+'/billing/test',reason};
+  return {user,workspaceId:user.personalWorkspaceId,path:'workspaces/'+user.personalWorkspaceId+'/billing/test',grant,reason};
 }
 function eligible(ctx){if(ctx.reason)throw new HttpError(409,ctx.reason);}
 export function validatePrice(price,plan,expectedId){
@@ -46,23 +47,26 @@ async function remember(db,uid,attempt,customerId,session){
   return db.runTransaction(async tx=>{
     const ctx=await context(tx,uid);eligible(ctx);const current=await tx.get(ctx.path);
     if(current?.attempt?.id!==attempt.id||current.customerId!==customerId)throw new HttpError(409,'checkout-state-conflict');
-    const complete=session.status==='complete';
-    tx.set(ctx.path,{...current,status:session.status,sessionId:session.id,sessionExpiresAt:session.expires_at||null,trialUsed:current.trialUsed===true||complete,updatedAt:new Date().toISOString()});
+    const complete=current.status==='complete'||session.status==='complete';
+    tx.set(ctx.path,{...current,status:complete?'complete':session.status,sessionId:session.id,sessionExpiresAt:session.expires_at||null,trialUsed:current.trialUsed===true||complete,updatedAt:new Date().toISOString()});
   });
 }
 export async function billingSummary(db,uid,{config=billingConfig(),stripe}={}){
   let {ctx,record}=await db.runTransaction(async tx=>{const ctx=await context(tx,uid);return {ctx,record:await tx.get(ctx.path)};});
   if(config.configured&&!ctx.reason&&record?.sessionId&&stripe){
     const session=sessionFor(await stripe.checkout.sessions.retrieve(record.sessionId),ctx,record.attempt,record.customerId);
-    await remember(db,uid,record.attempt,record.customerId,session);record={...record,status:session.status};
+    await remember(db,uid,record.attempt,record.customerId,session);record={...record,status:session.status,trialUsed:record.trialUsed||session.status==='complete'};
   }
-  return {mode:'test',configured:config.configured,eligible:!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),embeddedAvailable:config.embeddedEnabled===true,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
+  return {mode:'test',configured:config.configured,eligible:!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),recovery:recoveryState(ctx.grant,record),embeddedAvailable:config.embeddedEnabled===true,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
 }
 export async function createCheckout(db,uid,input,{config=billingConfig(),stripe,now=Date.now()}={}){
   if(!input||Object.keys(input).some(key=>!['plan','ui'].includes(key))||!Object.hasOwn(billingPlans,input.plan)||input.ui!==undefined&&!['hosted','embedded'].includes(input.ui))throw new HttpError(400,'invalid-billing-plan');
   if(input.ui==='embedded'&&!config.embeddedEnabled)throw new HttpError(503,'embedded-checkout-not-configured');
   // Check membership before making external requests.
-  let {ctx,record}=await db.runTransaction(async tx=>{const ctx=await context(tx,uid);eligible(ctx);return {ctx,record:await tx.get(ctx.path)};});
+  let {ctx,record}=await db.runTransaction(async tx=>{const ctx=await context(tx,uid);eligible(ctx);
+    const record=await tx.get(ctx.path);
+    if(record?.trialUsed||record?.status==='complete')throw new HttpError(409,'checkout-already-completed');
+    return {ctx,record};});
   if(!config.configured||!stripe)throw new HttpError(503,'test-checkout-not-configured');
   const account=await stripe.accounts.retrieve();if(account.id!==config.accountId)throw new HttpError(503,'billing-account-mismatch');
   const price=await stripe.prices.retrieve(config.prices[input.plan],{expand:['product']});validatePrice(price,input.plan,config.prices[input.plan]);

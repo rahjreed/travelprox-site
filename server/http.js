@@ -27,6 +27,7 @@ export function endpoint(methods, action) {
       return res.status(200).json(await action(req));
     } catch (error) {
       if (!(error instanceof HttpError)) console.error('TPX request failed:', /^[a-z-]+(?::[0-9]{3})?$/.test(error.message) ? error.message : 'upstream');
+      if(error instanceof HttpError&&error.status===429&&Number.isSafeInteger(error.retryAfter))res.setHeader('Retry-After',String(error.retryAfter));
       return res.status(error instanceof HttpError ? error.status : 503).json({error:error instanceof HttpError ? error.message : 'service-unavailable'});
     }
   };

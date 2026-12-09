@@ -9,7 +9,8 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
     if(!/\bsrc=/.test(match))return ''; // demo inline scripts never run in a private member workspace
     return match;
   });
-  text=text.replace('Design preview · Sample account · No live subscriber data','Your private Travel Pro X workspace');
+  text=text.replace(/<div class="notice" data-demo-only>[\s\S]*?<\/div>/,'<div class="notice">Your private Travel Pro X workspace</div>');
+  text=text.replace('Public demo · Local website preview','Private website preview');
   text=text.replaceAll('Change your demo plan in Account.','Your membership is managed by Travel Pro X.');
   text=text.replace('Domain setup and publishing are not connected. Use sample information only.','Manage domain ownership, DNS and SSL in Domains & Publishing. Publish your saved changes using Website actions below.');
   text=text.replace(/<button\b[^>]*\bdisabled\b[^>]*>Publish Website \(coming soon\)<\/button>/g,'');
@@ -96,7 +97,7 @@ preview=preview.replaceAll('localStorage.getItem','window.tpxMemberStorage.getIt
 await writeFile(target+'/business/website/preview/preview.js',preview);
 const published=preview.slice(0,preview.indexOf('const q=Array.isArray(qs)'))+"$('previewCTA').onclick=()=>{if(window.tpxPublicQuiz)location.assign(window.tpxPublicQuizUrl||('/q/?id='+encodeURIComponent(window.tpxPublicQuiz)));else $('quizStatus').textContent='No published quiz is currently linked.';};})();";
 await mkdir('dist/p',{recursive:true});
-let publicPage=await readFile(target+'/business/website/preview/index.html','utf8');publicPage=publicPage.replace(/<script type="module" src="\/member\/dashboard.js"><\/script>/,'<script type="module" src="/member/public-site.js"></script>').replace('Preview only','Published website');
+let publicPage=await readFile(target+'/business/website/preview/index.html','utf8');publicPage=publicPage.replace(/<script type="module" src="\/member\/dashboard.js"><\/script>/,'<script type="module" src="/member/public-site.js"></script>').replace('Private website preview','Loading published website…').replace('Preview only','Published website');
 publicPage=publicPage.replaceAll('href="../','href="/dashboard/business/website/').replaceAll('src="../','src="/dashboard/business/website/').replace('href="preview.css','href="/dashboard/business/website/preview/preview.css');
 await writeFile('dist/p/index.html',publicPage);await writeFile('dist/member/render-published.js',published);
 // Customer hosts expose only public shells and an explicit asset allowlist.

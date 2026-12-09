@@ -137,3 +137,13 @@ test('native preview plan changes can run with the hosted portal disabled',()=>{
   assert.equal(config.portalEnabled,false);
   assert.equal(billingConfig({...env,TPX_STRIPE_TEST_NATIVE:'true'}).nativeEnabled,false);
 });
+
+test('consumed trials fail before provider calls even when local grants are pending',async()=>{
+  const f=await fixture();
+  f.db.docs.set(f.path,{attempt:{id:'old-attempt',plan:'economy',priceId:config.prices.economy},status:'expired',trialUsed:true});
+  const old=structuredClone(f.db.docs.get(f.path));
+  f.stripe.accounts.retrieve=async()=>assert.fail('A consumed trial must stop before Stripe access');
+  assert.equal((await billingSummary(f.db,uid,{config,stripe:f.stripe})).eligible,false);
+  await rejectCode(()=>createCheckout(f.db,uid,{plan:'first'},{config,stripe:f.stripe}),'checkout-already-completed');
+  assert.deepEqual(f.db.docs.get(f.path),old);
+});
