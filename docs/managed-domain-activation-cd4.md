@@ -1,6 +1,6 @@
 # CD4 managed domain activation
 
-CD4 runs on `preview/multi-tenant-foundation` for the existing Travel Pro X Vercel project and team. The implementation entered this pass at `bcec36b`, with subscriber wording from `173d2d9`. Production activation remains gated on the live acceptance and release decisions below.
+CD4 runs on `preview/multi-tenant-foundation` for the existing Travel Pro X Vercel project and team. The implementation entered this pass at `bcec36b`, with subscriber wording from `173d2d9`. **The Preview implementation and approved TPX live acceptance are complete and cleaned up as of December 9, 2026.** The final desktop evidence below supersedes the earlier cloud-only acceptance limitations. Production activation and a separately approved live customer-owned-domain cycle remain release gates.
 
 ## Subscriber experience
 
@@ -41,7 +41,9 @@ Run `node scripts/cd4-routing-benchmark.mjs after` from the repository root. The
 
 Independent reads overlap inside the same transaction. The benchmark measures routing to the shell only. It excludes the public API, provider revalidation, TLS setup, deploy cold starts and visitor network time. The previous live run reported sampled `tpx-route` values of 368.7–5,431.5 ms, with mixed Vercel cache status. Measure live routing and API separately before rollout.
 
-## Release plan and open gates
+## Acceptance runbook and production release gates
+
+Steps 1, 3 and 4 below are completed for the approved TPX hostname by the December 9 desktop continuation. Step 2's TPX activation and operator controls passed; its separate customer-owned live DNS cycle remains outstanding. Step 5 remains outside this Preview release.
 
 1. **Finish the authenticated Preview acceptance on the local desktop.** Verify the new commit is READY on the correct Preview branch and sign in at `https://preview.travelprox.com/super-admin/domain-integration/`. Inspect the existing exact CD4 attachment, Firestore fixture and audit evidence before preparing anything. Reuse an unfinished marked fixture and its evidence where available. If the fixture is absent, use **Prepare CD4 disposable workspace** only during an approved window for `tpx-cd4-audit.travelprox.com`. A completed fixture stays closed. Keep general automation and older windows closed.
 2. **Verify the managed flow under real infrastructure.** Confirm a subscriber sees Reserved and then Active and secure only after publication, provider verification and valid HTTPS. Exercise operator retry, pause/resume and audit actor/revision. The pre-existing exact attachment can prove reuse and activation. To certify a first-time provider write, first obtain approval for an exact disposable attachment cycle. Test a separate approved, customer-owned disposable hostname end to end with its owner publishing the required TXT and routing records. Check Economy denial for the customer-owned feature and Business/First access. Preserve existing subscriber records and unrelated DNS.
@@ -53,3 +55,75 @@ Independent reads overlap inside the same transaction. The benchmark measures ro
 
 - Confirm the current Vercel plan’s project domain quota, API attachment/verification limits, SSL readiness and permitted Preview assignments with the account owner. The application allowlist of ten is an operational cap. A Vercel `400` or `409` can indicate a duplicate or conflicting assignment. Read it back and stop on foreign scope. Rate limits and outages back off. Customer DNS propagation, CAA and provider ownership checks can delay certificate issuance. [Vercel domain limits](https://vercel.com/docs/limits) · [Project domain API](https://vercel.com/docs/rest-api/projects/add-a-domain-to-a-project)
 - CD4 adds no paid service, scheduler, DNS infrastructure or plan changes. Existing usage can still increase Vercel middleware/function requests and compute, transfer, Firestore reads and writes, Google credential exchanges and logging. For example, 100,000 authorized shell requests at the modeled 9–14 reads each represent 0.9–1.4 million Firestore document reads before public API requests, page assets, retries, revalidation or administrative work. Price the full workload using observed usage, existing allowances and the account's current rates. The applicable plan, billing headroom and actual dollar impact remain unverified. [Vercel pricing](https://vercel.com/pricing) · [Firestore pricing](https://cloud.google.com/firestore/pricing)
+
+## Final desktop acceptance — December 9, 2026
+
+The user explicitly approved `tpx-cd4-audit.travelprox.com` and its disposable workspace/attachment cycle in this chat. The December 7 first-time activation used the existing encrypted integration and installed scopes to create the exact Preview assignment automatically. No operator manually attached the hostname, added DNS records or configured a certificate. The persisted claim became connected revision 2, with `vercelVerified`, `dnsConfigured` and `tlsReady` true. Its provider assignment creation/update timestamp was `1796672609903`; retry reused that assignment.
+
+The active probe completed on December 7 even though the chat stopped before its result was collected. It passed 59 assertions, including four independent site/quiz pairs, private and unknown route rejection, a consented Greece lead and identical retry. On resumption, local HEAD was `bcec36b`; the remote branch had advanced to `1285046`. It was fast-forwarded, preserving the other session's domain hardening, LR1 work and unrelated game changes. No game, billing or recording source was edited during this continuation. The previous 312-assertion hostname/path audit was not rerun.
+
+The existing fixture's two-hour grants and managed window had expired. The operator used the newly exposed **Resume unfinished CD4 fixture** control, which invokes the existing guarded `business` operation. It renewed only the two deterministic, marked, active, non-lifetime complimentary fixture grants. It did not repeat Prepare, seeding, migration or submission. Closed audit fixtures were not reopened. Preview commit `34cebae19a03658bb271b8f5dc3424d7eb441cec`, deployment `dpl_F5mUN8LDXNTyV3s27i8g6iwr4UeR`, supplied the final operator and serving checks.
+
+### Live results
+
+Raw request evidence: [managed-domain-activation-cd4-live.json](managed-domain-activation-cd4-live.json). `elapsedMs` measures the complete response, not time to first byte. `routeMs` is the middleware's `tpx-route` value. Assertion counts include status, header, content and equality assertions; they are separate from automated test counts and browser/operator checks.
+
+| Phase | Requests | Passed assertions |
+| --- | ---: | ---: |
+| Automatic activation/public paths/lead retry, December 7 | 25 | 59 |
+| First and repeated independent-path samples | 6 | 12 |
+| Root, independent site/quiz and separate public APIs | 18 | 36 |
+| Existing funnel serves while activation is paused | 1 | 2 |
+| Four website/quiz pairs fail closed after app disconnect | 8 | 16 |
+| Original wildcard landing restored; eight fixture platform publications inactive | 9 | 10 |
+| **Total** | **67** | **135** |
+
+Authenticated operator checks passed separately:
+
+- Read-only provider revalidation at `2026-12-09T12:11:32.487Z` confirmed the exact Preview assignment, configured DNS and valid TLS.
+- Pause rejected safe retry with `managed-activation-paused`. An existing authorized funnel continued serving. Resume permitted a safe read/retry; it did not create another attachment.
+- The workspace audit recorded the actual Super Admin actor, successful retry revision **3**, and disconnect revision **4** at `2026-12-09T12:14:12.642Z`. The same state transaction records platform audit metadata. The UI displayed these events.
+- Before cleanup, real Firestore evidence showed exactly **one** lead and one submission, source `CD4 managed activation`, funnel `68353aee-7457-4f45-bd3b-84041bf6baff`, entry path `/greece`, publication revision 1, two answers, contact permission true and marketing permission false. The isolation workspace had **zero** leads. Founder role, entitlement and test-billing hashes still matched the original fixture baseline.
+
+Primary workspace: `individual-7fb0da76605aa72a7c63837c5aa7f50b1eec7c1952a5d3d1480e0f74cf336174`.
+Isolation workspace: `individual-fc0bb39d68e46d1684c0baa74794dc82b041cf56657c05d8d486b59dadd61469`.
+
+### Measured live performance
+
+On the December 7 CD4 implementation, the first sampled root request took **3796.7ms** in middleware and **5115ms** for the complete HTTPS response. Provider `checkedAt` advanced during that request, consistent with due revalidation; these observations do not isolate every contributor or prove a cold start. The next quiz shell took 615.1ms in middleware. Warm authorization does not repeatedly invoke the provider while its short lease remains current.
+
+On the latest preserved implementation, six sequential Greece shell samples were **1252.7, 731.2, 751.3, 551.9, 600.4, 531.1ms** in middleware. Excluding the first, the warm median was **600.4ms**. This is a small sequential sample, not a load test or a controlled same-deployment before/after experiment. The earlier deterministic benchmark remains the evidence for the code-level read/transaction reductions and overlapped independent reads.
+
+| Route | First sampled middleware / complete response | Next two middleware samples |
+| --- | --- | --- |
+| Root shell | 521.8 / 1115ms | 373.9, 391.8ms |
+| Greece shell | 773.7 / 955ms | 575.4, 506.7ms |
+| Greece quiz shell | 523.1 / 901ms | 495.9, 491.2ms |
+| Root public API | 409.1 / 2020ms | 365.4, 332.1ms |
+| Greece public API | 427.4 / 1315ms | 404.9, 331.3ms |
+| Greece quiz public API | 344.0 / 1291ms | 318.2, 344.4ms |
+
+API middleware timing excludes the API function's own independent database authorization and response work; therefore it is smaller than complete API time. Shell samples had mixed Vercel HIT/MISS headers while API samples were MISS. All retained no-store controls. The application still reads authorization state afresh, and the mutation checks demonstrated next-request denial. No cross-request tenant cache or browser-supplied routing authorization was introduced. Provider/TLS checks and complete API latency remain launch performance considerations; an owner-approved latency/error budget and production-like regional sampling remain necessary.
+
+### Final regression and cleanup
+
+The final preserved branch passed **432 Node tests**, zero failures, plus **2 built-output checks**, for **434 automated tests/checks**. The production-mode bundle built successfully with the existing Mr. Prompterson large-chunk warning. This is a build mode, not a production deployment. Existing tests cover simultaneous claims, reserved/duplicate names, ownership, membership downgrades, independent paths, retries, provider ambiguity, rate limits, TLS/ownership failures, isolation and link/content preservation.
+
+The kill switch was paused before final disconnection. All eight tested host website/quiz routes returned 404 before provider removal. Only the exact CD4 assignment was removed through Vercel's project domain controls; no DNS records were changed. Bounded cleanup independently confirmed exact attachment absence and returned:
+
+```json
+{"providerAttachmentAbsent":true,"fixtureMembershipsRevoked":true,"fixturePublicationsRemoved":true,"protectedFounderRecordsUnchanged":true,"cleanedAt":"2026-12-09T12:15:48.040Z"}
+```
+
+Drafts, snapshots, the single synthetic lead, operation receipts and audit records remain as evidence. Fixture publications are inactive and both grants revoked. The managed window is explicitly expired to `2000-01-01T00:00:00.000Z`; the managed switch is paused. General `TPX_CUSTOM_DOMAIN_AUTOMATION` remains false, and older audit/mutation windows remain closed. The final Preview deployment loads the closed window; completion evidence remains readable without reactivating grants.
+
+The exact host again serves the original generic wildcard landing. The original five project assignments retain their bindings, redirects, verification flags and timestamps; wildcard `updatedAt` remains **1789939759011**, branch null. Production was independently observed at `dpl_8iDnRvAKn7AWVc2vBCh1q7FKthrp`, commit `8407dc7d4ba1b13b14dd4225b31b2c8c67180981`, before and after this continuation. That unrelated release is preserved; this task made no production deployment.
+
+### Controlled production activation plan and costs
+
+1. **Approve the commercial account and budget.** The dashboard reports Hobby. Current documentation lists 50 project domains on Hobby and a 100,000-domain soft cap on Pro. Vercel currently lists Pro at **US$20/month**, with US$20 included usage credit, before applicable taxes and additional usage/seats. Confirm commercial plan eligibility and the actual account quote with the owner; no purchase, trial or plan change was performed. CD4's added fixed infrastructure cost is **US$0** on the existing setup; runtime/database usage still consumes existing allowances and can incur variable cost. [Vercel limits](https://vercel.com/docs/limits), [Vercel pricing](https://vercel.com/pricing).
+2. **Reuse the existing wildcard in its existing production environment.** Deploy a separately approved schema-compatible production reader; do not move the wildcard to Preview or replace its DNS. One wildcard can serve reserved `name.travelprox.com` labels and all authorized funnel paths without per-subscriber attachments. Keep exact assignments authoritative: a foreign/conflicting exact assignment must never fall back to the wildcard. Current code supports same-scope wildcard verification but intentionally rejects production's wildcard on Preview. Production environment/identity/datastore/IAM and null branch bindings require an explicit production-specific implementation and review; removing the Preview guard alone is insufficient. Wildcard TLS renewal requires provider DNS-challenge access; preserve the existing verified setup. [Vercel wildcard setup](https://vercel.com/docs/domains/working-with-domains/add-a-domain).
+3. **Canary a small, named subscriber cohort.** Keep provider writes disabled by default and preserve a server-owned allowlist, bounded expiry, audited kill switch, fresh membership/owner/publication checks, required consent and ten-minute maximum provider leases. Use the shared wildcard for TPX names; use exact project attachments only for separately ownership-verified customer domains. Do not enable unrestricted provider automation.
+4. **Approve one customer-owned disposable live test separately.** Publish its real TXT proof and provider-recommended routing records, preserving unrelated DNS, then verify SSL, independent paths, expiry, downgrade and disconnect. No new customer-owned hostname or DNS edit was authorized for this run, so its complete live DNS/certificate cycle remains a launch gate; existing automated and earlier controlled custom-domain evidence is retained. Do not advertise broad custom-domain activation as production-ready until this gate passes.
+5. **Set usage, latency and outage limits before expansion.** The shared wildcard removes per-TPX-name attachment operations, not public-request database/compute costs. Budget the complete site assets, shell and API workload, five-minute provider revalidation, retries and Firestore writes. Avoid paid schedulers or caching services unless separately approved. Honor provider Retry-After and lease backoff, stop on ownership/scope ambiguity, and monitor SSL/ownership failures and provider saturation. The local ten-host scope is an operational cap, not the provider's quota.
+6. **Use a data-preserving emergency procedure.** Pause new provider mutations, disconnect affected application claims, confirm request denial, then detach only explicitly approved exact assignments. Preserve reservations, drafts, snapshots and leads. Never remove or repoint the production wildcard as a routine rollback, and never roll migrated workspaces back to a pre-funnel reader. Resume/expand only after explicit release-owner review of audits, costs and error budgets.
