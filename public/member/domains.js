@@ -52,14 +52,15 @@ function panel(title,subtitle,kind,parent=main){
 function locked(b,value){b.dataset.locked=String(value);b.disabled=busy||value;return b;}
 function render(){
  const focused=document.activeElement?.id;
- main.replaceChildren();const header=el('header','',main,'domain-page-header');const heading=el('div','',header);el('p','BRAND STUDIO · YOUR WEBSITE',heading,'eyebrow');el('h1','Domains & Publishing',heading);el('p','Manage the addresses people use to find your website.',heading,'domain-page-subtitle');link('← Back to Brand Studio','/dashboard/business/website/',header).className='domain-back';
+ main.replaceChildren();const header=el('header','',main,'domain-page-header');const heading=el('div','',header);el('p','BRAND STUDIO · YOUR WEBSITE',heading,'eyebrow');el('h1','Domains & Publishing',heading);el('p','Manage the addresses people use to find your website.',heading,'domain-page-subtitle');
  const feedback=el('p','',main,'notice');feedback.id='domainFeedback';feedback.role='status';feedback.setAttribute('aria-live','polite');
  const subscriber=settings.subscriber,custom=settings.custom;
- const publication=panel('Your Published Website',subscriber.publishedUrl?'Your original TPX website link is always available, even while you set up another address.':'Publish your website in Brand Studio to get started.','publication');
- const published=el('p',subscriber.publishedUrl?'Published':'Not yet published',publication,'domain-status');published.dataset.state=subscriber.publishedUrl?'connected':'pending';
+ link(subscriber.eligible?'← Back to Brand Studio':'← Back to Account',subscriber.eligible?'/dashboard/business/website/':'/dashboard/account/',header).className='domain-back';
+ const publication=panel('Your Published Website',subscriber.publishedUrl?'Your original TPX website link is always available, even while you set up another address.':subscriber.eligible?'Publish your website in Brand Studio to get started.':'Website and funnel publishing requires Economy or above. Saved work and address reservations are retained.','publication');
+ const published=el('p',subscriber.publishedUrl?'Published':subscriber.eligible?'Not yet published':'Publishing unavailable',publication,'domain-status');published.dataset.state=subscriber.publishedUrl?'connected':'pending';
  if(subscriber.publishedUrl){websiteActions(publication,subscriber.publishedUrl);
   el('p',subscriber.whiteLabel?'White-label enabled · Powered by Travel Pro X credit hidden.':'Powered by Travel Pro X branding is visible. Business Class and First Class can enable white labeling in Brand Studio and republish.',publication,'domain-note domain-branding');
- }else{link('Open Brand Studio','/dashboard/business/website/',publication).className='domain-primary domain-action';}
+ }else{link(subscriber.eligible?'Open Brand Studio':'Review your membership',subscriber.eligible?'/dashboard/business/website/':'/dashboard/account/',publication).className='domain-primary domain-action';}
  const options=el('div','',main,'domain-options');
  const personal=panel('Your TPX Flight Address','Choose your own travelprox.com address. No DNS changes are needed from you.','subscriber',options);
  el('p','Included with Economy and above',personal,'domain-plan');status(personal,subscriber.domain?{...subscriber.domain,kind:'subscriber'}:null);
@@ -69,13 +70,13 @@ function render(){
   locked(button(subscriber.domain?'Reconnect TPX Address':'Claim Your TPX Address',personal,()=>perform({action:'subdomain',operation:'claim',label:input.value},'Your TPX address is claimed. Publish a website or funnel and TPX will prepare your secure address automatically.')), !subscriber.eligible);
  }else{
    const actions=el('div','',personal,'card-actions');button('Refresh activation status',actions,async()=>{try{await load();announce('Address status refreshed.');}catch{announce('Unable to refresh right now. Try again shortly.');}});
-   if(!subscriber.publishedUrl)el('p','Your name is reserved. Publish a website or independent funnel to activate it.',personal,'domain-note');
+   if(!subscriber.publishedUrl)el('p',subscriber.eligible?'Your name is reserved. Publish a website or independent funnel to activate it.':'Your name is still reserved. Upgrade to Economy or above to use it with a published website or funnel.',personal,'domain-note');
   button('Disconnect TPX address',actions,()=>{if(confirm('Stop serving your published website at this TPX address? Your saved data and original published URL remain.'))perform({action:'subdomain',operation:'disconnect',label:subscriber.domain.hostname.split('.')[0],revision:subscriber.domain.revision},'TPX address disconnected.');}).className='domain-secondary domain-disconnect';
  }
  el('p','Travel Pro X sets up and secures your TPX address for you. We will show Active and secure when activation is complete.',personal,'domain-note');
  const own=panel('Connect Your Custom Domain','Already own a domain? Connect it to your Travel Pro X website and marketing funnels. Keep your nameservers and unrelated DNS records unchanged.','custom',options);
  el('p','Business Class & First Class',own,'domain-plan');status(own,custom.domain);
- if(!custom.eligible)el('p','Your current membership does not include custom domains. Existing domains can still be disconnected safely.',own,'notice');
+ if(!custom.eligible)el('p','Connecting a custom domain requires Business Class or First Class. You can still disconnect a saved domain.',own,'notice');
  if(!custom.automationEnabled)el('p','Domain connection is currently paused. You can add your domain and verify ownership, but your website will not go live on that address until connection is enabled.',own,'domain-note');
  if(!custom.domain||custom.domain.status==='disconnected'){
   const input=field('Enter your domain',custom.domain?.hostname||'',own);input.id='customHostname';input.placeholder='trips.example.com';input.maxLength=253;

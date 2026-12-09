@@ -113,3 +113,45 @@ test('personalized and customer-owned hosts resolve identical independent paths;
   for(const host of hosts){assert.equal((await middleware(new Request('https://'+host+'/',{headers:{host}}))).status,404);assert.equal((await middleware(new Request('https://'+host+'/greece',{headers:{host}}))).status,200);}
  }finally{for(const[k,v]of Object.entries(prior)){if(v===undefined)delete process.env[k];else process.env[k]=v;}}
 });
+
+test('Launch API denies publication and reporting after downgrade while retaining the workspace',async t=>{
+ const f=await fixture('business'),id=await create(f);await publish(f,id);
+ const library=await readFunnels(f.db,f.uid,id),item=library.items.find(row=>row.id===id);
+ const quiz=await readPublication(f.db,item.quiz),eventId=op();
+ await recordMarketing(f.db,{action:'submit',id:item.quiz,eventId,publicationRevision:quiz.publicationRevision,source:'Retained campaign',answers:[0,1],name:'Visitor',email:'visitor@example.invalid',contactConsent:true,marketingConsent:false});
+ await subscriberDomainAction(f.db,f.uid,{action:'subdomain',operation:'claim',label:'launch-retained'});
+ const before=structuredClone([...f.db.docs].filter(([key])=>key!==f.path+'/entitlements/current'));
+ f.db.docs.get(f.path+'/entitlements/current').plan='launch';
+ const oldEnv=process.env.VERCEL_ENV;process.env.VERCEL_ENV='preview';t.after(()=>{if(oldEnv===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=oldEnv;});
+ const handler=memberHandler({identity:async()=>({uid:f.uid}),connect:async()=>f.db});
+ async function call(method,query,body){
+  let status,result;
+  await handler({method,query,body,headers:{origin:'https://preview.travelprox.com'}},{setHeader(){},status(code){status=code;return this;},json(data){result=data;}});
+  return {status,result};
+ }
+ for(const body of [
+  {action:'publish',type:'site',publish:true},
+  {action:'publish',type:'quiz',quizId:'audit-quiz',publish:true},
+  {action:'funnel',operation:'publish',id,revision:library.selected.revision,operationId:op()},
+  {action:'funnel',operation:'create',name:'Extra',slug:'extra',operationId:op()},
+  {action:'funnel',operation:'swap',id,outgoingId:'primary',revision:library.selected.revision,outgoingRevision:0,operationId:op()},
+  {action:'funnel',operation:'priority',ids:[id],manifestRevision:library.manifestRevision}
+ ])assert.deepEqual(await call('POST',{},body),{status:403,result:{error:'membership-required'}});
+ for(const query of ['leads','analytics','responses'])assert.equal((await call('GET',{action:query})).status,403);
+ const retained=await call('GET',{action:'funnels',id});
+ assert.equal(retained.status,200);assert.equal(retained.result.limit,0);assert.equal(retained.result.published,0);
+ assert.deepEqual(retained.result.draft,library.draft);
+ assert.equal((await readSubscriberDomain(f.db,f.uid)).domain.hostname,'launch-retained.travelprox.com');
+ await assert.rejects(readPublication(f.db,item.site),/publication-unavailable/);
+ assert.deepEqual([...f.db.docs].filter(([key])=>key!==f.path+'/entitlements/current'),before);
+});
+
+test('legacy website link in Domains pauses at Launch and comes back on Economy with the same publication',async()=>{
+ const f=await integrationFixture();
+ assert.equal((await readSubscriberDomain(f.db,f.uid)).publishedUrl,'/p/?id='+f.siteId);
+ f.db.docs.get(f.path+'/entitlements/current').plan='launch';
+ assert.equal((await readSubscriberDomain(f.db,f.uid)).publishedUrl,null);
+ assert.ok(await f.db.get('published/'+f.siteId));
+ f.db.docs.get(f.path+'/entitlements/current').plan='economy';
+ assert.equal((await readSubscriberDomain(f.db,f.uid)).publishedUrl,'/p/?id='+f.siteId);
+});

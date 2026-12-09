@@ -12,7 +12,7 @@ try {
   }else{
   const state=await request();
   const funnelEditorPage=location.pathname.includes('/business/website/')||(location.pathname.includes('/business/funnels/')&&new URLSearchParams(location.search).has('funnel'));
-  const funnelEditor=funnelEditorPage?await (await import('./funnels.js')).prepareFunnelEditor(state):null;
+  const funnelEditor=funnelEditorPage&&account.entitlements.funnels>0?await (await import('./funnels.js')).prepareFunnelEditor(state):null;
   const cache={'tpx-dashboard-demo-v2':{plan:account.entitlements.plan,missions:state.progress.data.missions||[false,false,false]},'tpx-brand-demo-v1':state.website.data,'tpx-quiz-drafts-v1':state.quizzes.data};
   const resources={'tpx-brand-demo-v1':'website','tpx-quiz-drafts-v1':'quizzes','tpx-dashboard-demo-v2':'progress'};
   window.tpxMemberStorage={getItem:key=>cache[key]===undefined?null:JSON.stringify(cache[key]),setItem:async(key,value)=>{const resource=resources[key];if(!resource)throw Error('Unsupported member state.');const data=JSON.parse(value);if(resource==='progress')delete data.plan;const saved=await request('/api/member',{action:'save',resource,data,revision:state[resource].revision});state[resource]=saved;cache[key]=JSON.parse(value);window.dispatchEvent(new CustomEvent('tpx:state-saved',{detail:resource}));return saved;}};
@@ -26,7 +26,20 @@ try {
   window.tpxGeneratePrompt=fields=>request('/api/member',{action:'activity',kind:'script',operation:'generate',fields});
   if(path.includes('/studio/prompts/'))await import('/dashboard/studio/prompts/prompt.js');
   if(path.includes('/business/funnel-library/'))await (await import('./funnels.js')).funnelLibrary();
-  else if(/\/business\//.test(path)&&account.entitlements.funnels===0){document.querySelector('main').replaceChildren(Object.assign(document.createElement('p'),{textContent:'This tool requires Economy or above. Your Launch creator tools remain available.'}));}
+  else if(path.includes('/business/')&&account.entitlements.funnels===0){
+    const main=document.querySelector('main'),panel=document.createElement('section');
+    panel.className='panel';
+    const heading=document.createElement('h1'),description=document.createElement('p'),upgrade=document.createElement('a');
+    heading.textContent='Business tools';
+    description.textContent='Economy or above includes website and funnel editors, publishing, Smart Marketing Links, Lead Studio and Analytics. Your saved work is retained.';
+    upgrade.href='/dashboard/account/';upgrade.className='textlink';upgrade.textContent='Review your membership';
+    panel.append(heading,description,upgrade);
+    for(const [label,href] of [['View saved funnels','/dashboard/business/funnel-library/'],['View domain reservations','/dashboard/business/domains/'],['Back to dashboard','/dashboard/']]){
+      const row=document.createElement('p'),link=document.createElement('a');
+      link.href=href;link.className='textlink';link.textContent=label;row.append(link);panel.append(row);
+    }
+    main.replaceChildren(...[header,panel].filter(Boolean));
+  }
   else if(path.includes('/business/website/preview/'))await import('/dashboard/business/website/preview/preview.js');
   else if(path.includes('/business/website/'))await import('/dashboard/business/website/brand.js');
   else if(path.includes('/business/funnels/'))await import('/dashboard/business/funnels/builder.js');
@@ -49,7 +62,7 @@ try {
   }
   if(funnelEditor)funnelEditor.mount();
   if(main&&!path.includes('/website/preview/')){
-    const funnelsLink=document.createElement('a');funnelsLink.href='/dashboard/business/funnel-library/';funnelsLink.textContent='My Funnels · manage websites & publishing slots';funnelsLink.className='textlink';main.prepend(funnelsLink);
+    const funnelsLink=document.createElement('a');funnelsLink.href='/dashboard/business/funnel-library/';funnelsLink.textContent=account.entitlements.funnels>0?'My Funnels · manage websites & publishing slots':'My Funnels · view saved work';funnelsLink.className='textlink';main.prepend(funnelsLink);
     const note=document.createElement('p');note.className='notice';note.textContent=account.profile.name+' · '+account.profile.email;main.prepend(note);
     const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;if(path.includes('/business/website/'))exit.classList.add('website-sign-out');main.append(exit);
   }
