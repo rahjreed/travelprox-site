@@ -48,8 +48,10 @@ export function createPublicAttemptLimiter(){
 }
 
 export async function publicWriteBudget(tx,path,publicationId,action,{network,now}){
-  const window=Math.floor(now/minute),key=path+'/publicWriteLimits/'+publicationId+'_'+action;
+  const key=path+'/publicWriteLimits/'+publicationId+'_'+action;
   const current=await tx.get(key);
+  // Requests can reach Firestore out of arrival order across a minute boundary.
+  const window=Math.max(Math.floor(now/minute),current?.window??0);
   const state=current?.window===window?current:{window,salt:randomBytes(16).toString('hex'),total:0,clients:{}};
   const clientKey=createHash('sha256').update(state.salt+'/'+(network||'unknown')).digest('hex').slice(0,32);
   const count=state.clients[clientKey]||0,limit=publicWriteLimits[action];

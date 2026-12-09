@@ -82,3 +82,19 @@ test('one network cannot avoid the attempt limit with new IDs or spoofed alterna
   f.advance();
   assert.equal((await request(handler,{action:'view',id:f.siteId,eventId:'over-limit'},'2001:db8::ffff')).status,200);
 });
+
+
+test('delayed traffic cannot reset the current publication budget at a window boundary',async t=>{
+  const f=await setup(t),handler=f.handler(),event=i=>({action:'view',id:f.siteId,eventId:'boundary-'+i});
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
+  const delayed=createHandler({connect:async()=>{await held;return f.db;},now:()=>119000});
+  const pending=request(delayed,event('old'));
+  f.advance();
+  assert.equal((await request(handler,event('new'))).status,200);
+  release();
+  assert.equal((await pending).status,200);
+  const budget=await f.db.get(f.path+'/publicWriteLimits/'+f.siteId+'_view');
+  assert.equal(budget.window,2);
+  assert.equal(budget.total,2);
+});
