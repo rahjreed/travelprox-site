@@ -86,3 +86,29 @@ No isolated billing/auth regressions were rerun: LR3A already records 458 passin
 ## Checkpoint and deployment handoff
 
 This report is a partial evidence checkpoint, not completion of LR3B acceptance or approval to launch. Before pushing, fetch/compare again and preserve newer remote work. Verify the report commit on `origin/preview/multi-tenant-foundation` and its exact Git-based Preview deployment; report that full SHA and deployment status in the completion message. The starting application deployment above is verified; it must not be represented as deployment of this later report commit.
+
+## Resumed subscriber acceptance — verified activation and publications
+
+Resumed from `55af730c59b3fd4cb86b2ccafe740ea6541cf55c`, clean worktree and fetched remote equal. This report's first checkpoint was verified remotely and on READY Preview deployment `dpl_FGBgjetTAZi2F6x6hDDgE4BgkPhX`, alias `preview.travelprox.com`. The owner designated a Gmail test subscriber and manually completed email registration/verification and the final Stripe test-trial confirmation. No founder/Super Admin identity was used. The subscriber's display name matches the owner, but Account and the dashboard explicitly showed the designated test email; Stripe checkout email matched it.
+
+Observed on the actual Preview around 2026-12-10 02:00–02:15 UTC:
+
+- Account checkpoint showed **Email verified**, **Your private workspace is ready**, and pending billing before checkout. Economy survived registration → verification → Account → embedded Stripe Checkout. Email receipt/link completion was reported by the owner; the unverified checkpoint, resend and duplicate-click behavior were not observed. Do not mark those subchecks passed from this evidence.
+- Embedded Stripe UI showed **TEST MODE**, Economy, seven days free, then $19/month; its WebMCP summary independently returned `livemode: false`, USD and zero due today. Only the standard Stripe test Visa was entered, with optional Link information saving disabled. The owner clicked Start trial.
+- Completed Checkout `cs_test_a0anJbkdNNDxjFEqKKKPInNHF3E7lPYhDJhHcpN3FX8s80WDXHHI4Tbal9` was retrieved from the sandbox as `complete`, subscription mode and `livemode: false`, bound to customer `cus_VmVj7hUZ7609Ag`, Firebase UID `jPSAxvQv2KYZVmf4IMHGbtgXf7f2`, attempt `360a3834-780e-4ccf-8d5b-4d9b9a1a0a8a` and workspace `individual-96091922120ceed2bc688a31852c263e2fa8ffa2559983c7d53bcf20f470375a`.
+- Bound subscription `sub_1UkwlB8c4pFptBOLXOvWlqRt` was retrieved `trialing`, test mode, Economy Price, with matching workspace/attempt metadata. Trial start `1796868424`, trial end `1797473224`: exactly **604,800 seconds**.
+- TPX displayed its securely confirmed Economy trial welcome, ending December 16. Begin My Marketing Itinerary opened the real dashboard with the designated subscriber email, **ECONOMY · ACTIVE**, and a fresh 0/7 itinerary. Account showed the verified email, Economy trial and matching next billing/access dates.
+- Authenticated Vercel runtime logs for the exact deployment and Preview branch recorded signed webhook processing with outcome `active`: `evt_1UkwlC8c4pFptBOLn3QAoQMw` at 02:07:11.311 UTC, `evt_1UkwlC8c4pFptBOLZwmvz0sl` at 02:07:27.224 UTC and `evt_1UkwlC8c4pFptBOLEDFHKsoD` at 02:07:28.881 UTC. These are application handler outcomes after raw-body signature verification and reconciliation, in addition to provider object evidence; unlike the earlier global pending counts, they establish actual TPX webhook processing for this activation.
+
+### First website and independent funnel
+
+Used existing deployed editors and supported publishing controls in the new subscriber workspace. No diagnostic/CD4 fixtures were reopened. Created synthetic test content with no service offer or personal contact details.
+
+1. Saved and published **TPX LR3B Acceptance — Test Website**. The public page rendered the saved tagline and synthetic description at `https://preview.travelprox.com/p/?id=individual-96091922120ceed2bc688a31852c263e2fa8ffa2559983c7d53bcf20f470375a_site`.
+2. Reviewed and enabled My Funnels using the new primary website. The library retained that exact primary publication URL and reported 1/2 publishing slots. Created independent funnel `e456e750-5bb6-4ceb-bda5-cf18e64b1a26`, name **LR3B Independent Acceptance**, path `/lr3b-acceptance`.
+3. Saved its separate website **LR3B Independent Funnel — Test**, distinctive tagline/description, and **LR3B Independent Test Quiz**, using the existing three-question default template. Saved and connected the quiz, then published the complete website/quiz/results/CTA together. The real library reported **2/2 publishing slots**, with both publications marked Published.
+4. The independent public page rendered its distinct saved content at `https://preview.travelprox.com/p/?id=individual-96091922120ceed2bc688a31852c263e2fa8ffa2559983c7d53bcf20f470375a_f_e456e750-5bb6-4ceb-bda5-cf18e64b1a26_site`.
+
+This closes the first eligible website/independent-funnel publishing gate after confirmed sandbox activation. Quiz completion/lead consent and cross-workspace denial are not established merely by rendering the public website. Both publications and their saved content remain as the baseline for membership-transition preservation checks. The subscriber trial remains active; do not apply the earlier provider-only cleanup statements to this bound subscriber.
+
+Outstanding: sign-out/sign-in, password recovery, Google authentication, same-workspace onboarding replay, duplicate enrollment attempts, native membership/cancellation/re-enrollment flows and preservation across those transitions, and genuine failed-renewal/grace/recovery timing. Existing provider-only results above remain valid and are not being repeated as isolated regressions.
