@@ -1,0 +1,88 @@
+# TPX LR3B — provider-backed acceptance
+
+December 9, 2026 (America/Indianapolis). **Partial acceptance; paid launch remains on hold.** Tester: Codex, using the connected Stripe sandbox, authenticated Vercel reads and the deployed Preview browser UI. Provider observations below were collected approximately 2026-12-10 01:05–01:18 UTC. No production deployment, live transaction, DNS change, paid infrastructure or application/policy change was made.
+
+## Baseline and evidence scope
+
+Repository: `rahjreed/travelprox-site`. Branch: `preview/multi-tenant-foundation`. Starting and inspected application SHA: `5b6f0a1bbc488eb7c2c78bb29a730c8d830163ea`. Initial worktree was clean. Fetch succeeded after granting Git filesystem access; local and remote histories were equal (`0 0`), with no completed unpushed work.
+
+Reviewed [LR3A](launch-readiness-lr3a.md), [LR3 Phase 1](launch-readiness-lr3-phase1.md) and [LR2](launch-readiness-lr2.md), plus the existing Stripe phase reports and testing infrastructure. LR3A supersedes the older reports' provisional guidance on the four approved policies. Those policies were not rebuilt or changed. Completed CD4 fixtures remain closed.
+
+Vercel confirmed project `prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn`, team `team_4DmeYQFJsRmDgmNg1LLsxfid`, the expected repository/branch and exact starting SHA. Deployment `dpl_5JPvcwsbPsHYQeZc6d6RbUpV9coq` was `READY`, `target: null` (Preview): [starting checkpoint Preview](https://travelprox-gj6l191tm-roger-reeds-projects.vercel.app). Browser observations used `https://preview.travelprox.com`; its alias was not independently rebound or changed.
+
+## Batch 1 — Firebase
+
+**Blocked for authenticated acceptance.** No designated disposable inbox or Google identity was supplied. The owner subsequently directed that a designated disposable Gmail identity will be provided separately and explicitly excluded founder/Super Admin accounts. No Firebase account was created, reset, linked or deleted. No existing subscriber was used as a fixture.
+
+Actual deployed UI observations:
+
+| Check | Actual result | Limit |
+| --- | --- | --- |
+| Registration entry | `/register/?plan=economy` rendered Economy — $19/month selected, email registration and Google controls | No registration submitted |
+| Registration → sign-in | Clicking Sign in reached `/login/?plan=economy` | Navigation persistence only |
+| Sign-in → recovery | Clicking Forgot password reached `/reset-password/?plan=economy`; return link retained the plan | No reset email requested |
+| Provider configuration in source | Existing client targets `travel-pro-x-dev`, auth domain `travel-pro-x-dev.firebaseapp.com` | Source inspection does not verify provider authorized domains or OAuth configuration |
+
+Registration, actual verification email delivery/link consumption, verified sign-in, password recovery completion, Google success/cancellation/account linking, workspace provisioning and idempotent onboarding remain **NOT EXECUTED**. Selected membership persistence through authenticated onboarding and checkout handoff remains **NOT VERIFIED**. Existing registration copy says enrollment is not open yet; this is an observed UI message, not evidence of the authenticated checkout gate's runtime state.
+
+Required participation: supply the approved disposable Gmail/Google identity and inbox access or sign in manually. Password replacement requires the owner to enter and submit the new credential in the browser. Do not record credentials, verification/reset links or ID tokens. Confirm authorized Preview origin through the provider before completing Google acceptance.
+
+## Batch 2 — Stripe sandbox
+
+The owner authorized continuing independent checks without a new Firebase identity. All mutations below used **new disposable provider-only objects**, no TPX workspace binding, in Callista Digital sandbox `acct_1UeuTd8c4pFptBOL`, explicitly `livemode: false`. These establish provider compatibility; they do **not** establish TPX Checkout, entitlement reconciliation, trial-ledger enforcement, UI behavior or retained publication access. No Firebase verification, trial history or server binding was bypassed to manufacture app acceptance.
+
+### Actual provider configuration reads
+
+Stripe account discovery returned the expected Callista Digital sandbox in test mode. Active licensed monthly USD Prices matched the existing catalog:
+
+| Plan | Monthly amount | Verified Price |
+| --- | ---: | --- |
+| Launch | $7 | `price_1Ui3g18c4pFptBOLnJ8ugGme` |
+| Economy | $19 | `price_1Ui3gL8c4pFptBOLb8085wmI` |
+| Business Class | $39 | `price_1Ui3gU8c4pFptBOLasUg28WF` |
+| First Class | $59 | `price_1Ui3gh8c4pFptBOLmWItt8LL` |
+
+Enabled test webhook `we_1Ui60Z8c4pFptBOLmwSsAPqG` targets `https://preview.travelprox.com/api/billing?webhook=1`, API version `2026-11-18.endive`. Its ten enabled events match the existing Phase 2 list, including Checkout completion, subscription changes, `invoice.paid` and `invoice.payment_failed`. Endpoint existence is not delivery acceptance.
+
+Active test membership portal configuration `bpc_1Ui6N08c4pFptBOLawNmSw2J` permits price changes with `always_invoice`, schedules decreasing amounts at period end, continues trials, and supports period-end cancellation. Billing configuration `bpc_1Ui6Mz8c4pFptBOLz2VFXU9B` permits invoice history and payment-method updates. Both return to the existing Preview Account URL. These provider reads do not prove that the deployed environment selects these values or that a subscriber can complete the portal workflow. No settings or restricted-key permissions were changed.
+
+### Actual independent provider mutations
+
+Created test clock `clock_1Ukvwq8c4pFptBOLuQgpsABV` at `1796865304`, disposable customer `cus_VmUwzeJW6djkRX`, and Stripe's test-only `pm_card_visa` method (resolved to `pm_1Ukvx08c4pFptBOL2ODQIpx1`). No email, raw card data or real payment instrument was supplied. Automatic tax remained disabled, consistent with the existing sandbox setup.
+
+| Check | Actual provider result | TPX acceptance status |
+| --- | --- | --- |
+| Seven-day trial | Economy subscription `sub_1UkvxA8c4pFptBOLNtWRCwQy` returned `trialing`; start `1796865304`, end `1797470104`, exactly 604,800 seconds | Provider trial verified; app activation pending |
+| Scheduled cancellation reversal | Set `cancel_at_period_end: true`, then false; same subscription/customer, same trial start/end, still `trialing` | Provider reversal verified; TPX Account/portal flow pending |
+| Trial upgrade | Changed original item `si_VmUxw5pZ9V5OBU` Economy → Business with no proration; trial end unchanged | Provider item update verified; TPX quote/operation/reconciliation pending |
+| Trial downgrade | Changed same item Business → Economy with no proration; trial end unchanged | Immediate provider update only; scheduled TPX downgrade NOT verified |
+| Paid re-enrollment without another trial | Canceled disposable trial without invoicing/proration. Created replacement `sub_1UkvyH8c4pFptBOLst5gQp7k` on same customer with no trial parameter; returned `active`, `trial_start: null`, `trial_end: null` | Provider paid replacement verified; TPX reservation/lineage/checkout pending |
+| Actual sandbox payment | Replacement invoice `in_1UkvyH8c4pFptBOLbKUTWw1l` retrieved as `paid`, USD 1,900 cents, test mode, bound to replacement | Provider payment verified; no app membership claimed |
+| Paid upgrade | Replacement Economy → Business with `always_invoice` and `error_if_incomplete`; active, Business Price, no trial. Invoice `in_1Ukvyf8c4pFptBOLMkIKSQBk` retrieved `paid`, USD 2,000 cents, `billing_reason: subscription_update` | Provider paid upgrade verified; TPX native upgrade pending |
+
+Stripe generated event `evt_1UkvxC8c4pFptBOLvJ0ncNP8` for the initial subscription, and `invoice.paid` events `evt_1UkvyJ8c4pFptBOL9ZLUJxdW` (replacement) and `evt_1Ukvyi8c4pFptBOLLOW4SRIm` (upgrade). All were test mode and reported `pending_webhooks: 0`. This is provider event evidence only: endpoint-specific HTTP delivery logs, signed handler acceptance and a workspace reconciliation receipt were not captured. **Verified TPX webhook delivery remains open.** Provider-only metadata intentionally contains no TPX subscriber/workspace binding.
+
+### Exact outstanding blockers
+
+| Requested acceptance | Blocker / next evidence required |
+| --- | --- |
+| Duplicate trial prevention | Needs disposable authenticated TPX identities and actual Checkout/payment fingerprint reconciliation against the durable trial ledger. Stripe alone does not enforce TPX's policy. Do not reset trial claims/history. |
+| TPX paid re-enrollment and plan changes | Needs the disposable original workspace, server-owned Checkout/native operations and reconciled entitlement, not direct provider mutations. |
+| Three-day renewal grace and failed payment recovery | No clock-advance operation was exposed by connected Stripe operation discovery; it returned clock creation only. Payment-method attachment was likewise not exposed, and schedule creation search returned read/update operations only. Need sandbox Dashboard/operator access (or an approved API connection exposing these operations) to drive a paid preceding period, genuinely failed renewal, safe decline method and recovery. No denied provider permission is claimed: the required operations were unavailable in discovery. |
+| Exact 72-hour TPX expiry | Existing application uses server wall time. A future Stripe clock alone cannot prove TPX wall-time expiry. Observe/reconcile actual timestamps at the boundary or agree on a separate provider-bound timing procedure without changing membership policy. |
+| Verified webhook delivery | Need endpoint-specific delivery status plus application receipt/reconciliation for a bound disposable subscriber. Global pending count alone is insufficient. |
+| Content/link preservation and first website + independent funnel | Needs verified activation in the disposable Firebase workspace, baseline record/publication identifiers, owner/isolation checks and existing publishing flows. No publication or lead was created in this run. |
+
+Manual participation remains necessary for the designated Gmail/Google account, password replacement, and sandbox Dashboard actions not exposed by the connector. Neither founder nor existing Economy subscriber records are suitable substitutes.
+
+### Cleanup and retained evidence
+
+Both disposable subscriptions were canceled through Stripe with `invoice_now: false`, `prorate: false`; provider responses confirmed `status: canceled`. No future automatic subscription charge remains on these two objects. Customer, test Visa method, paid test invoices and event history remain as evidence. The clock remains frozen at its original time and reports `deletes_after: 1799457304`. Clock/customer deletion was not exposed by the connector; no deletion is claimed. The owner may remove the exact named disposable clock/customer in the sandbox Dashboard after retaining evidence. Existing subscribers, portal settings, webhook settings, catalog and CD4 resources were not changed.
+
+## Simulated tests and validation
+
+No isolated billing/auth regressions were rerun: LR3A already records 458 passing tests, build and built-output checks, and those do not close provider-backed acceptance. `npm run test:preview` was not run because it combines diagnostic writes and temporary Firebase identities rather than the requested approved-inbox acceptance. No new fixtures or framework were added. This checkpoint changes documentation only; validation is report/diff review and verification of the cited actual provider responses.
+
+## Checkpoint and deployment handoff
+
+This report is a partial evidence checkpoint, not completion of LR3B acceptance or approval to launch. Before pushing, fetch/compare again and preserve newer remote work. Verify the report commit on `origin/preview/multi-tenant-foundation` and its exact Git-based Preview deployment; report that full SHA and deployment status in the completion message. The starting application deployment above is verified; it must not be represented as deployment of this later report commit.
