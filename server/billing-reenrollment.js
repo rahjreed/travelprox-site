@@ -4,7 +4,7 @@ import {HttpError} from './http.js';
 import {billingOrigin,validatePrice,sessionFor} from './billing.js';
 
 export const canReenroll=(grant,record)=>grant?.source==='subscription'&&grant.billingMode==='test'&&
-  !!record?.subscriptionId&&grant.stripeSubscriptionId===record.subscriptionId&&
+  !!record?.subscriptionId&&grant.stripeCustomerId===record.customerId&&grant.stripeSubscriptionId===record.subscriptionId&&
   ['canceled','incomplete_expired'].includes(record.subscriptionStatus)&&!record.syncLease&&
   !['executing','submitted'].includes(record.nativeOperation?.status)&&!record.paymentPending;
 async function context(tx,uid){
@@ -36,6 +36,12 @@ export async function createReenrollment(db,uid,input,{config,stripe,now=Date.no
   if(completed)throw new HttpError(409,'checkout-already-completed');
   const open=sessions.data.filter(s=>s.status==='open');
   if(open.length>1||open.some(s=>s.metadata?.tpx_attempt!==existing?.attempt.id))throw new HttpError(409,'checkout-already-open');
+  if(open.length===1&&input.ui==='hosted'&&['embedded','embedded_page'].includes(open[0].ui_mode)){
+    try{await stripe.checkout.sessions.expire(open[0].id,{}, {idempotencyKey:'tpx-test-reenroll-fallback-'+existing.attempt.id});}
+    catch{const fresh=sessionFor(await stripe.checkout.sessions.retrieve(open[0].id),ctx,existing.attempt,customer.id);if(fresh.status==='complete')throw new HttpError(409,'checkout-already-completed');if(fresh.status!=='expired')throw new HttpError(409,'checkout-fallback-pending');}
+    const fresh=await stripe.checkout.sessions.retrieve(open[0].id);if(fresh.status!=='expired')throw new HttpError(409,'checkout-fallback-pending');
+    return createReenrollment(db,uid,input,{config,stripe,now});
+  }
   const stale=existing?.sessionId&&sessions.data.find(s=>s.id===existing.sessionId)?.status==='expired';
   ctx=await db.runTransaction(async tx=>{
     const latest=await context(tx,uid);allowed(latest);

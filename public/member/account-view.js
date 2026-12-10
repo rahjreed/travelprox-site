@@ -53,7 +53,8 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,refre
   const button=(label,fn,parent=controls,style='account-secondary')=>{const b=el('button',label,parent);b.type='button';b.className=style;b.onclick=()=>fn(b);return b;};
   if(billing.recovery||m.cancellationAt||billing.unavailable){
     if(billing.recovery==='payment')el('p','Update your payment method and review Billing history & invoices for an open invoice. Once payment is confirmed, refresh your membership status. Your saved work is retained.',controls);
-    if(billing.recovery==='returning')el('p','Your previous subscription has ended. Contact support from your existing account for help returning. Your saved work and billing history are retained.',controls);
+    if(billing.reenrollmentAvailable){el('p','Return to your saved workspace at current membership pricing, with payment due now and no additional trial.',controls);const enroll=el('a','Paid re-enrollment',controls);enroll.href='/auth/account/';enroll.className='textlink';}
+    if(billing.recovery==='returning'&&!billing.reenrollmentAvailable)el('p','Your previous subscription has ended. Contact support from your existing account for help returning. Your saved work and billing history are retained.',controls);
     if(billing.recovery==='expired')el('p','Your access period has ended. Refresh to check for a verified renewal, or contact support for help with your existing membership.',controls);
     if(billing.resumeCancellationAvailable){
       el('p','To keep your membership, choose Renew subscription in secure billing before the cancellation date. Review the renewal terms there, then return here to verify the change.',controls);

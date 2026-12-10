@@ -10,7 +10,7 @@ Validation: targeted billing, reconciliation, portal and UI regressions, includi
 
 ## 2. Failed renewal grace
 
-Verified failed renewal payments receive 72 hours from the earliest provider Charge failure timestamp. Eligibility requires the same bound subscription/customer, an open attempted USD subscription-cycle invoice, a positive paid immediately preceding period, complete payment-attempt evidence, and no pending upgrade, pause, fraud or dispute. Trial conversion and initial checkout failures do not qualify. The per-invoice receipt keeps the earliest start and end across retries, duplicate/out-of-order events and manual refreshes. Entitlement expiry is enforced on reads without requiring a timer or another webhook. Successful verified payment restores paid access. Fraud/dispute events are resolved through provider Charge → Invoice Payment → Invoice → subscription bindings and block further grace. Unknown or truncated risk evidence fails closed. Saved publications, leads and reservations remain intact.
+Verified failed renewal payments receive 72 hours from the earliest provider `invoice.payment_failed` event timestamp. Charge creation and event delivery timestamps do not set the deadline. Complete provider event history is required; truncated or unavailable evidence fails closed. Eligibility requires the same bound subscription/customer, an open attempted USD subscription-cycle invoice, a positive paid immediately preceding period, complete payment-attempt evidence, and no pending upgrade, pause, fraud or dispute. Trial conversion and initial checkout failures do not qualify. The per-invoice receipt keeps the earliest start and end across retries, duplicate/out-of-order events and manual refreshes. Entitlement expiry is enforced on reads without requiring a timer or another webhook. Successful verified payment restores paid access. Fraud/dispute events are resolved through provider Charge → Invoice Payment → Invoice → subscription bindings and block further grace. Unknown or truncated risk evidence fails closed. Saved publications, leads and reservations remain intact.
 
 Account displays the grace deadline and existing payment recovery actions. Regression tests cover exact expiry, retry invariance, paid restoration, immutable receipts, initial/trial exclusions, foreign invoices, fraud/disputes, and immediate dispute revocation. Stripe invoice/payment/charge fields were checked against the installed SDK and [Stripe invoice reference](https://docs.stripe.com/api/invoices/object). These are synthetic tests; no live or sandbox billing mutations were performed.
 
@@ -33,3 +33,27 @@ Launch can list retained migrated funnels and privately preview their saved webs
 Every funnel mutation now requires Economy or above, including save, rename, migration, duplication, unpublish and publication priority changes. Read-only migration review remains available. Existing standalone quiz allowances, creator tools and plan pricing are unchanged. Previously published content stays stored and paused under Launch; upgrading restores serving under the existing slot rules. Leads, snapshots, domain claims and account records are retained.
 
 Validation: 49 targeted funnel, publication and integration regressions passed. API checks verify denied draft/path/publication mutations leave all retained records byte-for-byte unchanged. Legacy saved-state reads remain available without migration. The local build and both built-output checks passed. Browser checks against memory-only real handlers verified Launch's three-funnel library, disabled mutation controls, saved website/quiz preview, direct editor gating, and the separate legacy website preview. No browser console errors were reported on the migrated preview. The fixture harness supports `--launch` with or without `--prepared` to reproduce these checks.
+
+## Final policy edge checks
+
+A failed asynchronous payment can have a Charge created days before failure. Grace now uses the earliest provider failure event associated with the bound renewal invoice, while the per-invoice receipt still caps all retries at the original deadline. This requires test-account read access to Events, Invoice Payments, Charges and Invoices; missing permissions cannot grant grace. The asynchronous delay test verifies a full 72-hour interval after failure. Account now links eligible former subscribers directly to paid re-enrollment, and a hosted fallback expires the sole embedded re-enrollment session before creating another zero-trial attempt. The 68 targeted grace, enrollment, portal and UI regressions passed after these refinements.
+
+## Checkpoint and remote verification
+
+Repository: `rahjreed/travelprox-site`. Branch: `preview/multi-tenant-foundation`. Each checkpoint below was fetched/compared before a normal push, then verified with `git ls-remote` against `origin/preview/multi-tenant-foundation`. No force push or production merge was used.
+
+| Checkpoint | Full remote commit |
+| --- | --- |
+| Paid re-enrollment | `c7cff321bad718f0c5de91d5556bade81be9628a` |
+| 72-hour renewal grace | `b42a2ca3ba0a299b5f859f323c3dfa3848ab3471` |
+| Single-trial customer ledger | `df598bf86453dd7356c6b4ef0f4ffaa584c581ed` |
+| Verified payment-method hydration | `fe917b990ebf77ba4953b215b9679d2278d945b3` |
+| Launch retention and private preview | `3fd2491fd10c2060b880525a7aadbf2b3ce74eac` |
+
+## Regression verification
+
+Final full regression run: **458 passed, 0 failed** (`npm test`), including the new asynchronous failure and paid fallback cases. Local `npm run build` passed; both `tests/integration-build.mjs` checks passed. The existing large recorder-chunk build warning remains. Browser validation used isolated in-memory workspaces and handlers, not real subscriber credentials or provider mutations. Provider billing acceptance with real test-account permissions, payment methods, invoice retries and webhook delivery remains a separate sandbox acceptance gate; production launch is still held under LR2.
+
+## Preview deployment verification
+
+Authenticated Vercel reads verified project `prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn`, team `team_4DmeYQFJsRmDgmNg1LLsxfid`, repository and exact Preview branch. The trial, grace, hydration and Launch checkpoints each reported `READY`, with `target: null` (Preview). Launch checkpoint deployment: `dpl_3itBKJANzDMTRMUJK9UnrkD6aCZS`, [Preview build](https://travelprox-jkwv8wczi-roger-reeds-projects.vercel.app). The final edge-check commit will be verified after push and its deployment result reported with the completion record. No production deployment, live billing, DNS or infrastructure changes were made.

@@ -205,3 +205,11 @@ test('historical LR2 trial markers are indexed before a different account can re
  assert.deepEqual(f.db.docs.get(f.path),before);assert.equal(f.stripe.sessionsData.size,0);
  assert.equal(f.db.docs.get('trialPolicy/historicalIndex').complete,true);
 });
+
+test('paid re-enrollment hosted fallback expires the sole embedded checkout before creating another',async()=>{
+ const f=await returningFixture(),opts={config:embeddedConfig,stripe:f.stripe};
+ await createCheckout(f.db,uid,{plan:'first',purpose:'reenroll',ui:'embedded'},opts);
+ const result=await createCheckout(f.db,uid,{plan:'first',purpose:'reenroll',ui:'hosted'},opts);
+ assert.equal(result.ui,'hosted');assert.equal([...f.stripe.sessionsData.values()].filter(s=>s.status==='open').length,1);
+ assert.equal([...f.stripe.sessionsData.values()].filter(s=>s.status==='expired').length,1);assert.equal(f.stripe.lastParams.subscription_data.trial_period_days,undefined);
+});

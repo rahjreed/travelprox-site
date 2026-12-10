@@ -2,8 +2,8 @@ const id=v=>typeof v==='string'?v:v?.id;
 const binding=(invoice,sub)=>invoice?.livemode===false&&id(invoice.customer)===id(sub.customer)&&id(invoice.parent?.subscription_details?.subscription||invoice.subscription)===sub.id;
 export const graceHours=72;
 
-// The first failed Charge timestamp is provider-owned. Retry/event timestamps never
-// restart this clock. Unknown or truncated payment/risk evidence fails closed.
+// The first provider failure event anchors the clock. Delivery and retry events
+// never restart it. Unknown or truncated payment/risk evidence fails closed.
 export async function renewalGraceEvidence(stripe,subscription,record,now){
   const invoice=subscription.latest_invoice;
   if(record.riskBlocked||!['past_due','unpaid'].includes(subscription.status)||subscription.pause_collection||subscription.pending_update||
@@ -30,7 +30,14 @@ export async function renewalGraceEvidence(stripe,subscription,record,now){
   const risk=await stripe.charges.list({customer:record.customerId,limit:100});
   if(risk.has_more||risk.data.some(c=>c.disputed||c.fraud_details?.stripe_report==='fraudulent'||c.fraud_details?.user_report==='fraudulent'||c.outcome?.risk_level==='highest'))return null;
   if(!failed.length)return null;
-  const startsAt=Math.min(...failed);
+  // A Charge can predate an asynchronous failure by days. Use the earliest
+  // provider failure event, not charge creation, delivery time or retry time.
+  if(!Number.isSafeInteger(invoice.created))return null;
+  const events=await stripe.events.list({type:'invoice.payment_failed',created:{gte:invoice.created},limit:100});
+  if(events.has_more)return null;
+  const failures=events.data.filter(e=>e.livemode===false&&e.type==='invoice.payment_failed'&&e.data?.object?.id===invoice.id&&binding(e.data.object,subscription)&&Number.isSafeInteger(e.created)).map(e=>e.created*1000);
+  if(!failures.length)return null;
+  const startsAt=Math.min(...failures);
   if(startsAt<invoice.period_start*1000||startsAt>now)return null;
   return {invoiceId:invoice.id,subscriptionId:subscription.id,startsAt,endsAt:startsAt+graceHours*3600000,priorPaidInvoiceId:prior.id};
 }
