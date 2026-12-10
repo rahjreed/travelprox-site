@@ -50,7 +50,7 @@ export async function indexHistoricalTrials(db){
 }
 export async function paymentFingerprint(stripe,subscription,customerId){
   let method=subscription.default_payment_method;
-  if(typeof method==='string')method=await stripe.paymentMethods.retrieve(method);
+  if(typeof method==='string'||method&&method.livemode===undefined)method=await stripe.paymentMethods.retrieve(typeof method==='string'?method:method.id);
   if(!method)return null;
   if(method.livemode!==false||(typeof method.customer==='string'?method.customer:method.customer?.id)!==customerId)throw new HttpError(409,'trial-payment-binding-mismatch');
   return method.card?.fingerprint||method.us_bank_account?.fingerprint||null;

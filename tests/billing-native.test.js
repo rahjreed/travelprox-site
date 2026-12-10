@@ -149,6 +149,7 @@ for(const status of ['trialing','active'])test(status+' upgrade tolerates realis
   };
   const {quote}=await preview(f,'first');
   f.subscription.latest_invoice.id='in_new_unrelated';f.subscription.default_payment_method={id:'pm_refreshed'};
+  f.stripe.paymentMethods={retrieve:async id=>({id,livemode:false,customer:'cus_fixture',card:{fingerprint:'verified-refreshed-card'}})};
   f.subscription.automatic_tax={enabled:false,status:'unrecognized_location',liability:null};
   const result=await confirm(f,quote);assert.equal(result.operation.status,'confirmed');
   assert.equal(f.subscription.trial_end,trial);assert.equal(f.calls.length,1);
