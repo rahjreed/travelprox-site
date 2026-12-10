@@ -1,3 +1,4 @@
+import {ensureTrialKey,trialClaim,paymentFingerprint} from './billing-trials.js';
 import {renewalGraceEvidence} from './billing-grace.js';
 import {randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
@@ -64,8 +65,11 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
     let access,blocked=false,plan=record.currentPlan||record.attempt.plan;
     try{plan=assertSubscription(subscription,session,ctx,config);access=subscriptionAccess(subscription,record.attempt.purpose==='reenroll'?{...session,metadata:{...session.metadata,tpx_purpose:'reenroll'}}:session);}
     catch(error){if(!['subscription-plan-change-blocked','billing-price-misconfigured'].includes(error.message))throw error;blocked=true;access={active:false,validUntil:null,trialEndsAt:null,subscriptionStatus:subscription.status};}
+    const trialEnrollment=record.attempt.purpose!=='reenroll';
+    if(trialEnrollment)await ensureTrialKey(db);
+    const fingerprint=trialEnrollment?await paymentFingerprint(stripe,subscription,record.customerId):null;
     const graceEvidence=!blocked?await renewalGraceEvidence(stripe,subscription,record,now):null;
-    return await db.runTransaction(async tx=>{
+    const result=await db.runTransaction(async tx=>{
       const latest=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
       if(latest.record?.syncLease?.token!==token||latest.record.syncLease.expiresAt<=Date.now())throw new HttpError(409,'billing-sync-conflict');
       if(latest.record.attempt.id!==record.attempt.id||latest.record.customerId!==record.customerId||latest.record.sessionId&&latest.record.sessionId!==session.id)throw new HttpError(409,'subscription-binding-mismatch');
@@ -74,6 +78,9 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const savedGrace=gracePath?await tx.get(gracePath):null;
       const paymentGrace=graceEvidence?{...graceEvidence,startsAt:Math.min(savedGrace?.startsAt??Infinity,graceEvidence.startsAt),endsAt:Math.min(savedGrace?.endsAt??Infinity,graceEvidence.endsAt)}:null;
       if(paymentGrace&&paymentGrace.endsAt>now&&!subscription.pending_update){access={...access,active:true,validUntil:new Date(paymentGrace.endsAt).toISOString()};}
+      const trial=trialEnrollment?await trialClaim(tx,latest,latest.record,{consume:true,fingerprint}):null;
+      const trialDenied=subscription.status==='trialing'&&trial&&!trial.eligible;
+      if(trialDenied)access={...access,active:false,validUntil:null};
       const protectedNow=protectedGrant(latest.grant,latest.record),owned=managed(latest.grant,latest.record),at=new Date().toISOString();
       // A pending upgrade must never grant the higher limits before payment. Keep only the
       // already-paid access window while Stripe still reports an active pending update.
@@ -81,7 +88,8 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const native=latest.record.nativeOperation;
       const trialChanged=native?.trialEnd*1000>now&&native.targetPrice===item?.price?.id&&(subscription.trial_end!==native.trialEnd||subscription.status!=='trialing');
       const hold=owned&&!blocked&&!access.active&&subscription.status==='active'&&!!subscription.pending_update&&latest.grant.status==='active'&&Date.parse(latest.grant.validUntil)>Date.now();
-      let outcome=protectedNow?'protected':blocked||trialChanged?'plan-review-required':hold?'payment-pending':access.active?'active':'inactive';
+      let outcome=protectedNow?'protected':trialDenied?'trial-ineligible':blocked||trialChanged?'plan-review-required':hold?'payment-pending':access.active?'active':'inactive';
+      if(!protectedNow)trial?.writes();
       if(!protectedNow&&!hold&&!trialChanged&&(access.active||owned)){
         const grant={status:access.active?'active':'inactive',source:'subscription',plan:access.active?plan:latest.grant.plan||record.attempt.plan,lifetime:false,billingMode:'test',stripeCustomerId:record.customerId,stripeSubscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,trialEndsAt:access.trialEndsAt,validUntil:access.active?access.validUntil:latest.grant.status==='inactive'?latest.grant.validUntil:at};
         if(Object.entries(grant).some(([key,value])=>latest.grant[key]!==value)){
@@ -92,7 +100,7 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       }
       const upgrade=config.nativeEnabled&&owned&&!protectedNow&&!hold&&!trialChanged&&access.active&&catalog[plan].monthlyCents>catalog[latest.grant.plan].monthlyCents?{id:randomUUID(),from:latest.grant.plan,to:plan,at}:latest.record.upgradeReceipt||null;
       if(gracePath)tx.set(gracePath,paymentGrace);
-      tx.set(latest.path+'/billing/test',{...latest.record,paymentGrace,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
+      tx.set(latest.path+'/billing/test',{...latest.record,trialDenied:!!trialDenied,paymentGrace,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
       if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
       if(!expectedUpgrade||!owned||protectedNow||subscription.id!==expectedUpgrade.subscriptionId)return {outcome};
       const targetPrice=expectedUpgrade.targetPrice;
@@ -106,6 +114,8 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const status=confirmed?'confirmed':paymentPending?'pending-payment':priceMatches&&trialMatches&&subscription.status==='active'&&!blocked?'processing':'failed';
       return {outcome,upgrade:{status,paymentUrl:payable?invoice.hosted_invoice_url:null}};
     });
+    if(result.outcome==='trial-ineligible'&&subscription.status==='trialing')await stripe.subscriptions.cancel(subscription.id,{invoice_now:false,prorate:false},{idempotencyKey:'tpx-test-duplicate-trial-'+record.attempt.id});
+    return result;
   }catch(error){
     if(error.statusCode===403)throw new HttpError(503,'stripe-read-permission-required');
     throw error;

@@ -40,6 +40,6 @@ export const createHandler=({identity=authenticate,connect=database,configuratio
     const sync=await reconcileMembership(db,user.uid,{config,stripe}),account=await accountSummary(db,user.uid),activation=await claimActivation(db,user.uid);
     return {sync:sync.outcome,account,activation};
   }
-  return req.method==='GET'?billingSummary(db,user.uid,{config,stripe}):createCheckout(db,user.uid,input,{config,stripe});
+  return req.method==='GET'?billingSummary(db,user.uid,{config,stripe}):createCheckout(db,user.uid,input,{config,stripe,identity:user});
 });
 export default createHandler();

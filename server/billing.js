@@ -1,6 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {catalog,requireWorkspace} from './accounts.js';
 import {HttpError} from './http.js';
+import {ensureTrialKey,indexHistoricalTrials,trialClaim} from './billing-trials.js';
 import {canReenroll,createReenrollment} from './billing-reenrollment.js';
 import {recoveryState} from './billing-recovery.js';
 
@@ -45,10 +46,14 @@ function checkoutResult(session,config,reused){
   return {url:checkoutUrl(session),mode:'test',ui:'hosted',reused};
 }
 async function remember(db,uid,attempt,customerId,session){
+  if(session.status==='complete')await ensureTrialKey(db);
   return db.runTransaction(async tx=>{
     const ctx=await context(tx,uid);eligible(ctx);const current=await tx.get(ctx.path);
     if(current?.attempt?.id!==attempt.id||current.customerId!==customerId)throw new HttpError(409,'checkout-state-conflict');
     const complete=current.status==='complete'||session.status==='complete';
+    const claim=complete?await trialClaim(tx,ctx,current,{consume:true}):null;
+    if(claim&&!claim.eligible)throw new HttpError(409,'trial-already-used');
+    claim?.writes();
     tx.set(ctx.path,{...current,status:complete?'complete':session.status,sessionId:session.id,sessionExpiresAt:session.expires_at||null,trialUsed:current.trialUsed===true||complete,updatedAt:new Date().toISOString()});
   });
 }
@@ -61,7 +66,7 @@ export async function billingSummary(db,uid,{config=billingConfig(),stripe}={}){
   const reenroll=canReenroll(ctx.grant,record)||record?.attempt?.purpose==='reenroll'&&!record.subscriptionId;
   return {purpose:reenroll?'reenroll':'trial',mode:'test',configured:config.configured,eligible:reenroll||!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),recovery:recoveryState(ctx.grant,record),embeddedAvailable:config.embeddedEnabled===true,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
 }
-export async function createCheckout(db,uid,input,{config=billingConfig(),stripe,now=Date.now()}={}){
+export async function createCheckout(db,uid,input,{config=billingConfig(),stripe,now=Date.now(),identity}={}){
   if(input?.purpose==='reenroll')return createReenrollment(db,uid,input,{config,stripe,now});
   if(!input||Object.keys(input).some(key=>!['plan','ui'].includes(key))||!Object.hasOwn(billingPlans,input.plan)||input.ui!==undefined&&!['hosted','embedded'].includes(input.ui))throw new HttpError(400,'invalid-billing-plan');
   if(input.ui==='embedded'&&!config.embeddedEnabled)throw new HttpError(503,'embedded-checkout-not-configured');
@@ -96,6 +101,7 @@ export async function createCheckout(db,uid,input,{config=billingConfig(),stripe
     }
     if(previous.status!=='expired')throw new HttpError(409,'billing-record-requires-review');
   }
+  await indexHistoricalTrials(db);
   const reserved=await db.runTransaction(async tx=>{
     const currentCtx=await context(tx,uid);eligible(currentCtx);const current=await tx.get(currentCtx.path);
     if(current?.trialUsed||current?.status==='complete')throw new HttpError(409,'checkout-already-completed');
@@ -106,6 +112,8 @@ export async function createCheckout(db,uid,input,{config=billingConfig(),stripe
       return {ctx:currentCtx,record:current};
     }
   const next={customerId:current?.customerId||null,attempt:{id:randomUUID(),plan:input.plan,priceId:config.prices[input.plan],startedAt:now,ui:input.ui||'hosted'},status:'preparing',sessionId:null,trialUsed:false};
+    const claim=await trialClaim(tx,currentCtx,next,{identity});if(!claim.eligible)throw new HttpError(409,'trial-already-used');
+    next.attempt.trialClaims=claim.hashes;next.attempt.trialPolicyVersion=1;claim.writes();
     tx.set(currentCtx.path,next);return {ctx:currentCtx,record:next};
   });
   ctx=reserved.ctx;record=reserved.record;

@@ -8,7 +8,7 @@ import {HttpError} from '../server/http.js';
 
 class MemoryStore{
   docs=new Map();queue=Promise.resolve();
-  async runTransaction(fn){const previous=this.queue;let release;this.queue=new Promise(resolve=>{release=resolve;});await previous;const docs=structuredClone(this.docs);let writing=false;try{const result=await fn({get:async path=>{assert.equal(writing,false);return structuredClone(docs.get(path)||null);},set:(path,value)=>{writing=true;docs.set(path,structuredClone(value));}});this.docs=docs;return result;}finally{release();}}
+  async runTransaction(fn){const previous=this.queue;let release;this.queue=new Promise(resolve=>{release=resolve;});await previous;const docs=structuredClone(this.docs);let writing=false;try{const result=await fn({list:async(collection,{limit=50,after=''}={})=>[...docs].filter(([p])=>p.startsWith(collection+'/')&&p.split('/').length===collection.split('/').length+1&&p.split('/').at(-1)>after).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([p,data])=>({id:p.split('/').at(-1),data:structuredClone(data)})),get:async path=>{assert.equal(writing,false);return structuredClone(docs.get(path)||null);},set:(path,value)=>{writing=true;docs.set(path,structuredClone(value));}});this.docs=docs;return result;}finally{release();}}
 }
 const env={VERCEL_ENV:'preview',TPX_STRIPE_TEST_CHECKOUT:'true',STRIPE_TEST_ACCOUNT_ID:'acct_1UeuTd8c4pFptBOL',STRIPE_TEST_SECRET_KEY:'rk_test_unitFixtureNotACredential',...Object.fromEntries(Object.keys(plans).map(id=>['STRIPE_TEST_PRICE_'+id.toUpperCase(),'price_'+id]))};
 const config=billingConfig(env),uid='billing-alice';
@@ -173,4 +173,35 @@ test('paid re-enrollment blocks live subscriptions, unpaid invoices, foreign cus
   for(const alter of [f=>f.stripe.subscriptionData.push({id:'sub_other',status:'active'}),f=>f.stripe.invoices.list=async()=>({data:[{status:'open'}],has_more:false}),f=>f.stripe.customersData.get(f.db.docs.get(f.path).customerId).metadata.tpx_workspace='foreign',f=>f.db.docs.set(f.grant,{source:'complimentary',lifetime:true,status:'active'})]){
     const f=await returningFixture();alter(f);await assert.rejects(()=>createCheckout(f.db,uid,{plan:'first',purpose:'reenroll'},{config:{...config,syncEnabled:true},stripe:f.stripe}));assert.equal(f.stripe.sessionsData.size,1);
   }
+});
+
+test('verified email aliases across accounts share one trial reservation without storing raw identifiers',async()=>{
+ const f=await fixture();f.db.docs.get('users/'+uid).email='Owner.Name+one@gmail.com';
+ await provisionIndividual(f.db,{uid:'trial-bob',email:'ownername+two@googlemail.com',name:'Bob'});
+ const options={config,stripe:f.stripe};const results=await Promise.allSettled([createCheckout(f.db,uid,{plan:'launch'},options),createCheckout(f.db,'trial-bob',{plan:'launch'},options)]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(results.find(r=>r.status==='rejected').reason.message,'trial-already-used');assert.equal(f.stripe.sessionsData.size,1);
+ const registry=[...f.db.docs].filter(([key])=>key.startsWith('trialClaims/'));assert.ok(registry.length>=2);
+ assert.equal(JSON.stringify(registry).includes('gmail.com'),false);assert.equal(JSON.stringify(registry).includes('Owner.Name'),false);
+});
+test('different verified customers can enroll concurrently without a network-based denial',async()=>{
+ const f=await fixture();await provisionIndividual(f.db,{uid:'trial-bob',email:'independent@example.invalid',name:'Bob'});
+ await Promise.all([uid,'trial-bob'].map(id=>createCheckout(f.db,id,{plan:'launch'},{config,stripe:f.stripe})));
+ assert.equal(f.stripe.sessionsData.size,2);
+});
+test('consumed cross-account email claims and history survive future checkout attempts',async()=>{
+ const f=await fixture();await createCheckout(f.db,uid,{plan:'launch'},{config,stripe:f.stripe});
+ f.stripe.sessionsData.get(f.db.docs.get(f.path).sessionId).status='complete';await billingSummary(f.db,uid,{config,stripe:f.stripe});
+ const history=[...f.db.docs].filter(([key])=>key.startsWith('trialHistory/'));assert.equal(history.length,1);
+ await provisionIndividual(f.db,{uid:'trial-return',email:'BILLING@example.invalid',name:'Return'});
+ await rejectCode(()=>createCheckout(f.db,'trial-return',{plan:'launch'},{config,stripe:f.stripe}),'trial-already-used');
+ assert.deepEqual([...f.db.docs].filter(([key])=>key.startsWith('trialHistory/')),history);assert.equal(f.stripe.sessionsData.size,1);
+});
+
+test('historical LR2 trial markers are indexed before a different account can reserve the same customer trial',async()=>{
+ const f=await fixture();f.db.docs.set(f.path,{customerId:'cus_historical',trialUsed:true,status:'complete',attempt:{id:'historical-attempt',plan:'economy'}});
+ await provisionIndividual(f.db,{uid:'new-after-lr2',email:'billing@example.invalid',name:'New'});
+ const before=structuredClone(f.db.docs.get(f.path));
+ await rejectCode(()=>createCheckout(f.db,'new-after-lr2',{plan:'launch'},{config,stripe:f.stripe}),'trial-already-used');
+ assert.deepEqual(f.db.docs.get(f.path),before);assert.equal(f.stripe.sessionsData.size,0);
+ assert.equal(f.db.docs.get('trialPolicy/historicalIndex').complete,true);
 });

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
-import {accountSummary} from '../server/accounts.js';
+import {provisionIndividual,accountSummary} from '../server/accounts.js';
 import {publishAsset,saveMemberState} from '../server/member.js';
 import {readPublication} from '../server/public-marketing.js';
 import {processStripeEvent,reconcileMembership,claimActivation,subscriptionAccess} from '../server/billing-sync.js';
@@ -124,4 +124,21 @@ test('replacement subscription activates only after payment and rejects old subs
  const event=f.makeEvent('evt_oldsubscription');event.data.object.id='sub_old';
  await assert.rejects(()=>processStripeEvent(f.db,event,f),/subscription-binding-mismatch/);
  assert.equal((await accountSummary(f.db,uid)).entitlements.active,true);
+});
+
+test('a verified reused payment fingerprint denies and cancels a second trial but preserves paid access and history',async()=>{
+ const f=await fixture();f.subscription.default_payment_method={id:'pm_one',livemode:false,customer:'cus_fixture',card:{fingerprint:'same-provider-card'}};
+ await reconcileMembership(f.db,uid,f);const historical=structuredClone([...f.db.docs].filter(([p])=>p.startsWith('trialHistory/')));
+ await provisionIndividual(f.db,{uid:'second-trial',email:'other@example.invalid',name:'Other'});
+ const secondUser=f.db.docs.get('users/second-trial'),secondPath='workspaces/'+secondUser.personalWorkspaceId;
+ const record=structuredClone(f.db.docs.get(f.path+'/billing/test'));record.attempt={id:'second-attempt',plan:'economy',priceId:'price_economy'};record.subscriptionId=null;record.customerId='cus_second';record.sessionId='cs_test_second';
+ f.db.docs.set(secondPath+'/billing/test',record);
+ Object.assign(f.session,{id:'cs_test_second',customer:'cus_second',subscription:'sub_second',client_reference_id:'second-trial',metadata:{...f.session.metadata,tpx_workspace:secondUser.personalWorkspaceId,tpx_attempt:'second-attempt'}});
+ Object.assign(f.subscription,{id:'sub_second',customer:'cus_second',metadata:f.session.metadata});f.subscription.default_payment_method.customer='cus_second';
+ Object.assign(f.subscription.latest_invoice,{customer:'cus_second',parent:{subscription_details:{subscription:'sub_second'}}});
+ f.stripe.customers.retrieve=async()=>({id:'cus_second',livemode:false,metadata:{tpx_app:'travel-pro-x',tpx_workspace:secondUser.personalWorkspaceId}});
+ let cancels=0;f.stripe.subscriptions.cancel=async(id,params)=>{assert.equal(id,'sub_second');assert.equal(params.invoice_now,false);cancels++;};
+ assert.equal((await reconcileMembership(f.db,'second-trial',f)).outcome,'trial-ineligible');assert.equal(cancels,1);assert.equal((await accountSummary(f.db,'second-trial')).entitlements.active,false);
+ assert.deepEqual([...f.db.docs].filter(([p])=>p.startsWith('trialHistory/')),historical);
+ f.subscription.status='active';assert.equal((await reconcileMembership(f.db,'second-trial',f)).outcome,'active');assert.equal((await accountSummary(f.db,'second-trial')).entitlements.active,true);
 });
