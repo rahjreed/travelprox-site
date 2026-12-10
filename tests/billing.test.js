@@ -147,3 +147,30 @@ test('consumed trials fail before provider calls even when local grants are pend
   await rejectCode(()=>createCheckout(f.db,uid,{plan:'first'},{config,stripe:f.stripe}),'checkout-already-completed');
   assert.deepEqual(f.db.docs.get(f.path),old);
 });
+
+async function returningFixture(){
+  const f=await fixture();await createCheckout(f.db,uid,{plan:'economy'},{config,stripe:f.stripe});
+  const record=f.db.docs.get(f.path);f.stripe.sessionsData.get(record.sessionId).status='complete';
+  Object.assign(record,{status:'complete',trialUsed:true,subscriptionId:'sub_old',subscriptionStatus:'canceled'});
+  f.db.docs.set(f.grant,{source:'subscription',status:'inactive',plan:'economy',billingMode:'test',stripeSubscriptionId:'sub_old',stripeCustomerId:record.customerId});
+  f.stripe.subscriptionData=[{id:'sub_old',status:'canceled'}];f.stripe.invoices={list:async()=>({data:[],has_more:false})};
+  return f;
+}
+test('paid re-enrollment reuses the customer, preserves lineage and creates one checkout under concurrency',async()=>{
+  const f=await returningFixture(),opts={config:{...config,syncEnabled:true},stripe:f.stripe};
+  const before=structuredClone(f.db.docs.get(f.grant));
+  assert.equal((await billingSummary(f.db,uid,opts)).purpose,'reenroll');
+  const run=()=>createCheckout(f.db,uid,{plan:'first',purpose:'reenroll'},opts);
+  const results=await Promise.all(Array.from({length:5},run));
+  assert.equal(new Set(results.map(r=>r.url)).size,1);assert.equal(f.stripe.customersData.size,1);assert.equal(f.stripe.sessionsData.size,2);
+  assert.equal(f.stripe.lastParams.subscription_data.trial_period_days,undefined);assert.equal(f.stripe.lastParams.line_items[0].price,config.prices.first);
+  assert.equal(f.db.docs.get(f.path).previousSubscriptionId,'sub_old');assert.equal(f.db.docs.get(f.path).trialUsed,true);
+  assert.deepEqual(f.db.docs.get(f.grant),before);assert.equal([...f.db.docs.keys()].filter(p=>p.includes('/billing/test/history/')).length,1);
+  const record=f.db.docs.get(f.path);f.stripe.sessionsData.get(record.sessionId).status='complete';
+  await rejectCode(run,'checkout-already-completed');assert.equal(f.stripe.sessionsData.size,2);
+});
+test('paid re-enrollment blocks live subscriptions, unpaid invoices, foreign customers and protected grants',async()=>{
+  for(const alter of [f=>f.stripe.subscriptionData.push({id:'sub_other',status:'active'}),f=>f.stripe.invoices.list=async()=>({data:[{status:'open'}],has_more:false}),f=>f.stripe.customersData.get(f.db.docs.get(f.path).customerId).metadata.tpx_workspace='foreign',f=>f.db.docs.set(f.grant,{source:'complimentary',lifetime:true,status:'active'})]){
+    const f=await returningFixture();alter(f);await assert.rejects(()=>createCheckout(f.db,uid,{plan:'first',purpose:'reenroll'},{config:{...config,syncEnabled:true},stripe:f.stripe}));assert.equal(f.stripe.sessionsData.size,1);
+  }
+});

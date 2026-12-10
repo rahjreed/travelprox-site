@@ -113,3 +113,15 @@ test('signed sandbox payment events gate serving without removing subscriber pub
   assert.deepEqual(await readPublication(f.db,id),original);
   assert.equal(url,'/p/?id='+id);
 });
+
+test('replacement subscription activates only after payment and rejects old subscription events',async()=>{
+ const f=await fixture();await reconcileMembership(f.db,uid,f);
+ const row=f.db.docs.get(f.path+'/billing/test');Object.assign(row,{previousSubscriptionId:'sub_old',subscriptionId:null,attempt:{...row.attempt,purpose:'reenroll'}});
+ const grant=f.db.docs.get(f.path+'/entitlements/current');Object.assign(grant,{stripeSubscriptionId:'sub_old',status:'inactive'});
+ assert.equal((await reconcileMembership(f.db,uid,f)).outcome,'inactive');
+ f.subscription.status='active';assert.equal((await reconcileMembership(f.db,uid,f)).outcome,'active');
+ assert.equal(f.db.docs.get(f.path+'/entitlements/current').stripeSubscriptionId,'sub_fixture');
+ const event=f.makeEvent('evt_oldsubscription');event.data.object.id='sub_old';
+ await assert.rejects(()=>processStripeEvent(f.db,event,f),/subscription-binding-mismatch/);
+ assert.equal((await accountSummary(f.db,uid)).entitlements.active,true);
+});

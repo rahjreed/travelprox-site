@@ -6,7 +6,7 @@ import {catalog} from './accounts.js';
 
 export const webhookEvents=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed'];
 const objectId=value=>typeof value==='string'?value:value?.id;
-export const managed=(grant,record)=>!!record&&grant?.source==='subscription'&&grant.billingMode==='test'&&grant.stripeSubscriptionId===record.subscriptionId&&grant.plan===(record.currentPlan||record.attempt.plan);
+export const managed=(grant,record)=>!!record&&grant?.source==='subscription'&&grant.billingMode==='test'&&(grant.stripeSubscriptionId===record.subscriptionId||!record.subscriptionId&&record.attempt?.purpose==='reenroll'&&grant.stripeSubscriptionId===record.previousSubscriptionId)&&grant.plan===(record.currentPlan||record.attempt.plan);
 const protectedGrant=(grant,record)=>!(grant?.source==='none'&&grant.status==='pending')&&!managed(grant,record);
 const receiptPath=id=>'stripeTestEvents/'+id;
 export async function lookup(tx,uid){
@@ -26,7 +26,7 @@ export function assertSubscription(subscription,session,ctx,config){
 export function subscriptionAccess(subscription,session,now=Date.now()){
   const item=subscription.items.data[0],periodEnd=item.current_period_end||subscription.current_period_end;
   const invoice=subscription.latest_invoice,paid=invoice&&typeof invoice==='object'&&invoice.livemode===false&&invoice.status==='paid'&&invoice.currency==='usd'&&objectId(invoice.customer)===objectId(subscription.customer)&&objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription)===subscription.id&&invoice.lines?.data?.some(line=>line.amount>=0&&objectId(line.pricing?.price_details?.price||line.price)===item.price.id);
-  const trial=subscription.status==='trialing'&&Number.isSafeInteger(subscription.trial_start)&&subscription.trial_start*1000<=now+60000&&Number.isSafeInteger(subscription.trial_end)&&subscription.trial_end>subscription.trial_start&&subscription.trial_end-subscription.trial_start<=7*86400+60&&['paid','no_payment_required'].includes(session.payment_status);
+  const trial=session.metadata?.tpx_purpose!=='reenroll'&&subscription.status==='trialing'&&Number.isSafeInteger(subscription.trial_start)&&subscription.trial_start*1000<=now+60000&&Number.isSafeInteger(subscription.trial_end)&&subscription.trial_end>subscription.trial_start&&subscription.trial_end-subscription.trial_start<=7*86400+60&&['paid','no_payment_required'].includes(session.payment_status);
   const periodLimit=trial?Math.min(periodEnd,subscription.trial_end):periodEnd,end=Number.isSafeInteger(subscription.cancel_at)&&subscription.cancel_at>0?Math.min(periodLimit,subscription.cancel_at):periodLimit;
   const active=!subscription.pause_collection&&(trial||subscription.status==='active'&&paid)&&Number.isSafeInteger(end)&&end*1000>now&&end*1000<=now+40*86400000;
   return {active,validUntil:active?new Date(end*1000).toISOString():null,trialEndsAt:Number.isSafeInteger(subscription.trial_end)?new Date(subscription.trial_end*1000).toISOString():null,subscriptionStatus:subscription.status};
@@ -60,7 +60,7 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
     const subscription=await stripe.subscriptions.retrieve(objectId(session.subscription),{expand:['items.data.price.product']});
     if(subscription.status==='active'&&typeof subscription.latest_invoice==='string')subscription.latest_invoice=await stripe.invoices.retrieve(subscription.latest_invoice);
     let access,blocked=false,plan=record.currentPlan||record.attempt.plan;
-    try{plan=assertSubscription(subscription,session,ctx,config);access=subscriptionAccess(subscription,session);}
+    try{plan=assertSubscription(subscription,session,ctx,config);access=subscriptionAccess(subscription,record.attempt.purpose==='reenroll'?{...session,metadata:{...session.metadata,tpx_purpose:'reenroll'}}:session);}
     catch(error){if(!['subscription-plan-change-blocked','billing-price-misconfigured'].includes(error.message))throw error;blocked=true;access={active:false,validUntil:null,trialEndsAt:null,subscriptionStatus:subscription.status};}
     return await db.runTransaction(async tx=>{
       const latest=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;

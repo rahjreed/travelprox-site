@@ -1,6 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {catalog,requireWorkspace} from './accounts.js';
 import {HttpError} from './http.js';
+import {canReenroll,createReenrollment} from './billing-reenrollment.js';
 import {recoveryState} from './billing-recovery.js';
 
 export const billingPlans=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,plan])=>[id,{id,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[id],monthlyCents:plan.monthlyCents,trialDays:7}])));
@@ -57,9 +58,11 @@ export async function billingSummary(db,uid,{config=billingConfig(),stripe}={}){
     const session=sessionFor(await stripe.checkout.sessions.retrieve(record.sessionId),ctx,record.attempt,record.customerId);
     await remember(db,uid,record.attempt,record.customerId,session);record={...record,status:session.status,trialUsed:record.trialUsed||session.status==='complete'};
   }
-  return {mode:'test',configured:config.configured,eligible:!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),recovery:recoveryState(ctx.grant,record),embeddedAvailable:config.embeddedEnabled===true,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
+  const reenroll=canReenroll(ctx.grant,record)||record?.attempt?.purpose==='reenroll'&&!record.subscriptionId;
+  return {purpose:reenroll?'reenroll':'trial',mode:'test',configured:config.configured,eligible:reenroll||!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),recovery:recoveryState(ctx.grant,record),embeddedAvailable:config.embeddedEnabled===true,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
 }
 export async function createCheckout(db,uid,input,{config=billingConfig(),stripe,now=Date.now()}={}){
+  if(input?.purpose==='reenroll')return createReenrollment(db,uid,input,{config,stripe,now});
   if(!input||Object.keys(input).some(key=>!['plan','ui'].includes(key))||!Object.hasOwn(billingPlans,input.plan)||input.ui!==undefined&&!['hosted','embedded'].includes(input.ui))throw new HttpError(400,'invalid-billing-plan');
   if(input.ui==='embedded'&&!config.embeddedEnabled)throw new HttpError(503,'embedded-checkout-not-configured');
   // Check membership before making external requests.
