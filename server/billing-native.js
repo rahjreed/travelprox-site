@@ -60,8 +60,18 @@ async function previewMoney(stripe,quote){
     proration_behavior:prorate?'always_invoice':'none',
     ...(prorate?{proration_date:quote.prorationDate}:{})
   };
+  let request={customer:quote.customerId,subscription:quote.subscriptionId,subscription_details:details,...(trialUpgrade?{preview_mode:'recurring'}:{})};
+  if(quote.kind==='cancel'&&quote.originalScheduleId){
+    // Stripe rejects subscription cancellation previews while a schedule owns
+    // cancellation. Preview its equivalent period-end stop without releasing
+    // or changing the real schedule before the subscriber confirms.
+    const schedule=await stripe.subscriptionSchedules.retrieve(quote.originalScheduleId);
+    const start=schedule.current_phase?.start_date;
+    if(schedule.livemode!==false||id(schedule.subscription)!==quote.subscriptionId||id(schedule.customer)!==quote.customerId||!Number.isSafeInteger(start)||start>=quote.effectiveAt)throw new HttpError(409,'subscription-binding-mismatch');
+    request={customer:quote.customerId,schedule:quote.originalScheduleId,schedule_details:{end_behavior:'cancel',proration_behavior:'none',phases:[{start_date:start,end_date:quote.effectiveAt,items:[{price:quote.currentPrice,quantity:1}],proration_behavior:'none',...(quote.trialEnd?{trial_end:quote.trialEnd}:{})}]}};
+  }
   try{
-    const invoice=await stripe.invoices.createPreview({customer:quote.customerId,subscription:quote.subscriptionId,subscription_details:details,...(trialUpgrade?{preview_mode:'recurring'}:{})});
+    const invoice=await stripe.invoices.createPreview(request);
     if(id(invoice.customer)!==quote.customerId)throw new HttpError(409,'invoice-binding-mismatch');
     const money=invoiceMoney(invoice);
     if(trialUpgrade&&!money.lines.some(line=>line.price===quote.targetPrice&&line.start===quote.trialEnd&&line.amount>0))throw new HttpError(409,'invoice-preview-requires-portal');

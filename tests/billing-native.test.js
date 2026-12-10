@@ -30,6 +30,17 @@ async function nativeFixture(){
     return structuredClone(f.subscription);
   });
   f.stripe.subscriptionSchedules={create:(params,options)=>once('schedule-create',params,options,()=>{const value={id:'sub_sched_'+(++count),customer:'cus_fixture',subscription:'sub_fixture',livemode:false,current_phase:{start_date:item.current_period_start,end_date:item.current_period_end},phases:[]};schedules.set(value.id,value);f.subscription.schedule=value.id;return value;}),update:(id,params,options)=>once('schedule-update',params,options,()=>{const value={...schedules.get(id),...params};schedules.set(id,value);return value;}),retrieve:async id=>structuredClone(schedules.get(id)),release:(id,params,options)=>once('schedule-release',params,options,()=>{const value=schedules.get(id);f.subscription.schedule=null;return {...value,status:'released'};})};
+  const subscriptionPreview=f.stripe.invoices.createPreview;
+  f.stripe.invoices.createPreview=async params=>{
+    if(params.subscription_details?.cancel_at_period_end&&f.subscription.schedule)throw Error('Schedule owns cancellation behavior');
+    if(params.schedule){
+      f.schedulePreview=structuredClone(params);
+      assert.equal(params.subscription,undefined);assert.equal(params.subscription_details,undefined);
+      assert.equal(params.schedule,f.subscription.schedule);
+      throw Object.assign(Error('No upcoming invoice'),{code:'invoice_upcoming_none'});
+    }
+    return subscriptionPreview(params);
+  };
   return Object.assign(f,{calls,keys,schedules});
 }
 
@@ -322,7 +333,20 @@ test('period-end cancellation has no proration and retains current access',async
   const f=await nativeFixture(),{quote}=await previewNativeChange(f.db,uid,{action:'native-preview',kind:'cancel'},f);assert.equal(quote.dueNow,0);assert.equal(quote.prorationCredit,0);await confirm(f,quote);assert.equal(f.calls.at(-1).params.cancel_at_period_end,true);assert.equal(f.calls.at(-1).params.proration_behavior,'none');assert.equal((await accountSummary(f.db,uid)).entitlements.active,true);
 });
 test('cancellation explicitly replaces an existing scheduled downgrade',async()=>{
-  const f=await nativeFixture();f.setPlan('first');await reconcileMembership(f.db,uid,f);await confirm(f,(await preview(f,'economy')).quote);const {quote}=await previewNativeChange(f.db,uid,{action:'native-preview',kind:'cancel'},f);assert.equal(quote.replacesScheduledChange,true);await confirm(f,quote);assert.equal(f.subscription.schedule,null);assert.equal(f.subscription.cancel_at_period_end,true);
+  const f=await nativeFixture();f.setPlan('first');await reconcileMembership(f.db,uid,f);await confirm(f,(await preview(f,'economy')).quote);
+  const originalSchedule=f.subscription.schedule,before=structuredClone(f.schedules.get(originalSchedule)),callsBefore=f.calls.length;
+  const {quote}=await previewNativeChange(f.db,uid,{action:'native-preview',kind:'cancel'},f);
+  assert.equal(quote.replacesScheduledChange,true);assert.equal(quote.dueNow,0);
+  assert.equal(f.subscription.schedule,originalSchedule);assert.deepEqual(f.schedules.get(originalSchedule),before);assert.equal(f.calls.length,callsBefore);
+  const details=f.schedulePreview.schedule_details;assert.equal(details.end_behavior,'cancel');assert.equal(details.proration_behavior,'none');assert.equal(details.phases.length,1);assert.equal(details.phases[0].end_date,f.subscription.trial_end);assert.equal(details.phases[0].trial_end,f.subscription.trial_end);assert.equal(details.phases[0].items[0].price,'price_first');
+  await confirm(f,quote);assert.equal(f.subscription.schedule,null);assert.equal(f.subscription.cancel_at_period_end,true);
+});
+
+test('scheduled cancellation preview rejects a foreign schedule without mutation',async()=>{
+  const f=await nativeFixture();f.setPlan('first');await reconcileMembership(f.db,uid,f);await confirm(f,(await preview(f,'economy')).quote);
+  const original=f.stripe.subscriptionSchedules.retrieve;let reads=0;
+  f.stripe.subscriptionSchedules.retrieve=async key=>{const value=await original(key);if(++reads===2)value.customer='cus_foreign';return value;};
+  const before=f.calls.length;await rejectCode(()=>previewNativeChange(f.db,uid,{action:'native-preview',kind:'cancel'},f),'subscription-binding-mismatch');assert.equal(f.calls.length,before);assert.ok(f.subscription.schedule);
 });
 test('lifetime complimentary membership and platform roles block native financial operations',async()=>{
   const f=await nativeFixture(),{quote}=await preview(f),grant={source:'complimentary',plan:'first',status:'active',lifetime:true,validUntil:null};f.db.docs.set(f.path+'/entitlements/current',grant);f.db.docs.set('platformAdmins/'+uid,{active:true,role:'super-admin'});await rejectCode(()=>confirm(f,quote),'native-membership-protected');assert.equal(f.calls.length,0);assert.deepEqual(f.db.docs.get(f.path+'/entitlements/current'),grant);assert.equal((await accountSummary(f.db,uid)).superAdmin,true);
