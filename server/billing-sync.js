@@ -1,10 +1,11 @@
+import {renewalGraceEvidence} from './billing-grace.js';
 import {randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
 import {requireWorkspace} from './accounts.js';
 import {sessionFor,validatePrice} from './billing.js';
 import {catalog} from './accounts.js';
 
-export const webhookEvents=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed'];
+export const webhookEvents=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed','charge.dispute.created','charge.dispute.updated','radar.early_fraud_warning.created'];
 const objectId=value=>typeof value==='string'?value:value?.id;
 export const managed=(grant,record)=>!!record&&grant?.source==='subscription'&&grant.billingMode==='test'&&(grant.stripeSubscriptionId===record.subscriptionId||!record.subscriptionId&&record.attempt?.purpose==='reenroll'&&grant.stripeSubscriptionId===record.previousSubscriptionId)&&grant.plan===(record.currentPlan||record.attempt.plan);
 const protectedGrant=(grant,record)=>!(grant?.source==='none'&&grant.status==='pending')&&!managed(grant,record);
@@ -31,14 +32,15 @@ export function subscriptionAccess(subscription,session,now=Date.now()){
   const active=!subscription.pause_collection&&(trial||subscription.status==='active'&&paid)&&Number.isSafeInteger(end)&&end*1000>now&&end*1000<=now+40*86400000;
   return {active,validUntil:active?new Date(end*1000).toISOString():null,trialEndsAt:Number.isSafeInteger(subscription.trial_end)?new Date(subscription.trial_end*1000).toISOString():null,subscriptionStatus:subscription.status};
 }
-async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,expectedUpgrade}={}){
+async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,expectedUpgrade,riskBlocked}={}){
   requireSync(config,stripe);const token=randomUUID(),now=Date.now();
   const ctx=await db.runTransaction(async tx=>{
     const ctx=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
     if(receipt)return {...ctx,skip:'duplicate'};
     if(!ctx.record||protectedGrant(ctx.grant,ctx.record))return {...ctx,skip:'protected'};
     if(ctx.record.syncLease?.expiresAt>now)throw new HttpError(409,'billing-sync-busy');
-    tx.set(ctx.path+'/billing/test',{...ctx.record,syncLease:{token,expiresAt:now+90000}});return ctx;
+    const record={...ctx.record,...(riskBlocked?{riskBlocked:true}:{})};
+    tx.set(ctx.path+'/billing/test',{...record,syncLease:{token,expiresAt:now+90000}});return {...ctx,record};
   });
   if(ctx.skip)return {outcome:ctx.skip};
   try{
@@ -58,15 +60,20 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
     if(customer.deleted||customer.livemode!==false||customer.metadata?.tpx_app!=='travel-pro-x'||customer.metadata?.tpx_workspace!==ctx.workspaceId)throw new HttpError(409,'subscription-binding-mismatch');
     // Fetch after acquiring the workspace lease. Event payloads and creation times never set access.
     const subscription=await stripe.subscriptions.retrieve(objectId(session.subscription),{expand:['items.data.price.product']});
-    if(subscription.status==='active'&&typeof subscription.latest_invoice==='string')subscription.latest_invoice=await stripe.invoices.retrieve(subscription.latest_invoice);
+    if(['active','past_due','unpaid'].includes(subscription.status)&&typeof subscription.latest_invoice==='string')subscription.latest_invoice=await stripe.invoices.retrieve(subscription.latest_invoice);
     let access,blocked=false,plan=record.currentPlan||record.attempt.plan;
     try{plan=assertSubscription(subscription,session,ctx,config);access=subscriptionAccess(subscription,record.attempt.purpose==='reenroll'?{...session,metadata:{...session.metadata,tpx_purpose:'reenroll'}}:session);}
     catch(error){if(!['subscription-plan-change-blocked','billing-price-misconfigured'].includes(error.message))throw error;blocked=true;access={active:false,validUntil:null,trialEndsAt:null,subscriptionStatus:subscription.status};}
+    const graceEvidence=!blocked?await renewalGraceEvidence(stripe,subscription,record,now):null;
     return await db.runTransaction(async tx=>{
       const latest=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
       if(latest.record?.syncLease?.token!==token||latest.record.syncLease.expiresAt<=Date.now())throw new HttpError(409,'billing-sync-conflict');
       if(latest.record.attempt.id!==record.attempt.id||latest.record.customerId!==record.customerId||latest.record.sessionId&&latest.record.sessionId!==session.id)throw new HttpError(409,'subscription-binding-mismatch');
       if(receipt){tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null});return {outcome:'duplicate'};}
+      const gracePath=graceEvidence?latest.path+'/renewalGrace/'+graceEvidence.invoiceId:null;
+      const savedGrace=gracePath?await tx.get(gracePath):null;
+      const paymentGrace=graceEvidence?{...graceEvidence,startsAt:Math.min(savedGrace?.startsAt??Infinity,graceEvidence.startsAt),endsAt:Math.min(savedGrace?.endsAt??Infinity,graceEvidence.endsAt)}:null;
+      if(paymentGrace&&paymentGrace.endsAt>now&&!subscription.pending_update){access={...access,active:true,validUntil:new Date(paymentGrace.endsAt).toISOString()};}
       const protectedNow=protectedGrant(latest.grant,latest.record),owned=managed(latest.grant,latest.record),at=new Date().toISOString();
       // A pending upgrade must never grant the higher limits before payment. Keep only the
       // already-paid access window while Stripe still reports an active pending update.
@@ -84,7 +91,8 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
         }
       }
       const upgrade=config.nativeEnabled&&owned&&!protectedNow&&!hold&&!trialChanged&&access.active&&catalog[plan].monthlyCents>catalog[latest.grant.plan].monthlyCents?{id:randomUUID(),from:latest.grant.plan,to:plan,at}:latest.record.upgradeReceipt||null;
-      tx.set(latest.path+'/billing/test',{...latest.record,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
+      if(gracePath)tx.set(gracePath,paymentGrace);
+      tx.set(latest.path+'/billing/test',{...latest.record,paymentGrace,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
       if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
       if(!expectedUpgrade||!owned||protectedNow||subscription.id!==expectedUpgrade.subscriptionId)return {outcome};
       const targetPrice=expectedUpgrade.targetPrice;
@@ -113,6 +121,20 @@ export async function processStripeEvent(db,event,{config,stripe}={}){
   if(!webhookEvents.includes(event.type))return {outcome:'ignored'};
   const duplicate=await db.runTransaction(tx=>tx.get(receiptPath(event.id)));if(duplicate)return {outcome:'duplicate'};
   const object=event.data?.object;
+  if(event.type.startsWith('charge.dispute.')||event.type==='radar.early_fraud_warning.created'){
+    const charge=await stripe.charges.retrieve(objectId(object?.charge));
+    if(charge.livemode!==false||!objectId(charge.payment_intent))return {outcome:'ignored'};
+    const payments=await stripe.invoicePayments.list({payment:{type:'payment_intent',payment_intent:objectId(charge.payment_intent)},limit:100});
+    if(payments.has_more||payments.data.length!==1)return {outcome:'ignored'};
+    const invoice=await stripe.invoices.retrieve(objectId(payments.data[0].invoice));
+    const subscriptionId=objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription);
+    if(invoice.livemode!==false||objectId(invoice.customer)!==objectId(charge.customer)||!subscriptionId)return {outcome:'ignored'};
+    const sub=await stripe.subscriptions.retrieve(subscriptionId),workspaceId=sub.metadata?.tpx_workspace;
+    if(sub.livemode!==false||sub.metadata?.tpx_app!=='travel-pro-x'||objectId(sub.customer)!==objectId(charge.customer)||!/^individual-[a-f0-9]{64}$/.test(workspaceId||''))return {outcome:'ignored'};
+    const workspace=await db.runTransaction(tx=>tx.get('workspaces/'+workspaceId));
+    if(!workspace?.ownerUid)return {outcome:'ignored'};
+    return synchronize(db,workspace.ownerUid,{config,stripe,event,expectedSubscriptionId:subscriptionId,riskBlocked:true});
+  }
   const subscriptionId=event.type.startsWith('customer.subscription.')?object?.id:objectId(object?.subscription)||objectId(object?.parent?.subscription_details?.subscription);
   if(!/^sub_[A-Za-z0-9]+$/.test(subscriptionId||''))return {outcome:'ignored'};
   const candidate=await stripe.subscriptions.retrieve(subscriptionId),workspaceId=candidate.metadata?.tpx_workspace;

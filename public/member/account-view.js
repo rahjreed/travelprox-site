@@ -35,6 +35,7 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,refre
   if(m.subscriptionStatus==='trialing'&&m.trialEndsAt)fact('Trial ends',dateLabel(m.trialEndsAt));
   if(m.nextBillingAt)fact('Next billing date',dateLabel(m.nextBillingAt));
   if(m.cancellationAt)fact('Cancellation effective',dateLabel(m.cancellationAt));
+  if(m.graceEndsAt)fact('Renewal payment grace ends',dateLabel(m.graceEndsAt));
   if(!m.lifetime&&m.accessUntil)fact(m.active?'Access confirmed through':'Last access period ended',dateLabel(m.accessUntil));
   if(m.scheduledChange)fact('Scheduled flight class',((billing.plans.find(p=>p.id===m.scheduledChange.plan)?.label)||m.scheduledChange.plan)+' · '+dateLabel(m.scheduledChange.effectiveAt));
   if(m.paymentPending)el('p','A change is awaiting payment confirmation. Higher class limits unlock only after payment is confirmed.',card).className='account-notice';
