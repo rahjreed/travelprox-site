@@ -12,6 +12,7 @@ Object.assign(process.env,{VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/m
 const f=await integrationFixture(),root=resolve('dist');
 f.db.docs.get(f.path+'/entitlements/current').plan='economy';f.db.docs.get(f.path+'/state/website').data.whiteLabel=false;
 if(process.argv.includes('--prepared')){await migrateFunnels(f.db,f.uid);for(const slug of ['africa','greece']){const created=await funnelAction(f.db,f.uid,{action:'funnel',operation:'create',name:slug,slug,sourceId:'primary',operationId:'seed-'+slug});if(slug==='africa')await funnelAction(f.db,f.uid,{action:'funnel',operation:'publish',id:created.id,revision:0,operationId:'seed-publish'});}}
+if(process.argv.includes('--launch'))f.db.docs.get(f.path+'/entitlements/current').plan='launch';
 const client=`export async function request(path='/api/member',data){const r=await fetch(path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const out=await r.json();if(!r.ok)throw Error(out.error||'Request failed');return out;}export const ready=request('/api/account');export const logout=()=>location.assign('/audit');export const auth={currentUser:null};`;
 createServer(async(req,res)=>{
  try{

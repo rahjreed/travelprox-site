@@ -20,10 +20,15 @@ export async function funnelLibrary(){
  async function render(){
   library=await request('/api/member?action=funnels');body.replaceChildren(status);status.textContent='';
   if(library.limit===0){
-   el('p','Launch includes no publishing slots. Your existing websites, quizzes and leads are kept. Upgrade to Economy or above to open the editors, create independent funnels or publish.',body);
+   el('p','Launch keeps your saved websites and funnels available for private preview. Your quizzes, leads and domain reservations are retained. Economy or above is required to create, edit or publish website funnels.',body);
    link('Review your membership','/dashboard/account/',body);
   }
   try{domains=await request('/api/member?action=domain-settings');}catch{domains=null;}
+  if(library.migrationRequired&&library.limit===0){
+   if(library.legacyPreviewAvailable)link('Privately preview saved website','/dashboard/business/website/preview/',body);
+   else el('p','No previously saved website is available to preview.',body);
+   return;
+  }
   if(library.migrationRequired){
    el('h2','Bring your primary website into My Funnels',body);el('p','Your existing website, publication links, standalone quizzes and lead history will be preserved. Nothing new will be published.',body);
    button('Review existing website',body,async event=>{event.currentTarget.disabled=true;try{const review=await call('review');el('p',(review.rootPublished?'Your published primary website will use one publishing slot. ':'Your primary website is currently a draft. ')+review.standaloneQuizCount+' standalone quizzes will remain separate.'+(review.missingPublishedQuiz?' The existing website has a missing published quiz; review its connection after setup.':''),body);button('Enable My Funnels',body,()=>run(()=>call('migrate')));}catch(error){status.textContent=message(error);event.currentTarget.disabled=false;}});return;
@@ -36,12 +41,13 @@ export async function funnelLibrary(){
    const card=el('section',undefined,body);card.className='panel';el('h2',item.name+(item.root?' · Primary website':''),card);el('p',item.root?'/':'/'+item.slug,card);
    el('p',item.active?'Published':item.paused?'Paused by membership limit':'Draft',card).className='publication-status';
    if(item.active)for(const address of [domains?.subscriber?.domain,domains?.custom?.domain])if(address?.effectiveConnected){const url='https://'+address.hostname+(item.root?'/':'/'+item.slug);link(url,url,card);button('Copy funnel URL',card,async()=>{try{await navigator.clipboard.writeText(url);status.textContent='Funnel URL copied.';}catch{const copy=field('Copy this funnel URL',card);copy.value=url;copy.readOnly=true;copy.focus();copy.select();}});}
-   const actions=el('div',undefined,card);actions.className='card-actions';if(library.limit>0){link('Edit website',editorUrl(item.id),actions);link('Edit quiz & results',editorUrl(item.id,true),actions);link('Preview Website','/dashboard/business/website/preview/?funnel='+encodeURIComponent(item.id),actions);}
+   const actions=el('div',undefined,card);actions.className='card-actions';if(library.limit>0){link('Edit website',editorUrl(item.id),actions);link('Edit quiz & results',editorUrl(item.id,true),actions);}
+   link('Privately preview saved website','/dashboard/business/website/preview/?funnel='+encodeURIComponent(item.id),actions);
    if(item.active){link('Open published funnel','/p/?id='+item.site,actions);button('Publish saved changes',actions,()=>run(()=>call('publish',{id:item.id,revision:item.revision,operationId:op()})));button('Unpublish',actions,()=>{if(confirm('Unpublish '+item.name+'? Saved content and leads will remain. A retained funnel paused by your membership may take the available slot.'))run(()=>call('unpublish',{id:item.id,revision:item.revision,operationId:op()}));});}
    else if(item.paused){const selectSlot=button('Use a publishing slot',actions,()=>run(()=>call('priority',{ids:[item.id,...library.items.filter(x=>x.active).map(x=>x.id)].slice(0,library.limit),manifestRevision:library.manifestRevision})));selectSlot.disabled=library.limit===0;selectSlot.dataset.locked=String(selectSlot.disabled);}
    else{const b=button(library.published>=library.limit&&library.limit>0?'Swap Funnel':'Publish prepared draft',actions,()=>{if(library.published>=library.limit)swap(item);else run(()=>call('publish',{id:item.id,revision:item.revision,operationId:op()}));});b.disabled=library.limit===0;b.dataset.locked=String(library.limit===0);}
    const duplicate=button('Duplicate draft',actions,()=>create(item));duplicate.disabled=library.limit===0;duplicate.dataset.locked=String(library.limit===0);
-   if(!item.root)button('Change URL path',actions,()=>rename(item));
+   if(!item.root&&library.limit>0)button('Change URL path',actions,()=>rename(item));
   }
   const createButton=button('+ Create Funnel',body,()=>create());createButton.disabled=library.limit===0||library.items.length>=library.draftLimit;createButton.dataset.locked=String(createButton.disabled);
  }
@@ -65,6 +71,7 @@ export async function prepareFunnelEditor(state){
  const standalone=structuredClone(state.quizzes.data);state.website={data:ctx.draft.website,revision:ctx.revision};state.quizzes={data:ctx.draft.quiz?[ctx.draft.quiz]:[],revision:ctx.revision};
  return {
   async save(key,value,cache){
+   if(library.limit===0||location.pathname.includes('/preview/'))throw Error('This is a private read-only preview. Economy or above is required to edit.');
    const parsed=JSON.parse(value);if(key==='tpx-quiz-drafts-v1'&&(!Array.isArray(parsed)||parsed.length>1))throw Error('Each funnel has one independent quiz. Use My Funnels for another destination.');
    const data={website:key==='tpx-brand-demo-v1'?parsed:ctx.draft.website,quiz:key==='tpx-quiz-drafts-v1'?(parsed[0]||null):ctx.draft.quiz};
    const result=await call('save',{id,revision:ctx.revision,data});ctx.revision=result.revision;ctx.draft={...data,revision:ctx.revision};
@@ -72,8 +79,7 @@ export async function prepareFunnelEditor(state){
    window.dispatchEvent(new CustomEvent('tpx:state-saved',{detail:key==='tpx-brand-demo-v1'?'website':'quizzes'}));return {data:parsed,revision:ctx.revision};
   },
   mount(){
-   const main=document.querySelector('main'),panel=el('section',undefined);panel.className='panel';el('h2',library.selected.name+(library.selected.root?' · Primary website':' /'+library.selected.slug),panel);el('p','You are editing this funnel only. Saved changes remain private until the complete funnel is published.',panel);link('← My Funnels',root,panel);el('span',' · ',panel);link(location.pathname.includes('/website/')?'Edit quiz & results':'Edit website',editorUrl(id,location.pathname.includes('/website/')),panel);main.querySelector('header')?.after(panel);
-   if(location.pathname.includes('/preview/'))return;
+   const main=document.querySelector('main'),panel=el('section',undefined);panel.className='panel';el('h2',library.selected.name+(library.selected.root?' · Primary website':' /'+library.selected.slug),panel);el('p',location.pathname.includes('/preview/')?'Private saved funnel preview. No changes or lead details are saved.':'You are editing this funnel only. Saved changes remain private until the complete funnel is published.',panel);link('← My Funnels',root,panel);if(!location.pathname.includes('/preview/')){el('span',' · ',panel);link(location.pathname.includes('/website/')?'Edit quiz & results':'Edit website',editorUrl(id,location.pathname.includes('/website/')),panel);}if(location.pathname.includes('/preview/')){main.prepend(panel);return;}main.querySelector('header')?.after(panel);
    if(standalone.length){const label=el('label','Copy a standalone quiz into this funnel',panel),select=el('select',undefined,label);for(const q of standalone){const o=el('option',q.title,select);o.value=q.id;}button('Copy selected quiz',panel,async()=>{if(!confirm('Replace this funnel’s saved quiz with an independent copy? The original standalone quiz will stay unchanged.'))return;try{const q=structuredClone(standalone.find(q=>q.id===select.value));q.id='quiz-'+id;await window.tpxMemberStorage.setItem('tpx-quiz-drafts-v1',JSON.stringify([q]));location.reload();}catch(error){feedback.textContent=message(error);}});}
    const actions=el('div',undefined,panel);actions.className='card-actions';button('Publish complete funnel',actions,async()=>{if(!confirm('Publish this funnel’s saved website, quiz, results and CTA together?'))return;try{await call('publish',{id,revision:ctx.revision,operationId:op()});location.assign(root);}catch(error){feedback.textContent=message(error);link('Open My Funnels to manage slots or swap',root,panel);}});link('Preview Website','/dashboard/business/website/preview/?funnel='+encodeURIComponent(id),actions);
    const feedback=el('p','',panel);feedback.role='status';

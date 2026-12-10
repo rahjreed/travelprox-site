@@ -39,6 +39,7 @@ function idempotency(input){if(!validId(input.operationId))throw new HttpError(4
 export async function migrateFunnels(db,uid,{dryRun=false}={}){
  return db.runTransaction(async tx=>{
   const ctx=await context(tx,uid),manifestPath=ctx.path+'/publishing/current',existing=await tx.get(manifestPath);
+  if(!dryRun&&ctx.entitlements.funnels<1)throw new HttpError(403,'membership-required');
   if(existing){if(existing.schemaVersion!==1)throw new HttpError(409,'funnel-migration-review-required');return {migrated:true,alreadyMigrated:true};}
   const website=await tx.get(ctx.path+'/state/website'),quizzes=await tx.get(ctx.path+'/state/quizzes'),site=await tx.get('published/'+ctx.workspaceId+'_site');
   if(site&&(site.ownerUid!==uid||site.workspaceId!==ctx.workspaceId||site.funnelId))throw new HttpError(409,'funnel-migration-review-required');
@@ -62,7 +63,7 @@ export async function migrateFunnels(db,uid,{dryRun=false}={}){
 export async function readFunnels(db,uid,id){
  return db.runTransaction(async tx=>{
   const ctx=await context(tx,uid),manifest=await tx.get(ctx.path+'/publishing/current');
-  if(!manifest)return {migrationRequired:true,items:[],limit:ctx.entitlements.funnels,draftLimit};
+  if(!manifest){const legacy=await tx.get(ctx.path+'/state/website');return {migrationRequired:true,legacyPreviewAvailable:!!legacy?.data,items:[],limit:ctx.entitlements.funnels,draftLimit};}
   const active=effectiveFunnelIds(manifest,ctx.entitlements),rows=await tx.list(ctx.path+'/funnels',{limit:draftLimit+1});
   if(rows.length>draftLimit)throw new HttpError(409,'funnel-migration-review-required');
   const items=rows.map(({id,data})=>{if(data.ownerUid!==uid||data.workspaceId!==ctx.workspaceId)throw new HttpError(409,'funnel-owner-mismatch');return {...data,id,active:active.includes(id),paused:manifest.publishedIds.includes(id)&&!active.includes(id),...publicIds(ctx,id)};});
@@ -79,7 +80,7 @@ export async function funnelAction(db,uid,input){
  return db.runTransaction(async tx=>{
   const ctx=await context(tx,uid),manifestPath=ctx.path+'/publishing/current',manifest=await tx.get(manifestPath);if(!manifest)throw new HttpError(409,'funnel-migration-required');
   const active=effectiveFunnelIds(manifest,ctx.entitlements),hasSlots=ctx.entitlements.funnels>0;
-  if(['create','publish','swap','priority'].includes(input.operation)&&!hasSlots)throw new HttpError(403,'membership-required');
+  if(!hasSlots)throw new HttpError(403,'membership-required');
   if(['create','publish','unpublish','swap'].includes(input.operation))idempotency(input);
   const receiptPath=input.operationId?ctx.path+'/funnelOperations/'+input.operationId:null,receipt=receiptPath?await tx.get(receiptPath):null;
   const fingerprint=JSON.stringify(input);if(receipt){if(receipt.fingerprint!==fingerprint)throw new HttpError(409,'operation-conflict');return receipt.result;}

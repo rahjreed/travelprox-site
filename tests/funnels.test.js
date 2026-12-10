@@ -135,7 +135,11 @@ test('Launch API denies publication and reporting after downgrade while retainin
   {action:'funnel',operation:'publish',id,revision:library.selected.revision,operationId:op()},
   {action:'funnel',operation:'create',name:'Extra',slug:'extra',operationId:op()},
   {action:'funnel',operation:'swap',id,outgoingId:'primary',revision:library.selected.revision,outgoingRevision:0,operationId:op()},
-  {action:'funnel',operation:'priority',ids:[id],manifestRevision:library.manifestRevision}
+  {action:'funnel',operation:'priority',ids:[id],manifestRevision:library.manifestRevision},
+  {action:'funnel',operation:'save',id,revision:library.selected.revision,data:{website:library.draft.website,quiz:library.draft.quiz}},
+  {action:'funnel',operation:'rename',id,revision:library.selected.revision,slug:'retained-renamed'},
+  {action:'funnel',operation:'unpublish',id,revision:library.selected.revision,operationId:op()},
+  {action:'funnel',operation:'migrate'}
  ])assert.deepEqual(await call('POST',{},body),{status:403,result:{error:'membership-required'}});
  for(const query of ['leads','analytics','responses'])assert.equal((await call('GET',{action:query})).status,403);
  const retained=await call('GET',{action:'funnels',id});
@@ -154,4 +158,15 @@ test('legacy website link in Domains pauses at Launch and comes back on Economy 
  assert.ok(await f.db.get('published/'+f.siteId));
  f.db.docs.get(f.path+'/entitlements/current').plan='economy';
  assert.equal((await readSubscriberDomain(f.db,f.uid)).publishedUrl,'/p/?id='+f.siteId);
+});
+
+test('Launch can privately read a legacy saved website without migrating or changing it',async()=>{
+ const f=await integrationFixture();f.db.docs.get(f.path+'/entitlements/current').plan='launch';
+ const before=structuredClone([...f.db.docs]);const library=await readFunnels(f.db,f.uid);
+ assert.equal(library.migrationRequired,true);assert.equal(library.legacyPreviewAvailable,true);
+ const {readMemberState}=await import('../server/member.js');const state=await readMemberState(f.db,f.uid);
+ assert.equal(state.website.data.brandName,'Isolated Audit Agency');assert.equal(state.quizzes.data.length,1);
+ await assert.rejects(migrateFunnels(f.db,f.uid),/membership-required/);
+ await assert.rejects(saveMemberState(f.db,f.uid,{resource:'website',revision:state.website.revision,data:state.website.data}),/membership-required/);
+ assert.deepEqual([...f.db.docs],before);
 });

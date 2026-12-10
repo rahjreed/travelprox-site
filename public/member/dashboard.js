@@ -12,7 +12,7 @@ try {
   }else{
   const state=await request();
   const funnelEditorPage=location.pathname.includes('/business/website/')||(location.pathname.includes('/business/funnels/')&&new URLSearchParams(location.search).has('funnel'));
-  const funnelEditor=funnelEditorPage&&account.entitlements.funnels>0?await (await import('./funnels.js')).prepareFunnelEditor(state):null;
+  const funnelEditor=funnelEditorPage&&(account.entitlements.funnels>0||location.pathname.includes('/website/preview/'))?await (await import('./funnels.js')).prepareFunnelEditor(state):null;
   const cache={'tpx-dashboard-demo-v2':{plan:account.entitlements.plan,missions:state.progress.data.missions||[false,false,false]},'tpx-brand-demo-v1':state.website.data,'tpx-quiz-drafts-v1':state.quizzes.data};
   const resources={'tpx-brand-demo-v1':'website','tpx-quiz-drafts-v1':'quizzes','tpx-dashboard-demo-v2':'progress'};
   window.tpxMemberStorage={getItem:key=>cache[key]===undefined?null:JSON.stringify(cache[key]),setItem:async(key,value)=>{const resource=resources[key];if(!resource)throw Error('Unsupported member state.');const data=JSON.parse(value);if(resource==='progress')delete data.plan;const saved=await request('/api/member',{action:'save',resource,data,revision:state[resource].revision});state[resource]=saved;cache[key]=JSON.parse(value);window.dispatchEvent(new CustomEvent('tpx:state-saved',{detail:resource}));return saved;}};
@@ -26,6 +26,10 @@ try {
   window.tpxGeneratePrompt=fields=>request('/api/member',{action:'activity',kind:'script',operation:'generate',fields});
   if(path.includes('/studio/prompts/'))await import('/dashboard/studio/prompts/prompt.js');
   if(path.includes('/business/funnel-library/'))await (await import('./funnels.js')).funnelLibrary();
+  else if(path.includes('/business/website/preview/')){
+    await import('/dashboard/business/website/preview/preview.js');
+    const notice=document.getElementById('previewNotice');if(notice)notice.textContent='Private saved website preview · Nothing is published and preview quiz details are not saved.';
+  }
   else if(path.includes('/business/')&&account.entitlements.funnels===0){
     const main=document.querySelector('main'),panel=document.createElement('section');
     panel.className='panel';
@@ -67,7 +71,7 @@ try {
     const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;if(path.includes('/business/website/'))exit.classList.add('website-sign-out');main.append(exit);
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
-  const {missionExperience}=await import('./missions.js');await missionExperience(state);
+  if(!path.includes('/website/preview/')){const {missionExperience}=await import('./missions.js');await missionExperience(state);}
   }
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
 finally{document.documentElement.style.visibility='visible';}
