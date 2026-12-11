@@ -2,6 +2,14 @@ const id=v=>typeof v==='string'?v:v?.id;
 const binding=(invoice,sub)=>invoice?.livemode===false&&id(invoice.customer)===id(sub.customer)&&id(invoice.parent?.subscription_details?.subscription||invoice.subscription)===sub.id;
 export const graceHours=72;
 
+// Shared by reconciliation and the isolated provider-backed timing fixture.
+// The caller must obtain evidence through renewalGraceEvidence first.
+export function withRenewalGrace(access,subscription,evidence,now){
+  return evidence&&evidence.endsAt>now&&!subscription.pending_update
+    ? {...access,active:true,validUntil:new Date(evidence.endsAt).toISOString()}
+    : access;
+}
+
 // The first provider failure event anchors the clock. Delivery and retry events
 // never restart it. Unknown or truncated payment/risk evidence fails closed.
 export async function renewalGraceEvidence(stripe,subscription,record,now){

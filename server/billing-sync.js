@@ -1,5 +1,5 @@
 import {ensureTrialKey,trialClaim,paymentFingerprint} from './billing-trials.js';
-import {renewalGraceEvidence} from './billing-grace.js';
+import {renewalGraceEvidence,withRenewalGrace} from './billing-grace.js';
 import {randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
 import {requireWorkspace} from './accounts.js';
@@ -77,7 +77,7 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const gracePath=graceEvidence?latest.path+'/renewalGrace/'+graceEvidence.invoiceId:null;
       const savedGrace=gracePath?await tx.get(gracePath):null;
       const paymentGrace=graceEvidence?{...graceEvidence,startsAt:Math.min(savedGrace?.startsAt??Infinity,graceEvidence.startsAt),endsAt:Math.min(savedGrace?.endsAt??Infinity,graceEvidence.endsAt)}:null;
-      if(paymentGrace&&paymentGrace.endsAt>now&&!subscription.pending_update){access={...access,active:true,validUntil:new Date(paymentGrace.endsAt).toISOString()};}
+      access=withRenewalGrace(access,subscription,paymentGrace,now);
       const trial=trialEnrollment?await trialClaim(tx,latest,latest.record,{consume:true,fingerprint}):null;
       const trialDenied=subscription.status==='trialing'&&trial&&!trial.eligible;
       if(trialDenied)access={...access,active:false,validUntil:null};

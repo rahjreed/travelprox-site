@@ -1,5 +1,6 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {HttpError} from './http.js';
+import {scheduleDowngrade} from './billing-downgrade.js';
 import {catalog} from './accounts.js';
 import {billingPlans,sessionFor,validatePrice} from './billing.js';
 import {lookup,managed,assertSubscription,reconcileMembership} from './billing-sync.js';
@@ -125,9 +126,7 @@ async function applyChange(stripe,q){
   }
   if(q.kind==='cancel')return stripe.subscriptions.update(q.subscriptionId,{cancel_at_period_end:true,proration_behavior:'none'},key('cancel'));
   if(q.retention)return applyRetentionSchedule(stripe,q,key);
-  const schedule=await stripe.subscriptionSchedules.create({from_subscription:q.subscriptionId},key('schedule-create'));
-  if(schedule.livemode!==false||id(schedule.subscription)!==q.subscriptionId||id(schedule.customer)!==q.customerId||!Number.isSafeInteger(schedule.current_phase?.start_date))throw new HttpError(409,'subscription-binding-mismatch');
-  return stripe.subscriptionSchedules.update(schedule.id,{end_behavior:'release',proration_behavior:'none',phases:[{start_date:schedule.current_phase.start_date,end_date:q.effectiveAt,items:[{price:q.currentPrice,quantity:1}],proration_behavior:'none',...(q.trialEnd?{trial_end:q.trialEnd}:{})},{start_date:q.effectiveAt,duration:{interval:'month',interval_count:1},items:[{price:q.targetPrice,quantity:1}],proration_behavior:'none'}]},key('schedule-update'));
+  return scheduleDowngrade(stripe,q,key);
 }
 async function verifyUpgrade(db,uid,q,{config,stripe}){
   const processing={...q.result,status:'processing',paymentUrl:null};
