@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {authorizeTiming,runTiming,timingObservation,timingPath,timingApp} from '../server/billing-timing.js';
 import {AuditStore} from './integration-fixture.js';
+import {createHandler} from '../api/billing.js';
 
 const now=1796960000000,secret='isolated-diagnostic-secret-at-least-32-characters';
 const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/multi-tenant-foundation',TPX_LR3B_TIMING_EXPIRES_AT:new Date(now+3600000).toISOString(),TPX_LR3B_TIMING_SECRET:secret};
@@ -13,6 +14,20 @@ test('timing credential is branch-bound, expiring and unavailable in production'
   for(const patch of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'main'},{TPX_LR3B_TIMING_EXPIRES_AT:new Date(now).toISOString()},{TPX_LR3B_TIMING_EXPIRES_AT:''}])assert.throws(()=>authorizeTiming(req,{...env,...patch},now),e=>e.status===404);
   assert.throws(()=>authorizeTiming({headers:{}},env,now),e=>e.status===401);
   assert.throws(()=>authorizeTiming({headers:{authorization:'Bearer wrong'}},env,now),e=>e.status===401);
+});
+
+test('timing route fails before subscriber authentication or database access and preserves normal route authentication',async t=>{
+  const previous={...process.env};Object.assign(process.env,env,{TPX_LR3B_TIMING_EXPIRES_AT:new Date(Date.now()+3600000).toISOString()});
+  t.after(()=>{for(const key of Object.keys(env)){if(previous[key]===undefined)delete process.env[key];else process.env[key]=previous[key];}});
+  let touched=false,identities=0;
+  const handler=createHandler({configuration:()=>({}),identity:async()=>{identities++;throw Error('ordinary-auth');},connect:async()=>{touched=true;throw Error('unexpected-database');}});
+  const invoke=async request=>{const res={setHeader(){},status(code){this.statusCode=code;return this;},json(value){this.data=value;return this;}};await handler(request,res);return res;};
+  assert.equal((await invoke({method:'POST',query:{timing:'lr3b'},headers:{}})).statusCode,401);
+  assert.equal((await invoke({method:'GET',query:{timing:'lr3b'},headers:req.headers})).statusCode,405);
+  process.env.VERCEL_ENV='production';assert.equal((await invoke({method:'POST',query:{timing:'lr3b'},headers:req.headers})).statusCode,404);
+  process.env.VERCEL_ENV='preview';process.env.TPX_LR3B_TIMING_EXPIRES_AT=new Date(0).toISOString();assert.equal((await invoke({method:'POST',query:{timing:'lr3b'},headers:req.headers})).statusCode,404);
+  assert.equal(touched,false);assert.equal(identities,0);
+  assert.equal((await invoke({method:'GET',query:{},headers:req.headers})).statusCode,503);assert.equal(identities,1);
 });
 
 test('caller cannot select subscriber identifiers, plans or timestamps',async()=>{

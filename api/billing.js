@@ -9,11 +9,19 @@ import {accountSummary} from '../server/accounts.js';
 import {managementSummary,createPortalSession} from '../server/billing-portal.js';
 import {previewNativeChange,confirmNativeChange,nativeInvoices,nativeOperationStatus,claimUpgrade} from '../server/billing-native.js';
 import {paymentSummary,startPaymentSetup,finishPaymentSetup} from '../server/billing-payments.js';
+import {authorizeTiming,runTiming} from '../server/billing-timing.js';
 
 export const config={api:{bodyParser:false}};
 
 export const createHandler=({identity=authenticate,connect=database,configuration=billingConfig,client=stripeClient}={})=>endpoint(['GET','POST'],async req=>{
   const config=configuration();
+  if(req.query?.timing==='lr3b'){
+    authorizeTiming(req);
+    if(req.method!=='POST')throw new HttpError(405,'method-not-allowed');
+    const input=body({body:(await rawRequest(req,4096)).toString('utf8')},['action']);
+    try{return await runTiming(await connect(),client(config),config,input);}
+    catch(error){if(error.statusCode===403)throw new HttpError(503,'timing-stripe-permission-required');throw error;}
+  }
   if(req.query?.webhook==='1'){
     if(req.method!=='POST')throw new HttpError(405,'method-not-allowed');
     const stripe=client(config),event=verifiedStripeEvent(await rawRequest(req),req.headers['stripe-signature'],config,stripe);
