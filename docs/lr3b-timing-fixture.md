@@ -34,6 +34,8 @@ Run these actions in order, retrieving `status` after each until the clock is re
 
 The runner saves sanitized per-action evidence under ignored `artifacts/lr3b-timing-*.json`. Pending clock responses are intermediate states, not passes. Do not loop failed mutations or rerun unrelated regression suites to disguise missing provider evidence. Record the exact provider denial if the deployed restricted key lacks a required capability. Expire the fixture access window after acceptance/cleanup and verify the final disabled deployment.
 
+Current first execution is blocked before clock creation: Stripe request `req_avg8TC9b1JYCUW` requires Test Clocks Write on Travel Pro X Preview Billing. Owner review must also cover the fixture's Payment Methods Write, Invoices Write, Charges Read and Events Read requirements. No permission was saved by Codex. The reserved run UUID is `7a3d6c25-0449-41cb-9b1a-9445a5025895`; resume initialization after authorization, preserving its idempotency lineage. A partial setup older than 20 hours intentionally requires review.
+
 ## Validation
 
 Targeted tests exercise fixture authentication/expiry, caller-ID/time denial, wrong-account rejection, foreign-customer nonmutation, concurrent-lease exclusion and exact-boundary entitlement evaluation. Existing grace/native tests cover the two shared-helper extractions. Actual Stripe execution and final object IDs/results belong in `launch-readiness-lr3b.md`, separately from these simulated tests.
