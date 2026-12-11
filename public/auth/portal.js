@@ -26,5 +26,5 @@ function done(){
  location.assign(query.get('next')==='super-admin'?'/super-admin/':'/auth/account/'+(validPlan(plan)?'?plan='+plan:''));
 }
 controls.forEach(c=>c.disabled=false);
-if(google)google.onclick=()=>run(async()=>{await signInWithPopup(auth,new GoogleAuthProvider());done()});
+if(google)google.onclick=()=>run(async()=>{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);done()});
 form.addEventListener('submit',event=>{event.preventDefault();void run(async()=>{if(page==='reset-password'){await sendPasswordResetEmail(auth,email());say('If an eligible account exists, a password reset email has been requested.');return}if(page==='register'){const n=$('name').value.trim();if(!n){say('Enter your name.');return}const u=(await createUserWithEmailAndPassword(auth,email(),password())).user;await updateProfile(u,{displayName:n});try{await sendEmailVerification(u)}catch{say('Account created. You can resend verification from your account.')}done()}else{await signInWithEmailAndPassword(auth,email(),password());done()}});});
