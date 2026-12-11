@@ -16,6 +16,23 @@ for(const link of section.querySelectorAll('a[data-carry-plan]')){
  refreshLink();
  planInput?.addEventListener('change',refreshLink);
 }
+// Password visibility is local UI state only; keep the original input and autofill attributes.
+for(const input of form.querySelectorAll('input[type="password"]')){
+ const wrapper=document.createElement('div');wrapper.style.position='relative';
+ input.before(wrapper);wrapper.append(input);input.style.paddingRight='52px';
+ const toggle=document.createElement('button');toggle.type='button';toggle.disabled=input.disabled;
+ toggle.setAttribute('aria-controls',input.id);toggle.setAttribute('aria-label','Show password');
+ toggle.style.cssText='position:absolute;right:3px;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;padding:0;display:grid;place-items:center;background:transparent;color:#475569;border:0;border-radius:8px;cursor:pointer;outline-color:#92400e';
+ const eye='<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>';
+ function renderVisibility(visible){
+  input.type=visible?'text':'password';
+  toggle.setAttribute('aria-label',visible?'Hide password':'Show password');
+  toggle.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+eye+(visible?'<path d="m3 3 18 18" stroke="#f8fafc" stroke-width="4"/><path d="m3 3 18 18"/>':'')+'</svg>';
+ }
+ renderVisibility(false);
+ toggle.addEventListener('click',()=>renderVisibility(input.type==='password'));
+ wrapper.append(toggle);
+}
 const controls=[...section.querySelectorAll('input:disabled,select:disabled,button:disabled')];submit.after(status);const say=(s,error=false)=>{status.textContent=s;status.dataset.tone=error?'error':'status';status.setAttribute('role',error?'alert':'status');};
 const errors={'auth/unauthorized-domain':'This preview domain must be added to Firebase authorized domains.','auth/invalid-credential':'Email or password is incorrect.','auth/email-already-in-use':'An account already exists. Sign in or reset your password.','auth/weak-password':'Choose a stronger password of at least six characters.','auth/popup-closed-by-user':'Google sign-in was closed. Try again.','auth/too-many-requests':'Too many attempts. Try again later.'};
 async function run(fn){if(busy)return;busy=true;const original=submit.textContent;controls.forEach(c=>c.disabled=true);submit.textContent=page==='login'?'Signing in…':'Please wait…';submit.dataset.loading='true';submit.setAttribute('aria-busy','true');say(page==='login'?'Signing in…':'Please wait…');try{await fn()}catch(e){say(errors[e.code]||'Authentication could not complete. Please try again.',true)}finally{busy=false;controls.forEach(c=>c.disabled=false);submit.textContent=original;delete submit.dataset.loading;submit.setAttribute('aria-busy','false');}}
