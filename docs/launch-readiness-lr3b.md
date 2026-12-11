@@ -1,5 +1,7 @@
 # TPX LR3B — provider-backed acceptance
 
+**Latest status — December 11, 2026:** partial acceptance. Read the dated continuation sections as superseding earlier pending states. Firebase registration/verification, reset and designated Google sign-in, trial activation, duplicate Gmail-alias trial denial, paid re-enrollment, native upgrades, cancellation reversal, signed webhook reconciliation and first publications have provider-backed evidence below. Full active-to-active workspace isolation, effective-date downgrade, genuine renewal failure/recovery and the 72-hour grace boundary remain open. The original subscriber is paid-active Business in the sandbox; the verified alias remains membership-pending. No production changes or live billing were performed.
+
 December 9, 2026 (America/Indianapolis). **Partial acceptance; paid launch remains on hold.** Tester: Codex, using the connected Stripe sandbox, authenticated Vercel reads and the deployed Preview browser UI. Provider observations below were collected approximately 2026-12-10 01:05–01:18 UTC. No production deployment, live transaction, DNS change, paid infrastructure or application/policy change was made.
 
 ## Baseline and evidence scope
@@ -188,3 +190,31 @@ Executed December 10 local / December 11 UTC on the designated subscriber's exis
 6. Authenticated library retained the original two published funnels, original paths and exact publication IDs, reporting **2/5 slots** after paid upgrade. Current state is paid-active Business, no pending update, no trial and successful test renewal default. No completed local regression suite was repeated for these provider/UI checks.
 
 The owner approved `alarmguyindy+lr3b@gmail.com` as a second disposable Preview identity for cross-account duplicate-trial and workspace-isolation acceptance. Registration/authentication/verification of that alias is the next manual handoff. No alias account or second trial has yet been created in this checkpoint. Genuine failed-renewal/grace timing and effective-date downgrade remain open; the successful recovery of a paid upgrade invoice must not be relabeled as renewal recovery.
+
+### Verified alias — duplicate trial denied; isolation evidence bounded
+
+The owner created and verified the approved TPX Preview alias, then returned control at its account checkpoint. Continued on Preview from checkpoint `cf79a3451fa90dc0d4dff1464786652c441267c5` (previously verified remote and READY Preview deployment `dpl_4D5H2vnDBNwj3nvtwkpquGtW78yV`). No new Gmail mailbox is required: this is a separate TPX identity using the approved Gmail plus address.
+
+Actual deployed UI observations, December 11:
+
+- The checkpoint welcomed **LR3B Alias Isolation**, showed **Email verified**, a private workspace ready and awaiting billing, and retained **Economy, $19/month**. Account independently displayed the exact approved alias, its distinct profile name and **Membership pending**. It did not inherit the original subscriber's paid Business membership or profile.
+- Clicked **Continue secure checkout** once. TPX returned: “A free trial has already been used or reserved for this customer. Use your existing account or contact support for paid enrollment.” No Stripe checkout iframe opened, and the controls were restored.
+- Tried the supported hosted-checkout alternative once to check that it could not bypass the same gate. It returned the same denial without opening hosted Checkout. This closes actual cross-identity **Gmail-alias trial prevention for both checkout paths**. No second trial was issued. Different-email/payment-fingerprint collision acceptance is not established by this email-identity collision.
+- Source inspection explains the observed result: `server/billing-trials.js` canonicalizes Gmail plus addresses; `server/billing.js` rejects an ineligible trial claim in its transaction before creating a Stripe customer/session. This is source corroboration, not a direct Firestore ledger read or a claim that an alias customer search proved absence.
+- With the alias session, requested the original independent funnel's private website preview and editor using its existing funnel ID `e456e750-5bb6-4ceb-bda5-cf18e64b1a26`, and the private Lead Studio route. Each redirected to the alias's pending account checkpoint; none displayed the original saved content or synthetic lead. No original record was edited or deleted.
+- **Isolation limit:** these denials occur at the pending-membership gate. They verify that this inactive alias cannot reach those private pages, but do not establish object-level access denial between two eligible, active workspaces. The existing original public publication URLs are intentionally public and are not an isolation test. Full active-to-active acceptance requires a separately eligible active disposable workspace; this alias's trial denial must not be bypassed by resetting trial claims or granting fabricated billing evidence.
+- A fresh, customer-filtered sandbox subscription read returned exactly the original subscriber's two known subscriptions (`has_more: false`): canceled trial `sub_1UkwlB8c4pFptBOLXOvWlqRt` and active paid replacement `sub_1Ukx4Y8c4pFptBOLhLHNDNyf`. The replacement remains Business, `livemode: false`, no trial, no pending update and successful default `pm_1UlLhX8c4pFptBOLCHAsZXaf`. No original subscriber billing mutation was made in these alias checks.
+
+This checkpoint changes documentation only. Validation is review of the actual browser/provider evidence and `git diff --check`; completed regression suites and CD4 fixtures were not rerun. Both approved identities, the original publications/lead and all billing history are preserved.
+
+### Remaining acceptance and exact next requirements
+
+| Open check | Required evidence / blocker |
+| --- | --- |
+| Active-to-active workspace isolation | Alias is verified but trial-ineligible and membership-pending. Need a separately eligible active disposable workspace through supported enrollment, then foreign-object access attempts; current membership-gate denials are insufficient. |
+| Failed renewal, three-day grace and recovery | The successful failed-upgrade recovery above is not a renewal. Need sandbox operator/API capabilities to drive an actual paid-period renewal failure and recover its renewal invoice. Clock advancement was unavailable in connected operation discovery. Payment-method setup is now proven through the deployed UI, superseding the earlier attachment limitation. |
+| Exact 72-hour access expiry | TPX uses server wall time; moving a Stripe test clock alone cannot prove this boundary. Requires actual timed provider evidence and server reconciliation at the boundary, or an agreed provider-bound timing procedure preserving the approved policy. |
+| Effective-date downgrade | The real schedule and its exact phase boundary were verified, but its future phase was not observed taking effect. Requires controlled provider time/eligible fixture or observing its actual effective date. |
+| Supplemental Firebase cases | Used/expired reset-link rejection and unverified/resend/duplicate-click states were not executed. Password replacement and old/new-password outcomes remain explicitly owner-observed. |
+
+LR3B is not fully accepted. No further isolated regressions would resolve these provider/time/eligible-fixture gaps. No production deployment, live billing, DNS changes, paid infrastructure, trial-ledger reset or unrelated feature work is authorized or performed.
