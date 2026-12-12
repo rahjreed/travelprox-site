@@ -175,6 +175,31 @@ test('paid re-enrollment blocks live subscriptions, unpaid invoices, foreign cus
   }
 });
 
+test('a canceled paid replacement can re-enroll again with newest predecessor and preserved history',async()=>{
+ const f=await returningFixture(),opts={config:{...config,syncEnabled:true},stripe:f.stripe};
+ await createCheckout(f.db,uid,{plan:'first',purpose:'reenroll'},opts);
+ const old=structuredClone(f.db.docs.get(f.path));
+ f.stripe.sessionsData.get(old.sessionId).status='complete';
+ Object.assign(f.db.docs.get(f.path),{status:'complete',subscriptionId:'sub_paid_return',subscriptionStatus:'canceled',currentPlan:'first'});
+ Object.assign(f.db.docs.get(f.grant),{plan:'first',stripeSubscriptionId:'sub_paid_return'});
+ f.stripe.subscriptionData.push({id:'sub_paid_return',status:'canceled'});
+ const retained=structuredClone(f.db.docs.get(f.path)),grant=structuredClone(f.db.docs.get(f.grant));
+ const firstArchive=structuredClone([...f.db.docs].filter(([key])=>key.includes('/billing/test/history/')));
+ const trialHistory=structuredClone([...f.db.docs].filter(([key])=>key.startsWith('trialHistory/')||key.startsWith('trialClaims/')));
+ const run=()=>createCheckout(f.db,uid,{plan:'economy',purpose:'reenroll'},opts);
+ const results=await Promise.all(Array.from({length:4},run));
+ assert.equal(new Set(results.map(r=>r.url)).size,1);assert.equal(f.stripe.sessionsData.size,3);
+ const next=f.db.docs.get(f.path);assert.notEqual(next.attempt.id,old.attempt.id);
+ assert.equal(next.previousSubscriptionId,'sub_paid_return');assert.equal(next.subscriptionId,null);assert.equal(next.trialUsed,true);
+ assert.equal(f.stripe.lastParams.subscription_data.trial_period_days,undefined);
+ assert.deepEqual(f.db.docs.get(f.path+'/history/'+old.attempt.id),retained);
+ for(const [key,value] of firstArchive)assert.deepEqual(f.db.docs.get(key),value);
+ assert.deepEqual(f.db.docs.get(f.grant),grant);
+ assert.deepEqual([...f.db.docs].filter(([key])=>key.startsWith('trialHistory/')||key.startsWith('trialClaims/')),trialHistory);
+ f.stripe.sessionsData.get(next.sessionId).status='complete';
+ await rejectCode(run,'checkout-already-completed');assert.equal(f.stripe.sessionsData.size,3);
+});
+
 test('verified email aliases across accounts share one trial reservation without storing raw identifiers',async()=>{
  const f=await fixture();f.db.docs.get('users/'+uid).email='Owner.Name+one@gmail.com';
  await provisionIndividual(f.db,{uid:'trial-bob',email:'ownername+two@googlemail.com',name:'Bob'});

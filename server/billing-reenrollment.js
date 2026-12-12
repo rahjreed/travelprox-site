@@ -13,8 +13,9 @@ async function context(tx,uid){
   return {user,grant,path,workspaceId:user.personalWorkspaceId,record:await tx.get(path)};
 }
 function allowed(ctx){
-  if(!canReenroll(ctx.grant,ctx.record)&&!(ctx.record?.attempt?.purpose==='reenroll'&&ctx.record.previousSubscriptionId===ctx.grant?.stripeSubscriptionId&&ctx.grant.source==='subscription'&&ctx.grant.billingMode==='test'))throw new HttpError(409,'reenrollment-unavailable');
+  if(!canReenroll(ctx.grant,ctx.record)&&!(pendingReenrollment(ctx.record)&&ctx.record.previousSubscriptionId===ctx.grant?.stripeSubscriptionId&&ctx.grant.source==='subscription'&&ctx.grant.billingMode==='test'))throw new HttpError(409,'reenrollment-unavailable');
 }
+const pendingReenrollment=record=>record?.attempt?.purpose==='reenroll'&&!record.subscriptionId;
 export async function createReenrollment(db,uid,input,{config,stripe,now=Date.now()}){
   if(Object.keys(input).some(k=>!['plan','ui','purpose'].includes(k))||input.purpose!=='reenroll'||!Object.hasOwn(config.prices,input.plan)||input.ui!==undefined&&!['hosted','embedded'].includes(input.ui))throw new HttpError(400,'invalid-billing-plan');
   if(!config.configured||!config.syncEnabled||!stripe)throw new HttpError(503,'test-checkout-not-configured');
@@ -25,13 +26,13 @@ export async function createReenrollment(db,uid,input,{config,stripe,now=Date.no
   const customer=await stripe.customers.retrieve(ctx.record.customerId);
   if(customer.deleted||customer.livemode!==false||customer.metadata?.tpx_app!=='travel-pro-x'||customer.metadata?.tpx_workspace!==ctx.workspaceId)throw new HttpError(409,'billing-record-requires-review');
   const subscriptions=await stripe.subscriptions.list({customer:customer.id,status:'all',limit:100});
-  const previousId=ctx.record.previousSubscriptionId||ctx.record.subscriptionId;
+  const previousId=ctx.record.subscriptionId||ctx.record.previousSubscriptionId;
   if(subscriptions.has_more||!subscriptions.data.some(s=>s.id===previousId)||subscriptions.data.some(s=>!['canceled','incomplete_expired'].includes(s.status)))throw new HttpError(409,'subscription-already-exists');
   const invoices=await stripe.invoices.list({customer:customer.id,limit:100});
   if(invoices.has_more||invoices.data.some(i=>!['paid','void'].includes(i.status)))throw new HttpError(409,'outstanding-invoice-requires-review');
   const sessions=await stripe.checkout.sessions.list({customer:customer.id,limit:100});
   if(sessions.has_more)throw new HttpError(409,'billing-record-requires-review');
-  const existing=ctx.record.attempt?.purpose==='reenroll'?ctx.record:null;
+  const existing=pendingReenrollment(ctx.record)?ctx.record:null;
   const completed=existing&&sessions.data.find(s=>s.status==='complete'&&s.metadata?.tpx_attempt===existing.attempt.id);
   if(completed)throw new HttpError(409,'checkout-already-completed');
   const open=sessions.data.filter(s=>s.status==='open');
@@ -46,7 +47,7 @@ export async function createReenrollment(db,uid,input,{config,stripe,now=Date.no
   ctx=await db.runTransaction(async tx=>{
     const latest=await context(tx,uid);allowed(latest);
     if(latest.record.customerId!==customer.id||latest.record.syncLease)throw new HttpError(409,'checkout-state-conflict');
-    if(latest.record.attempt?.purpose==='reenroll'&&!(stale&&latest.record.attempt.id===existing.attempt.id)){
+    if(pendingReenrollment(latest.record)&&!(stale&&latest.record.attempt.id===existing.attempt.id)){
       if(latest.record.attempt.plan!==input.plan)throw new HttpError(409,'checkout-already-open');
       if(now-latest.record.attempt.startedAt>20*3600000&&!latest.record.sessionId)throw new HttpError(409,'billing-record-requires-review');
       return latest;
