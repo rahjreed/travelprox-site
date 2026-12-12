@@ -1,0 +1,34 @@
+{
+  "evidenceType": "existing shutdown receipt and previously observed Preview closure; no acceptance rerun",
+  "timingRouteDisabled": {
+    "source": "artifacts/lr3b-timing-disabled.json (existing local sanitized receipt)",
+    "at": "2026-12-12T19:33:16.216Z",
+    "sha": "e1fe969d8a33243e07240b37827f9cc38fd0d70f",
+    "status": 404,
+    "result": {"error": "not-found"}
+  },
+  "timingProviderCleanup": {
+    "source": "existing report, provider readbacks and lr3b-timing-2026-12-12.json",
+    "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+    "subscriptionStatus": "canceled",
+    "scheduleId": "sub_sched_1UlvnT8c4pFptBOLrMpXR7Sq",
+    "scheduleStatus": "canceled",
+    "recordsRetained": true
+  },
+  "isolationPageDisabled": {
+    "source": "previously observed browser reload and authenticated Vercel deployment verification",
+    "observedOn": "2026-12-12",
+    "sha": "8d428b9e06155255540dbf10b10f940a49b6f25a",
+    "deploymentId": "dpl_9j4FpWxBxrwReXAgj1dGsZD64dB5",
+    "deploymentState": "READY",
+    "target": null,
+    "branch": "preview/multi-tenant-foundation",
+    "remoteBranchVerified": true,
+    "origin": "https://preview.travelprox.com",
+    "path": "/acceptance/lr3b/",
+    "message": "Preview acceptance surface unavailable.",
+    "disabledActions": ["Prepare my disposable fixtures", "Run isolation checks", "Verify my fixtures unchanged"],
+    "dashboardRestored": true,
+    "subscriberStillActive": true
+  }
+}
