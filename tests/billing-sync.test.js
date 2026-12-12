@@ -9,6 +9,8 @@ import {verifiedStripeEvent,rawRequest} from '../server/stripe-webhook.js';
 import {createHandler} from '../api/billing.js';
 import {HttpError} from '../server/http.js';
 import {uid,secret,sdk,fixture} from './billing-fixture.js';
+import {canReenroll} from '../server/billing-reenrollment.js';
+import {billingSummary} from '../server/billing.js';
 const rejectCode=(fn,code)=>assert.rejects(fn,e=>e.message===code);
 test('webhook signatures require exact raw bytes, current timestamp and correct secret',async()=>{
   const raw=Buffer.from(JSON.stringify({id:'evt_valid',type:'customer.subscription.updated',livemode:false})),settings={syncEnabled:true,webhookSecret:secret};
@@ -140,5 +142,23 @@ test('a verified reused payment fingerprint denies and cancels a second trial bu
  let cancels=0;f.stripe.subscriptions.cancel=async(id,params)=>{assert.equal(id,'sub_second');assert.equal(params.invoice_now,false);cancels++;};
  assert.equal((await reconcileMembership(f.db,'second-trial',f)).outcome,'trial-ineligible');assert.equal(cancels,1);assert.equal((await accountSummary(f.db,'second-trial')).entitlements.active,false);
  assert.deepEqual([...f.db.docs].filter(([p])=>p.startsWith('trialHistory/')),historical);
+ const denied=f.db.docs.get(secondPath+'/entitlements/current');assert.equal(denied.status,'inactive');assert.equal(denied.source,'subscription');assert.equal(denied.stripeSubscriptionId,'sub_second');
+ assert.equal(canReenroll(denied,f.db.docs.get(secondPath+'/billing/test')),false);
+ f.subscription.status='canceled';await reconcileMembership(f.db,'second-trial',f);
+ assert.equal((await accountSummary(f.db,'second-trial')).entitlements.active,false);
+ assert.equal(canReenroll(f.db.docs.get(secondPath+'/entitlements/current'),f.db.docs.get(secondPath+'/billing/test')),true);
+ assert.equal((await billingSummary(f.db,'second-trial',f)).purpose,'reenroll');
+ assert.deepEqual([...f.db.docs].filter(([p])=>p.startsWith('trialHistory/')),historical);
  f.subscription.status='active';assert.equal((await reconcileMembership(f.db,'second-trial',f)).outcome,'active');assert.equal((await accountSummary(f.db,'second-trial')).entitlements.active,true);
+});
+
+test('a verified canceled first enrollment repairs pending billing lineage without granting access or replacing the workspace',async()=>{
+ const f=await fixture();f.subscription.status='canceled';
+ assert.equal(f.db.docs.get(f.path+'/entitlements/current').source,'none');
+ assert.equal((await reconcileMembership(f.db,uid,f)).outcome,'inactive');
+ const grant=f.db.docs.get(f.path+'/entitlements/current'),record=f.db.docs.get(f.path+'/billing/test');
+ assert.equal(grant.status,'inactive');assert.equal(grant.source,'subscription');assert.equal(grant.stripeCustomerId,record.customerId);assert.equal(grant.stripeSubscriptionId,record.subscriptionId);
+ assert.equal((await accountSummary(f.db,uid)).entitlements.active,false);assert.equal(canReenroll(grant,record),true);
+ const user=f.db.docs.get('users/'+uid);assert.equal((await provisionIndividual(f.db,{uid,email:user.email,name:user.name})).created,false);
+ assert.equal(f.db.docs.get('users/'+uid).personalWorkspaceId,f.workspace);
 });

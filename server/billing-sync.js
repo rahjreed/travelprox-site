@@ -82,6 +82,10 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const trialDenied=subscription.status==='trialing'&&trial&&!trial.eligible;
       if(trialDenied)access={...access,active:false,validUntil:null};
       const protectedNow=protectedGrant(latest.grant,latest.record),owned=managed(latest.grant,latest.record),at=new Date().toISOString();
+      // Keep verified billing lineage even when the first trial never activates.
+      // An inactive subscription grant enables the existing paid re-enrollment
+      // workflow after cancellation; it never grants trial or member access.
+      const canceledEnrollment=latest.grant?.source==='none'&&latest.grant.status==='pending'&&['canceled','incomplete_expired'].includes(subscription.status);
       // A pending upgrade must never grant the higher limits before payment. Keep only the
       // already-paid access window while Stripe still reports an active pending update.
       const item=subscription.items?.data?.[0],periodEnd=item?.current_period_end||subscription.current_period_end;
@@ -90,7 +94,7 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const hold=owned&&!blocked&&!access.active&&subscription.status==='active'&&!!subscription.pending_update&&latest.grant.status==='active'&&Date.parse(latest.grant.validUntil)>Date.now();
       let outcome=protectedNow?'protected':trialDenied?'trial-ineligible':blocked||trialChanged?'plan-review-required':hold?'payment-pending':access.active?'active':'inactive';
       if(!protectedNow)trial?.writes();
-      if(!protectedNow&&!hold&&!trialChanged&&(access.active||owned)){
+      if(!protectedNow&&!hold&&!trialChanged&&(access.active||owned||trialDenied||canceledEnrollment)){
         const grant={status:access.active?'active':'inactive',source:'subscription',plan:access.active?plan:latest.grant.plan||record.attempt.plan,lifetime:false,billingMode:'test',stripeCustomerId:record.customerId,stripeSubscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,trialEndsAt:access.trialEndsAt,validUntil:access.active?access.validUntil:latest.grant.status==='inactive'?latest.grant.validUntil:at};
         if(Object.entries(grant).some(([key,value])=>latest.grant[key]!==value)){
           const revision=(latest.grant.revision||0)+1;
