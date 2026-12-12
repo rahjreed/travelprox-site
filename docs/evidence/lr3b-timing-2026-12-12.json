@@ -1,0 +1,324 @@
+{
+  "scope": "Real Stripe sandbox objects and unchanged TPX policy/serving functions at controlled fixture timestamps. Not 72 real elapsed hours, subscriber browser time travel, webhook reconciliation or tenant-isolation acceptance.",
+  "executedApplicationSha": "9b6c50a66b3461877b01664af3ea4052b72c6204",
+  "environment": "preview",
+  "stripeAccount": "acct_1UeuTd8c4pFptBOL",
+  "livemode": false,
+  "runId": "7a3d6c25-0449-41cb-9b1a-9445a5025895",
+  "clockId": "clock_1UlvdD8c4pFptBOL7h0ioRJm",
+  "customerId": "cus_VnWgacIZzyK22D",
+  "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+  "schedule": {
+    "scheduled": true,
+    "runId": "7a3d6c25-0449-41cb-9b1a-9445a5025895",
+    "scheduleId": "sub_sched_1UlvnT8c4pFptBOLrMpXR7Sq",
+    "effectiveAt": 1799215276
+  },
+  "canonicalFailureEvent": {
+    "id": "evt_1UlveW8c4pFptBOLwZafv7AG",
+    "created": 1797102495
+  },
+  "retryFailureEvent": {
+    "id": "evt_1Ulvk58c4pFptBOLGt6qnht2",
+    "created": 1797102840
+  },
+  "stages": {
+    "initial": {
+      "observedAt": "2026-12-12T19:07:01.349Z",
+      "clockTime": 1793944876,
+      "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+      "status": "active",
+      "plan": "business",
+      "invoice": {
+        "id": "in_1UlvdF8c4pFptBOLuLJEEGPI",
+        "status": "paid",
+        "reason": "subscription_create",
+        "paid": 3900,
+        "remaining": 0,
+        "attempts": 1,
+        "periodStart": 1793944876,
+        "periodEnd": 1793944876
+      },
+      "access": {
+        "at": 1793944876000,
+        "active": true,
+        "plan": "business",
+        "funnels": 5,
+        "validUntil": "2026-12-06T06:01:16.000Z"
+      },
+      "grace": null
+    },
+    "grace": {
+      "observedAt": "2026-12-12T19:13:22.924Z",
+      "clockTime": 1797102789,
+      "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+      "status": "past_due",
+      "plan": "business",
+      "invoice": {
+        "id": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "status": "open",
+        "reason": "subscription_cycle",
+        "paid": 0,
+        "remaining": 3900,
+        "attempts": 4,
+        "periodStart": 1793944876,
+        "periodEnd": 1796536876
+      },
+      "access": {
+        "at": 1797102789000,
+        "active": true,
+        "plan": "business",
+        "funnels": 5,
+        "validUntil": "2026-12-15T19:08:15.000Z"
+      },
+      "grace": {
+        "invoiceId": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+        "startsAt": 1797102495000,
+        "endsAt": 1797361695000,
+        "priorPaidInvoiceId": "in_1UlvdF8c4pFptBOLuLJEEGPI"
+      },
+      "boundary": {
+        "start": {
+          "at": 1797102495000,
+          "active": true,
+          "plan": "business",
+          "funnels": 5,
+          "validUntil": "2026-12-15T19:08:15.000Z"
+        },
+        "before": {
+          "at": 1797361694999,
+          "active": true,
+          "plan": "business",
+          "funnels": 5,
+          "validUntil": "2026-12-15T19:08:15.000Z"
+        },
+        "exact": {
+          "at": 1797361695000,
+          "active": false,
+          "plan": null,
+          "funnels": 0,
+          "validUntil": null
+        },
+        "after": {
+          "at": 1797361695001,
+          "active": false,
+          "plan": null,
+          "funnels": 0,
+          "validUntil": null
+        }
+      }
+    },
+    "retry": {
+      "observedAt": "2026-12-12T19:14:10.656Z",
+      "clockTime": 1797102789,
+      "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+      "status": "past_due",
+      "plan": "business",
+      "invoice": {
+        "id": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "status": "open",
+        "reason": "subscription_cycle",
+        "paid": 0,
+        "remaining": 3900,
+        "attempts": 4,
+        "periodStart": 1793944876,
+        "periodEnd": 1796536876
+      },
+      "access": {
+        "at": 1797102789000,
+        "active": true,
+        "plan": "business",
+        "funnels": 5,
+        "validUntil": "2026-12-15T19:08:15.000Z"
+      },
+      "grace": {
+        "invoiceId": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+        "startsAt": 1797102495000,
+        "endsAt": 1797361695000,
+        "priorPaidInvoiceId": "in_1UlvdF8c4pFptBOLuLJEEGPI"
+      },
+      "boundary": {
+        "start": {
+          "at": 1797102495000,
+          "active": true,
+          "plan": "business",
+          "funnels": 5,
+          "validUntil": "2026-12-15T19:08:15.000Z"
+        },
+        "before": {
+          "at": 1797361694999,
+          "active": true,
+          "plan": "business",
+          "funnels": 5,
+          "validUntil": "2026-12-15T19:08:15.000Z"
+        },
+        "exact": {
+          "at": 1797361695000,
+          "active": false,
+          "plan": null,
+          "funnels": 0,
+          "validUntil": null
+        },
+        "after": {
+          "at": 1797361695001,
+          "active": false,
+          "plan": null,
+          "funnels": 0,
+          "validUntil": null
+        }
+      }
+    },
+    "expired": {
+      "observedAt": "2026-12-12T19:16:33.601Z",
+      "clockTime": 1797361696,
+      "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+      "status": "past_due",
+      "plan": "business",
+      "invoice": {
+        "id": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "status": "open",
+        "reason": "subscription_cycle",
+        "paid": 0,
+        "remaining": 3900,
+        "attempts": 6,
+        "periodStart": 1793944876,
+        "periodEnd": 1796536876
+      },
+      "access": {
+        "at": 1797361696000,
+        "active": false,
+        "plan": null,
+        "funnels": 0,
+        "validUntil": null
+      },
+      "grace": {
+        "invoiceId": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+        "startsAt": 1797102495000,
+        "endsAt": 1797361695000,
+        "priorPaidInvoiceId": "in_1UlvdF8c4pFptBOLuLJEEGPI"
+      },
+      "boundary": {
+        "start": {
+          "at": 1797102495000,
+          "active": true,
+          "plan": "business",
+          "funnels": 5,
+          "validUntil": "2026-12-15T19:08:15.000Z"
+        },
+        "before": {
+          "at": 1797361694999,
+          "active": true,
+          "plan": "business",
+          "funnels": 5,
+          "validUntil": "2026-12-15T19:08:15.000Z"
+        },
+        "exact": {
+          "at": 1797361695000,
+          "active": false,
+          "plan": null,
+          "funnels": 0,
+          "validUntil": null
+        },
+        "after": {
+          "at": 1797361695001,
+          "active": false,
+          "plan": null,
+          "funnels": 0,
+          "validUntil": null
+        }
+      }
+    },
+    "recovered": {
+      "observedAt": "2026-12-12T19:17:00.590Z",
+      "clockTime": 1797361696,
+      "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+      "status": "active",
+      "plan": "business",
+      "invoice": {
+        "id": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "status": "paid",
+        "reason": "subscription_cycle",
+        "paid": 3900,
+        "remaining": 0,
+        "attempts": 6,
+        "periodStart": 1793944876,
+        "periodEnd": 1796536876
+      },
+      "access": {
+        "at": 1797361696000,
+        "active": true,
+        "plan": "business",
+        "funnels": 5,
+        "validUntil": "2027-01-06T06:01:16.000Z"
+      },
+      "grace": null
+    },
+    "scheduled": {
+      "observedAt": "2026-12-12T19:17:36.336Z",
+      "clockTime": 1797361696,
+      "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+      "status": "active",
+      "plan": "business",
+      "invoice": {
+        "id": "in_1UlveQ8c4pFptBOLyxwGsDGz",
+        "status": "paid",
+        "reason": "subscription_cycle",
+        "paid": 3900,
+        "remaining": 0,
+        "attempts": 6,
+        "periodStart": 1793944876,
+        "periodEnd": 1796536876
+      },
+      "access": {
+        "at": 1797361696000,
+        "active": true,
+        "plan": "business",
+        "funnels": 5,
+        "validUntil": "2027-01-06T06:01:16.000Z"
+      },
+      "grace": null
+    },
+    "downgraded": {
+      "observedAt": "2026-12-12T19:26:04.671Z",
+      "clockTime": 1799222476,
+      "subscriptionId": "sub_1UlvdF8c4pFptBOLMVS45anb",
+      "status": "active",
+      "plan": "economy",
+      "invoice": {
+        "id": "in_1UlvsB8c4pFptBOLj8KBwSZ4",
+        "status": "paid",
+        "reason": "subscription_cycle",
+        "paid": 1900,
+        "remaining": 0,
+        "attempts": 1,
+        "periodStart": 1796536876,
+        "periodEnd": 1799215276
+      },
+      "access": {
+        "at": 1799222476000,
+        "active": true,
+        "plan": "economy",
+        "funnels": 2,
+        "validUntil": "2027-02-06T06:01:16.000Z"
+      },
+      "grace": null
+    }
+  },
+  "cleanup": {
+    "closed": true,
+    "status": "canceled",
+    "observedAt": "2026-12-12T19:27:54.762Z"
+  },
+  "independentSubscriberReadback": {
+    "subscriptionId": "sub_1Ukx4Y8c4pFptBOLhLHNDNyf",
+    "status": "active",
+    "plan": "business",
+    "testClock": null,
+    "trialEnd": null,
+    "pendingUpdate": null,
+    "defaultPaymentMethod": "pm_1UlLhX8c4pFptBOLCHAsZXaf"
+  }
+}
