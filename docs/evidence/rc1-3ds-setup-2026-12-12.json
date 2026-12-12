@@ -1,0 +1,85 @@
+{
+  "scope": "actual TPX Preview payment-method SetupIntent 3DS2; not paid Checkout or external redirect acceptance",
+  "date": "2026-12-12",
+  "applicationCommit": "972881b74360a50ed693f0575ed14e5de39d37ca",
+  "origin": "https://preview.travelprox.com",
+  "stripeContext": "acct_1UeuTd8c4pFptBOL",
+  "livemode": false,
+  "customer": "cus_VnXQgE3c8H78bU",
+  "subscription": "sub_1Ulwdn8c4pFptBOL8vfuTx1F",
+  "workspace": "individual-1110d66dee16f8d1715b4406a7a30ecab3ca222de7340cfd9b4e4a42d0cbc5a3",
+  "approvedAction": "Owner explicitly approved sandbox 3155 save, cancellation/success testing and exact original 4242 restoration.",
+  "baseline": {
+    "defaultPaymentMethod": "pm_1Ulwdk8c4pFptBOLVGcGmxTx",
+    "last4": "4242",
+    "status": "active",
+    "price": "price_1Ui3gL8c4pFptBOLb8085wmI",
+    "latestInvoice": "in_1Ulwdl8c4pFptBOLtw5Qs5e6"
+  },
+  "cancellation": {
+    "setupIntent": "seti_1Ulxi48c4pFptBOLObcQlAyi",
+    "attempt": "setatt_1UlxlS8c4pFptBOLimdMt6j4",
+    "status": "failed",
+    "setupIntentStatus": "requires_payment_method",
+    "error": "setup_intent_authentication_failure",
+    "threeDS": {
+      "result": "failed",
+      "result_reason": "rejected",
+      "version": "2.1.0"
+    },
+    "uiFeedback": "We are unable to authenticate your payment method. Please choose a different payment method and try again.",
+    "originalDefaultUnchanged": true
+  },
+  "success": {
+    "id": "seti_1Ulxi48c4pFptBOLObcQlAyi",
+    "status": "succeeded",
+    "livemode": false,
+    "customer": "cus_VnXQgE3c8H78bU",
+    "payment_method": "pm_1UlxmI8c4pFptBOLDabrng64",
+    "metadata": {
+      "tpx_app": "travel-pro-x",
+      "tpx_operation": "0e03920b-e2fe-4996-b726-4ed2b9ee9ac2",
+      "tpx_workspace": "individual-1110d66dee16f8d1715b4406a7a30ecab3ca222de7340cfd9b4e4a42d0cbc5a3"
+    },
+    "latest_attempt": {
+      "id": "setatt_1UlxmI8c4pFptBOLdBbTXfPH",
+      "status": "succeeded",
+      "created": 1797110666,
+      "three_d_secure": {
+        "authentication_flow": "challenge",
+        "electronic_commerce_indicator": "05",
+        "result": "authenticated",
+        "result_reason": null,
+        "transaction_id": "2b0930b1-7df8-41eb-a37d-b86444211abd",
+        "version": "2.1.0"
+      }
+    }
+  },
+  "restored": {
+    "verifiedAt": "2026-12-12T21:27:58.230Z",
+    "status": "active",
+    "defaultPaymentMethod": "pm_1Ulwdk8c4pFptBOLVGcGmxTx",
+    "latestInvoice": "in_1Ulwdl8c4pFptBOLtw5Qs5e6",
+    "trialStart": null,
+    "trialEnd": null,
+    "schedule": null,
+    "pendingUpdate": null,
+    "items": [
+      {
+        "id": "si_VnXjikjBkQTHSq",
+        "price": "price_1Ui3gL8c4pFptBOLb8085wmI",
+        "currentPeriodStart": 1797106293,
+        "currentPeriodEnd": 1799784693
+      }
+    ],
+    "uiMaskedMethod": "VISA •••• 4242",
+    "uiMembership": "Economy paid active; next billing/access January 12, 2027"
+  },
+  "limits": [
+    "No new charge, plan change or subscription was created.",
+    "The same SetupIntent was retried after cancellation; no second setup operation was required.",
+    "3DS completed inline with redirect if_required; no top-level bank redirect or paid Checkout is claimed.",
+    "Original and new payment methods and all setup attempt history remain attached/retained; no method was deleted.",
+    "Existing subscriber content, trial ledgers and CD4/diagnostic fixtures were not addressed for mutation."
+  ]
+}
