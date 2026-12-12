@@ -25,6 +25,7 @@ Run these actions in order, retrieving `status` after each until the clock is re
 | --- | --- |
 | `initialize` | New clock/customer/subscription, paid Business initial invoice, active access with five slots |
 | `fail-renewal` | Advance to renewal plus two hours; open attempted `subscription_cycle` invoice, prior paid period, real failure evidence and 72-hour grace |
+| `align-clock` | When a historical clock predates Stripe's wall-time failure event, advance it to server time plus 60 seconds, strictly before the next renewal. This changes neither the event nor server time; recheck status after settling. |
 | `retry-failure` | Real declined retry; first failure and original deadline unchanged |
 | `expire-grace` | Clock after original 72-hour deadline, inactive fixture entitlement; boundary snapshots active immediately before, inactive exactly at/after deadline |
 | `recover` | Pay the same renewal invoice with the fixture's successful test method; paid invoice, same subscription active, grace cleared and Business limits restored |

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {authorizeTiming,runTiming,timingObservation,timingPath,timingApp} from '../server/billing-timing.js';
+import {authorizeTiming,runTiming,timingObservation,timingPath,timingApp,alignmentTarget} from '../server/billing-timing.js';
 import {AuditStore} from './integration-fixture.js';
 import {createHandler} from '../api/billing.js';
 
@@ -8,6 +8,14 @@ const now=1796960000000,secret='isolated-diagnostic-secret-at-least-32-character
 const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'preview/multi-tenant-foundation',TPX_LR3B_TIMING_EXPIRES_AT:new Date(now+3600000).toISOString(),TPX_LR3B_TIMING_SECRET:secret};
 const req={headers:{authorization:'Bearer '+secret}};
 const reject=(fn,code)=>assert.rejects(fn,e=>e.message===code);
+
+test('historical fixture alignment cannot move backwards or cross another renewal',()=>{
+  const sub={status:'past_due',items:{data:[{current_period_end:Math.floor(now/1000)+86400}]}};
+  assert.equal(alignmentTarget({frozen_time:Math.floor(now/1000)-86400},sub,now),Math.floor(now/1000)+60);
+  assert.equal(alignmentTarget({frozen_time:Math.floor(now/1000)+120},sub,now),null);
+  assert.throws(()=>alignmentTarget({frozen_time:0},{...sub,status:'active'},now));
+  assert.throws(()=>alignmentTarget({frozen_time:0},{...sub,items:{data:[{current_period_end:Math.floor(now/1000)+30}]}},now));
+});
 
 test('timing credential is branch-bound, expiring and unavailable in production',()=>{
   authorizeTiming(req,env,now);

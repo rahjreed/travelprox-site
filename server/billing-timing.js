@@ -9,9 +9,15 @@ import {effectiveEntitlements} from './accounts.js';
 export const timingPath='_lr3bTiming/provider-v1';
 export const timingApp='travel-pro-x-lr3b-timing';
 const id=value=>typeof value==='string'?value:value?.id;
-const actions=['review-initialization','initialize','status','fail-renewal','retry-failure','expire-grace','recover','schedule-downgrade','apply-downgrade','close'];
+const actions=['review-initialization','align-clock','initialize','status','fail-renewal','retry-failure','expire-grace','recover','schedule-downgrade','apply-downgrade','close'];
 const digest=value=>createHash('sha256').update(value).digest();
 const requireCheck=(ok,code)=>{if(!ok)throw new HttpError(409,code);};
+
+export function alignmentTarget(clock,subscription,now){
+  const target=Math.floor(now/1000)+60;
+  requireCheck(subscription.status==='past_due'&&Number.isSafeInteger(subscription.items?.data?.[0]?.current_period_end)&&target<subscription.items.data[0].current_period_end,'timing-alignment-outside-period');
+  return clock.frozen_time>=target?null:target;
+}
 
 export function authorizeTiming(req,env=process.env,now=Date.now()){
   const expires=Date.parse(env.TPX_LR3B_TIMING_EXPIRES_AT||'');
@@ -113,6 +119,14 @@ export async function runTiming(db,stripe,config,input,{now=Date.now()}={}){
       await stripe.testHelpers.testClocks.advance(run.clockId,{frozen_time:timestamp},key('advance-'+timestamp));
       return {pending:true,runId:run.id,clockId:run.clockId,target:timestamp};
     };
+    if(action==='align-clock'){
+      // Stripe's Event.created remains wall time even on a historical clock.
+      // Advance only the fixture clock, never alter provider event timestamps or
+      // server time, and never cross another renewal while catching up.
+      requireCheck(!!run.failureTarget&&before.invoice.reason==='subscription_cycle'&&before.invoice.status==='open'&&before.invoice.remaining>0,'timing-failed-renewal-required');
+      const target=alignmentTarget(clock,sub,now);
+      return target===null?{alreadyAligned:true,runId:run.id}:advance(target);
+    }
     if(action==='fail-renewal'){
       if(run.failureTarget)return clock.frozen_time>=run.failureTarget?{alreadyAdvanced:true,runId:run.id}:advance(run.failureTarget);
       requireCheck(sub.status==='active'&&before.invoice.status==='paid'&&before.plan==='business','timing-paid-period-required');
