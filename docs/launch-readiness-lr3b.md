@@ -323,3 +323,26 @@ Actual browser execution at **2026-12-12 20:27 UTC**, signed in as active Econom
 These are real deployed API responses using the active subscriber's normal Firebase bearer session, not pending-membership redirects or mocked authorization. The page displayed each status/error and the successful own-workspace control. No retained original object was used for a write probe.
 
 Prepared only the second subscriber's disposable, unpublished draft `e024cfbe-70bd-416a-8032-bc46aad7ce9e` and synthetic private lead `f7b41e4c-cafc-4c36-8a73-61c1b9db743d`; published count remains zero. Owner readback SHA-256 baselines: funnel metadata/draft `01f318b8d4f10a4dba507386ce2312b98dfb84bcc95a48389fea9ec7513f9e9b`; lead `d341474e3e9ff30eede805c7d89fe05d7489ee6b5b519185487ede3ac99d462e`. The page stopped its remaining write probes because the other subscriber has not prepared disposable targets yet. **Remaining:** owner signs in as `alarmguyindy@gmail.com` in the same browser; prepare its disposable fixtures, probe the second workspace and verify owner content. Then switch back to the second subscriber for the reverse disposable-object writes and hash verification. Full bidirectional isolation is not yet claimed. Both active subscriptions and all subscriber records are preserved.
+
+### Reverse isolation — original active subscriber passed foreign-object denials
+
+The owner signed in as `alarmguyindy@gmail.com` and returned control. Actual Preview displayed **Rahj Reed / Business Class active**, 100 XP. On the previously verified application/acceptance page, prepared only a new unpublished draft `9c917741-69d4-43d4-9e1e-5c355c614d7e` and synthetic private lead `4489470a-3dcb-4118-b1e3-e238323b070b` in its own workspace. The library still showed the retained primary website and independent funnel **Published**, **2/5 slots**, plus the new disposable draft (**3/25 saved funnels**).
+
+Actual signed-in API execution **2026-12-12 20:33:54–20:34:01 UTC**:
+
+| Probe from original subscriber into second workspace | Actual result |
+| --- | --- |
+| Own active workspace positive control | 200, correct workspace and active entitlement |
+| Foreign workspace read and foreign-workspace lead creation | Each 403 `workspace-access-denied` |
+| Foreign disposable draft read and funnel-filtered leads, analytics, responses | Each 404 `funnel-not-found` |
+| Second subscriber invoice `in_1Ulwdl8c4pFptBOLtw5Qs5e6` | 404 `invoice-not-found` |
+| Foreign disposable private lead read | 403 `workspace-access-denied` |
+| Foreign disposable lead update, valid initial revision | 404 `lead-not-found` |
+| Foreign disposable draft save, valid initial revision | 404 `funnel-not-found` |
+| Create a draft by copying the foreign disposable draft | 404 `funnel-not-found` |
+
+All eleven negative API probes passed; no foreign object was returned and no attempted foreign write succeeded. Existing retained original publications/lead were never write targets. Full acceptance still requires the second subscriber's owner readback and its remaining disposable-write probes against the now-created original fixtures.
+
+**Acceptance-harness correction:** the initial owner Verify at 20:34:03 returned a hash mismatch. Those initial digests used raw `JSON.stringify` on Firestore maps, whose decode preserves provider field order; they are order-sensitive and are not a reliable semantic integrity comparison. The mismatch is recorded rather than reported as a preservation pass. Updated only the client acceptance harness to recursively sort object keys (preserving array order), verify the exact disposable shape/ownership, unchanged revision zero, blank draft and original synthetic lead notes, and explicitly discard legacy order-sensitive digests before establishing a new canonical baseline. Canonical baselines established later must not be described as hashes captured before earlier probes. Added **two passing targeted tests** for field-order equivalence, value/array differences and detection of the actual possible foreign save/update effects. No server authorization, subscriber data, membership policy or CD4 fixture changed. Actual corrected readback follows after its Preview deployment.
+
+Read-only preservation check in the original subscriber's Lead Studio displayed the retained **LR3B Synthetic Lead**, `lr3b-acceptance@example.invalid`, **LR3B Independent Test Quiz / Relaxation seeker**, `/lr3b-acceptance`, all three original questions/answers, **Marketing email consent: No**, and the exact private note **LR3B retention baseline: preserve this synthetic lead and its consent across membership changes.** No Save control was used. The only extra lead is the explicitly created disposable isolation lead. Build and syntax/diff checks passed for the integrity correction; the existing recorder chunk warning remains unchanged.

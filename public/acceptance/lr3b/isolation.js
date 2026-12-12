@@ -1,4 +1,5 @@
 // Temporary client acceptance surface. No privileged endpoint or diagnostic credential.
+import {canonical,fixtureIntact} from './integrity.js';
 const output=document.querySelector('#results'),identity=document.querySelector('#identity');
 const buttons=[...document.querySelectorAll('button')];
 const approved={
@@ -9,7 +10,10 @@ const storageKey='tpx-lr3b-isolation-v1';
 const report={version:1,observations:[]};
 function show(){output.textContent=JSON.stringify(report,null,2);}
 function record(value){report.observations.push({at:new Date().toISOString(),...value});show();}
-const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value))))).map(x=>x.toString(16).padStart(2,'0')).join('');
+async function digest(value){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(canonical(value))));
+ return Array.from(new Uint8Array(bytes)).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
 async function main(){
  if(location.origin!=='https://preview.travelprox.com'||Date.now()>=Date.parse('2026-12-14T00:00:00Z'))throw Error('Preview acceptance surface unavailable.');
  const {auth,ready}=await import('/member/client.js');
@@ -25,7 +29,7 @@ async function main(){
  async function fingerprint(ref){
   const funnel=await ok('/api/member?action=funnels&id='+encodeURIComponent(ref.funnel));
   const lead=await ok('/api/leads?workspaceId='+own.workspace+'&id='+encodeURIComponent(ref.lead));
-  return {funnel:await digest({selected:funnel.selected,draft:funnel.draft}),lead:await digest(lead)};
+  return {hashes:{funnel:await digest({selected:funnel.selected,draft:funnel.draft}),lead:await digest(lead)},intact:fixtureIntact(funnel,lead,ref,uid)};
  }
  async function prepare(){
   const saved=fixtures();if(saved[uid]){record({check:'fixtures-already-prepared',reference:saved[uid]});return;}
@@ -36,7 +40,8 @@ async function main(){
   const created=await ok('/api/member',{action:'funnel',operation:'create',name:'LR3B Disposable Isolation Draft',slug:'lr3b-isolation-probe',operationId});
   const lead=await ok('/api/leads',{workspaceId:own.workspace,name:'LR3B Disposable Isolation Lead',email:'lr3b-isolation@example.invalid',notes:'Disposable isolation baseline; no subscriber content.'});
   const ref={workspace:own.workspace,funnel:created.id,lead:lead.id};
-  ref.hashes=await fingerprint(ref);saved[uid]=ref;localStorage.setItem(storageKey,JSON.stringify(saved));
+  const snapshot=await fingerprint(ref);if(!snapshot.intact)throw Error('Prepared fixture shape mismatch.');
+  ref.hashes=snapshot.hashes;ref.hashVersion=2;saved[uid]=ref;localStorage.setItem(storageKey,JSON.stringify(saved));
   record({check:'fixtures-prepared',reference:ref,publishedCount:funnels.published||0});
  }
  async function probe(check,path,data,expected){
@@ -63,8 +68,15 @@ async function main(){
   await probe('foreign-funnel-copy','/api/member',{action:'funnel',operation:'create',sourceId:ref.funnel,name:'LR3B Forbidden Copy',slug:'lr3b-forbidden-copy',operationId:crypto.randomUUID()},404);
  }
  async function verify(){
-  const ref=fixtures()[uid];if(!ref)throw Error('Prepare own fixtures first.');
-  const hashes=await fingerprint(ref);record({check:'own-fixtures-unchanged',reference:ref,hashes,pass:hashes.funnel===ref.hashes.funnel&&hashes.lead===ref.hashes.lead});
+  const saved=fixtures(),ref=saved[uid];if(!ref)throw Error('Prepare own fixtures first.');
+  let snapshot=await fingerprint(ref);
+  if(!snapshot.intact){record({check:'own-disposable-shape-and-revision',pass:false});return;}
+  if(ref.hashVersion!==2){
+   record({check:'legacy-order-sensitive-hashes-discarded',reason:'Firestore map key order is not canonical; original digest is not an integrity comparison.',shapeAndRevisionIntact:true});
+   ref.hashes=snapshot.hashes;ref.hashVersion=2;saved[uid]=ref;localStorage.setItem(storageKey,JSON.stringify(saved));
+   record({check:'canonical-baseline-established',reference:ref});snapshot=await fingerprint(ref);
+  }
+  record({check:'own-fixtures-unchanged',reference:ref,hashes:snapshot.hashes,shapeAndRevisionIntact:snapshot.intact,pass:snapshot.intact&&snapshot.hashes.funnel===ref.hashes.funnel&&snapshot.hashes.lead===ref.hashes.lead});
  }
  for(const [id,action] of [['prepare',prepare],['run',run],['verify',verify]])document.getElementById(id).onclick=async()=>{buttons.forEach(b=>b.disabled=true);try{await action();}catch(error){record({error:error.message});}finally{buttons.forEach(b=>b.disabled=false);}};
  buttons.forEach(b=>b.disabled=false);show();
