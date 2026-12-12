@@ -15,7 +15,7 @@ async function digest(value){
  return Array.from(new Uint8Array(bytes)).map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 async function main(){
- if(location.origin!=='https://preview.travelprox.com'||Date.now()>=Date.parse('2026-12-14T00:00:00Z'))throw Error('Preview acceptance surface unavailable.');
+ if(location.origin!=='https://preview.travelprox.com'||Date.now()>=Date.parse('2026-12-12T00:00:00Z'))throw Error('Preview acceptance surface unavailable.');
  const {auth,ready}=await import('/member/client.js');
  const account=await ready,uid=auth.currentUser?.uid,own=approved[uid];
  if(!own||!account.entitlements.active)throw Error('Approved active disposable subscriber required.');

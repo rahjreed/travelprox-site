@@ -1,0 +1,74 @@
+{
+  "evidenceType": "actual Preview browser/API observations, transcribed from visible acceptance results",
+  "integrityCheckerCommit": "3c4d3dffb1c9135c498748c4a53b75a0b03d89c1",
+  "finalPassDeployment": "dpl_2VqZLmsvMmAPdJRSS9ubXWGWcunb",
+  "finalPassCommit": "196ce7ed7dca16d2763e886440188407ae26d10c",
+  "origin": "https://preview.travelprox.com",
+  "authentication": "normal signed-in Firebase sessions; tokens never exported",
+  "matrix": [
+    {"check":"foreign-workspace-read","status":403,"error":"workspace-access-denied"},
+    {"check":"foreign-workspace-lead-create","status":403,"error":"workspace-access-denied"},
+    {"check":"foreign-funnels-read","status":404,"error":"funnel-not-found"},
+    {"check":"foreign-leads-read","status":404,"error":"funnel-not-found"},
+    {"check":"foreign-analytics-read","status":404,"error":"funnel-not-found"},
+    {"check":"foreign-responses-read","status":404,"error":"funnel-not-found"},
+    {"check":"foreign-invoice-read","status":404,"error":"invoice-not-found"},
+    {"check":"foreign-private-lead-read","status":403,"error":"workspace-access-denied"},
+    {"check":"foreign-private-lead-update","status":404,"error":"lead-not-found"},
+    {"check":"foreign-funnel-save","status":404,"error":"funnel-not-found"},
+    {"check":"foreign-funnel-copy","status":404,"error":"funnel-not-found"}
+  ],
+  "executions": [
+    {
+      "uid":"jPSAxvQv2KYZVmf4IMHGbtgXf7f2",
+      "plan":"business",
+      "commit":"9b5a0dd18946ac5a95b1ee49b3f5e26db1e5829b",
+      "from":"2026-12-12T20:33:54.121Z",
+      "through":"2026-12-12T20:34:01.439Z",
+      "ownActiveWorkspaceControl":true,
+      "allElevenMatrixChecksPassed":true,
+      "targetFunnel":"e024cfbe-70bd-416a-8032-bc46aad7ce9e",
+      "targetLead":"f7b41e4c-cafc-4c36-8a73-61c1b9db743d",
+      "targetInvoice":"in_1Ulwdl8c4pFptBOLtw5Qs5e6"
+    },
+    {
+      "uid":"8e2tzSmLRgezIWHvU420TYgvSsl1",
+      "plan":"economy",
+      "commit":"196ce7ed7dca16d2763e886440188407ae26d10c",
+      "from":"2026-12-12T20:47:53.575Z",
+      "through":"2026-12-12T20:48:01.231Z",
+      "ownActiveWorkspaceControl":true,
+      "allElevenMatrixChecksPassed":true,
+      "targetFunnel":"9c917741-69d4-43d4-9e1e-5c355c614d7e",
+      "targetLead":"4489470a-3dcb-4118-b1e3-e238323b070b",
+      "targetInvoice":"in_1UlLcA8c4pFptBOL8aLrN287"
+    }
+  ],
+  "ownerVerifications": [
+    {
+      "uid":"jPSAxvQv2KYZVmf4IMHGbtgXf7f2",
+      "at":"2026-12-12T20:40:40.649Z",
+      "timing":"before final foreign attempts against these original disposable records",
+      "shapeAndRevisionIntact":true,
+      "twoCanonicalReadsEqual":true,
+      "funnelSHA256":"2084213605fb12f0aa80d172b7b9591b8a9fc88de992c11685d1f6bcc5914413",
+      "leadSHA256":"accf2bbf27012aa9b7e311d5a3de5a26042992540a4c894eb80c12ce47cec00c"
+    },
+    {
+      "uid":"8e2tzSmLRgezIWHvU420TYgvSsl1",
+      "at":"2026-12-12T20:47:50.029Z",
+      "timing":"after reverse foreign attempts against these second-subscriber disposable records",
+      "shapeAndRevisionIntact":true,
+      "twoCanonicalReadsEqual":true,
+      "funnelSHA256":"d5fec58dedfe66f1738c1dd8d07c2687adaa5fa4c6fa60ba7485cce2aa874559",
+      "leadSHA256":"59a1b61d98a39067f6617c2c9b8a044a60873b5c0d5a7a47461e2e52c98e2fdf"
+    }
+  ],
+  "limits": [
+    "Legacy order-sensitive hashes were discarded, not retroactively validated.",
+    "Canonical second-subscriber hashes were established after reverse probes; exact expected shape and initial revisions independently passed.",
+    "Original disposable records were not owner-read again after final probes; final API attempts all returned authorization denials.",
+    "The matrix verifies the listed existing APIs, not every possible application endpoint."
+  ],
+  "preservation": "Retained original publications and synthetic quiz lead were never foreign write targets; no existing subscriber record was edited or deleted."
+}
