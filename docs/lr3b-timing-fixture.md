@@ -36,6 +36,8 @@ The runner saves sanitized per-action evidence under ignored `artifacts/lr3b-tim
 
 Current first execution is blocked before clock creation: Stripe request `req_avg8TC9b1JYCUW` requires Test Clocks Write on Travel Pro X Preview Billing. Owner review must also cover the fixture's Payment Methods Write, Invoices Write, Charges Read and Events Read requirements. No permission was saved by Codex. The reserved run UUID is `7a3d6c25-0449-41cb-9b1a-9445a5025895`; resume initialization after authorization, preserving its idempotency lineage. A partial setup older than 20 hours intentionally requires review.
 
+Continuation: after the owner explicitly approved saving the exact five changes, Stripe confirmed API key saved. For this aged, empty reservation, use `review-initialization` once before `initialize`. It lists clocks with a completeness check, retains the same run UUID, adopts one matching ready/test-mode clock at the original frozen time if a create response was lost, or permits a fresh bounded initialization only when no matching clock exists. It refuses recorded customers/subscriptions/clocks, truncated listings and ambiguous/live/changed-time matches. The review receipt retains the original reservation time. No subscriber record is cleared or reset.
+
 ## Validation
 
 Targeted tests exercise fixture authentication/expiry, caller-ID/time denial, wrong-account rejection, foreign-customer nonmutation, concurrent-lease exclusion and exact-boundary entitlement evaluation. Existing grace/native tests cover the two shared-helper extractions. Actual Stripe execution and final object IDs/results belong in `launch-readiness-lr3b.md`, separately from these simulated tests.

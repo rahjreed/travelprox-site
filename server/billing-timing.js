@@ -9,7 +9,7 @@ import {effectiveEntitlements} from './accounts.js';
 export const timingPath='_lr3bTiming/provider-v1';
 export const timingApp='travel-pro-x-lr3b-timing';
 const id=value=>typeof value==='string'?value:value?.id;
-const actions=['initialize','status','fail-renewal','retry-failure','expire-grace','recover','schedule-downgrade','apply-downgrade','close'];
+const actions=['review-initialization','initialize','status','fail-renewal','retry-failure','expire-grace','recover','schedule-downgrade','apply-downgrade','close'];
 const digest=value=>createHash('sha256').update(value).digest();
 const requireCheck=(ok,code)=>{if(!ok)throw new HttpError(409,code);};
 
@@ -69,7 +69,7 @@ export async function runTiming(db,stripe,config,input,{now=Date.now()}={}){
       run={id:randomUUID(),createdAt:now,frozenStart:Math.floor(now/1000)-35*86400,clockId:null,customerId:null,subscriptionId:null,successMethod:null,declineMethod:null,scheduleId:null,downgradeAt:null,observations:[],closed:false};
     }
     requireCheck(!run.lease||run.lease.expiresAt<=now,'timing-operation-busy');
-    if(!run.subscriptionId)requireCheck(now-run.createdAt<20*3600000,'timing-partial-requires-review');
+    if(!run.subscriptionId&&action!=='review-initialization')requireCheck(now-run.createdAt<20*3600000,'timing-partial-requires-review');
     tx.set(timingPath,{...run,lease:{token,expiresAt:now+300000}});return run;
   });
   const save=async patch=>db.runTransaction(async tx=>{
@@ -79,6 +79,18 @@ export async function runTiming(db,stripe,config,input,{now=Date.now()}={}){
   const key=suffix=>({idempotencyKey:'tpx-lr3b-timing-'+run.id+'-'+suffix});
   const meta={tpx_app:timingApp,tpx_fixture:run.id};
   try{
+    if(action==='review-initialization'){
+      // Only review the empty reservation left by a denied/lost clock-create
+      // response. Never reset a customer, subscription or retained clock.
+      requireCheck(!run.clockId&&!run.customerId&&!run.subscriptionId&&!run.successMethod&&!run.closed,'timing-review-not-empty');
+      const clocks=await stripe.testHelpers.testClocks.list({limit:100});
+      requireCheck(!clocks.has_more,'timing-clock-review-truncated');
+      const matching=clocks.data.filter(clock=>clock.name==='TPX LR3B isolated '+run.id);
+      requireCheck(matching.length<=1&&matching.every(clock=>clock.livemode===false&&clock.frozen_time===run.frozenStart&&clock.status==='ready'),'timing-clock-review-conflict');
+      const reviews=[...(run.setupReviews||[]),{at:now,previousCreatedAt:run.createdAt,matchedClockId:matching[0]?.id||null}];
+      await save({clockId:matching[0]?.id||null,createdAt:now,setupReviews:reviews});
+      return {reviewed:true,runId:run.id,clockId:run.clockId,matchedClocks:matching.length};
+    }
     if(action==='initialize'&&!run.subscriptionId){
       for(const plan of ['business','economy'])validatePrice(await stripe.prices.retrieve(config.prices[plan],{expand:['product']}),plan,config.prices[plan]);
       if(!run.clockId){const clock=await stripe.testHelpers.testClocks.create({frozen_time:run.frozenStart,name:'TPX LR3B isolated '+run.id},key('clock'));requireCheck(clock.livemode===false,'timing-live-clock');await save({clockId:clock.id});}

@@ -57,6 +57,27 @@ test('concurrent requests cannot acquire the fixture lease',async()=>{
   assert.equal(db.docs.get(timingPath).lease.token,'held');
 });
 
+test('aged empty initialization review retains lineage and recovers a lost clock response without creating another clock',async()=>{
+  const db=new AuditStore(),run={id:'aged-run',createdAt:now-24*3600000,frozenStart:12345,clockId:null,customerId:null,subscriptionId:null,successMethod:null,closed:false};
+  db.docs.set(timingPath,run);let creates=0;
+  const stripe={accounts:{retrieve:async()=>({id:'acct_1UeuTd8c4pFptBOL'})},testHelpers:{testClocks:{list:async()=>({has_more:false,data:[{id:'clock_recovered',name:'TPX LR3B isolated aged-run',livemode:false,frozen_time:12345,status:'ready'}]}),create:()=>{creates++;}}}};
+  const config={configured:true,syncEnabled:true,accountId:'acct_1UeuTd8c4pFptBOL'};
+  await reject(()=>runTiming(db,stripe,config,{action:'initialize'},{now}),'timing-partial-requires-review');
+  const result=await runTiming(db,stripe,config,{action:'review-initialization'},{now});
+  assert.equal(result.runId,run.id);assert.equal(result.clockId,'clock_recovered');assert.equal(creates,0);
+  assert.equal(db.docs.get(timingPath).createdAt,now);assert.equal(db.docs.get(timingPath).setupReviews[0].previousCreatedAt,run.createdAt);
+  await reject(()=>runTiming(db,stripe,config,{action:'review-initialization'},{now}),'timing-review-not-empty');
+});
+
+test('initialization review refuses incomplete clock listings and ambiguous matches without clearing the age guard',async()=>{
+  for(const clocks of [{has_more:true,data:[]},{has_more:false,data:[{name:'TPX LR3B isolated run',livemode:true,frozen_time:123,status:'ready'}]}]){
+    const db=new AuditStore();db.docs.set(timingPath,{id:'run',createdAt:now-24*3600000,frozenStart:123,clockId:null,customerId:null,subscriptionId:null});
+    const stripe={accounts:{retrieve:async()=>({id:'acct_1UeuTd8c4pFptBOL'})},testHelpers:{testClocks:{list:async()=>clocks}}};
+    await assert.rejects(()=>runTiming(db,stripe,{configured:true,syncEnabled:true,accountId:'acct_1UeuTd8c4pFptBOL'},{action:'review-initialization'},{now}));
+    assert.equal(db.docs.get(timingPath).createdAt,now-24*3600000);assert.equal(db.docs.get(timingPath).lease,null);
+  }
+});
+
 test('provider-derived grace uses the real serving gate immediately before, exactly at and after 72 hours',async()=>{
   const failure=1796900000;
   const price={id:'price_business',livemode:false,active:true,currency:'usd',unit_amount:3900,type:'recurring',billing_scheme:'per_unit',recurring:{interval:'month',interval_count:1,usage_type:'licensed'},product:{active:true,livemode:false,metadata:{tpx_app:'travel-pro-x',tpx_plan:'business'}}};
