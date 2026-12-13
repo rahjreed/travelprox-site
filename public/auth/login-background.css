@@ -1,0 +1,6 @@
+/* Keep login interactive while its decorative image downloads. */
+body.tpx-login-background{background:#0f172a;isolation:isolate}
+.tpx-login-background::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(2,6,23,.78),rgba(2,6,23,.45) 45%,#f8fafc 100%)}
+.tpx-login-backdrop{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-2;opacity:0;pointer-events:none;transition:opacity .28s ease}
+.tpx-login-backdrop.is-decoded{opacity:1}
+@media(prefers-reduced-motion:reduce){.tpx-login-backdrop{transition:none}}
