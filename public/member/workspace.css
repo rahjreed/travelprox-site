@@ -91,3 +91,7 @@ body.dx2-workspace{background:var(--dx2-canvas);color:var(--dx2-text);font-famil
 .dx2-workspace #emailSettings :is(p,li){color:var(--dx2-muted)}
 .dx2-crm-toolbar>label:has(select[aria-label="Filter leads by funnel"]){flex:1 1 200px}
 @media(max-width:600px){.dx2-crm-toolbar>label:has(select[aria-label="Filter leads by funnel"]){flex-basis:100%}}
+
+/* Phone mode follows the rendered preview, including on ultrawide desktops. */
+.dx2-preview-panel[data-preview-mode=phone] :is(.site-hero,.site-story,.site-cards){grid-template-columns:1fr}
+.dx2-preview-panel[data-preview-mode=phone] .site-preview h2{font-size:26px}
