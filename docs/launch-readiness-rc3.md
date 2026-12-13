@@ -1,5 +1,7 @@
 # RC3 — Preview public-write workload and monitoring readiness
 
+> Current direction (2026-12-13): completed results below are retained as historical evidence. Hosted workload testing is suspended; both hosted load CLIs refuse execution. [RC5](launch-readiness-rc5.md) records separate local emulator capacity work without implying hosted capacity acceptance.
+
 Date: 2026-12-12 (America/Indianapolis). Status: **bounded provider-backed writes passed; concurrency, quota headroom and operator alert delivery remain open**. This checkpoint does not authorize launch or any production change.
 
 ## Scope and targets

@@ -1,5 +1,7 @@
 # RC4 — Reliable 100-public-visitor acceptance
 
+> Superseded operating direction (2026-12-13): hosted load testing is **SUSPENDED** by the owner. Do not execute the former bypass/access/retry steps below. Retain this report as historical evidence. [RC5](launch-readiness-rc5.md) implements isolated local emulator capacity acceptance; hosted capacity stays unverified.
+
 Date: 2026-12-12 (America/Indianapolis; evidence is December 13 UTC). Status: **harness corrected and locally verified; 100-public-visitor acceptance BLOCKED by Vercel Security Checkpoint**.
 
 The owner confirmed public visitors for this checkpoint. Signed-in creator concurrency is outside this acceptance. RC3's 100 views/minute and 20+ leads/minute evidence is reused, without repeating writes. RC2 real iPhone Safari and Android Chrome checks remain **Pending**. No production changes, subscriber mutations, live billing or paid infrastructure are authorized or performed.

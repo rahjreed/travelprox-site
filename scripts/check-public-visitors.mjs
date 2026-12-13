@@ -1,4 +1,5 @@
 // Protocol-level public visitors, not browser rendering or authenticated creators.
+throw new Error('Hosted load testing is suspended. Use npm run test:capacity:local.');
 import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createReadTransport,runVisitors} from './lib/visitor-load.mjs';

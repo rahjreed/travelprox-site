@@ -1,4 +1,5 @@
 // One bounded, explicit Preview run. No automatic HTTP retries or fixture reset.
+throw new Error('Hosted load testing is suspended. Use npm run test:capacity:local.');
 // node --use-system-ca --env-file=.env.rc3-workload.local scripts/check-public-workload.mjs <preview-origin> <evidence-file>
 import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';

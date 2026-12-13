@@ -1,0 +1,46 @@
+{
+  "testedBase": "e1c72ca06f2a8839c29c0a4a259913cf0fbe9893",
+  "integratedRemote": "7558e89524475574f7809de93dd515adfddb4cd3",
+  "files": {
+    "firebase.capacity.json": "936597432f1fdded5eb4169e7f35e69c342dd8298ab188fe23db096570c8fed9",
+    "scripts/capacity/launch.mjs": "f971aa0ce38fa77b80809747585894f681edd3810b3792b836301597c836b765",
+    "scripts/capacity/adapters.mjs": "8db3c8358a1667b1c0f0559919fee460f3ecac8c5d3e5a3b9e33f0e7531d07b4",
+    "scripts/capacity/run.mjs": "7361133c3d25185c25b6f99bd535b463277586114305a9da522ec5a8373a1b80",
+    "scripts/lib/visitor-load.mjs": "9b55e4602fa40ef21b20a819005a8c92868175028ca657f8d654d07f595b32f5",
+    "api/public.js": "8792f76c811b399bc2eb64c7ff20dc0279040667d8f0184618ff208b5ea6cd20",
+    "api/member.js": "70fe85dfebf89eca9210f38239042afffa220da3ea9124fc1040f9cb8d7682e6",
+    "api/workspace.js": "a140e9066993f1142115f0f6fcd229f148f5e6a2ff4b41e71458a7924c6b8335",
+    "api/leads.js": "9a9287926b7a32cd32373bc0f14bf7672b2b497ee479c3733da63a42752ecfa6",
+    "server/firestore.js": "b4e193e2f0d5c05155098b7ac5813d623f284dab2425f0b0dbf640b44b32036e",
+    "server/identity.js": "cbec0585890a48b961d56cece3f9b0f334341bb46130ab629167be9d790dfa7d",
+    "server/member.js": "c4b2a96d0a467c7700c785e765247cefefcde307c4162217b85b190578061934",
+    "server/public-marketing.js": "9ea902415a1486e2322ee746b764e5f0ed77f6387616569dbb137d0621adcf2e"
+  },
+  "tooling": {
+    "firebaseCli": "15.39.0",
+    "firestoreEmulator": "1.22.0",
+    "java": {
+      "name": "OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+      "sha256": "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1",
+      "source": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip"
+    }
+  },
+  "responseCount": 1280,
+  "timeouts": [
+    {
+      "label": "lead-9",
+      "error": "TimeoutError",
+      "durationMs": 20014
+    },
+    {
+      "label": "duplicate-9",
+      "error": "TimeoutError",
+      "durationMs": 20015
+    }
+  ],
+  "matchedCompletedReplayPairs": 9,
+  "protectedRecordCount": 61,
+  "observedStandardError": "INVALID_ARGUMENT: Nested arrays are not allowed",
+  "hostedTesting": "SUSPENDED",
+  "hostedCapacity": "UNVERIFIED"
+}
