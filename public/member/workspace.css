@@ -95,3 +95,23 @@ body.dx2-workspace{background:var(--dx2-canvas);color:var(--dx2-text);font-famil
 /* Phone mode follows the rendered preview, including on ultrawide desktops. */
 .dx2-preview-panel[data-preview-mode=phone] :is(.site-hero,.site-story,.site-cards){grid-template-columns:1fr}
 .dx2-preview-panel[data-preview-mode=phone] .site-preview h2{font-size:26px}
+
+/* DX2 review: navy banner surfaces and accessible ink on white cards.
+   Scope to private workspace chrome, never subscriber website or quiz designs. */
+.dx2-workspace main>.hero{background:linear-gradient(90deg,#15345bee,#15345b88),url('https://images.travelprox.com/splash/villa.png') center/cover;color:#f7f9ff}
+.dx2-workspace main .journey-card{background:linear-gradient(135deg,#18365f,#112644);color:#f7f9ff}
+:root:not([data-dx1-theme=light]) .dx2-workspace .dx1-topbar{background:#142b4b}
+:root:not([data-dx1-theme=light]) .dx2-workspace>nav{background:#142b4b}
+.dx2-workspace .membership-card{background:radial-gradient(ellipse at 90% 0,#36557c,transparent 55%),linear-gradient(135deg,#1b3a63,#112744)}
+:root[data-dx1-theme=light]{--dx2-gold-ink:#715016}
+[data-dx1-theme=light] .dx2-workspace main :is(.publication-status,.mission-return,.mission small,.journey-route [aria-current=step],.website-quiz-secondary,#websiteQuizEdit,#websiteQuizCancel,#websiteQuizCount,.website-publish-actions>button.website-action-secondary):not(.site-preview,.site-preview *,#player *,#websiteQuizPlayer *){color:#715016}
+[data-dx1-theme=light] .dx2-workspace main :is(.panel,.tile,.quiz-card,.itinerary-banner,.account-panel,.native-billing-dialog,.retention-dialog):not(.journey-card,.site-preview,.site-preview *,#player,#player *) :is(.gold,.eyebrow,.tag,.textlink,.access):not(.site-preview,.site-preview *,#player *,#websiteQuizPlayer *){color:#715016}
+[data-dx1-theme=light] .dx2-workspace :is(.quiz-card,.account-panel,.native-billing-dialog,.retention-dialog):not(.site-preview *){background:var(--dx2-surface)}
+[data-dx1-theme=light] .dx2-workspace :is(.native-billing-dialog,.retention-dialog) h3,[data-dx1-theme=light] .dx2-workspace .native-change-title{color:#715016!important}
+[data-dx1-theme=light] .dx2-workspace :is(.native-consent,.account-cancel,.retention-close){color:#324861}
+[data-dx1-theme=light] .dx2-workspace .verified-email span{color:#246345}
+[data-dx1-theme=light] .dx2-workspace .profile-feedback[data-tone=success]{color:#246345}
+[data-dx1-theme=light] .dx2-workspace .profile-feedback[data-tone=error]{color:#a12b2b}
+/* Deliberately dark navy feature banners retain bright gold accents. */
+[data-dx1-theme=light] .dx2-workspace main :is(.hero,.journey-card,.membership-card,.tpx-home-arcade) :is(.gold,.eyebrow,.tag,.textlink,.journey-route [aria-current=step]){color:#f4cd7c}
+[data-dx1-theme=light] .dx2-workspace main :is(.hero,.journey-card) :is(p,small,.notice){color:#e0e9f7}
