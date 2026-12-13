@@ -45,3 +45,30 @@
  .dx1-main>.notice{overflow-wrap:anywhere}
 }
 @media(min-width:1024px) and (max-width:1199px){body.dx1-member{--dx1-sidebar:218px}.dx1-sidebar{padding-inline:10px}.dx1-sidebar .dx1-brand{font-size:18px}.dx1-top-actions{gap:5px}.dx1-profile-info{max-width:100px}}
+
+/* DX1A: compact navigation, discreet scrolling, lighter workspace canvas.
+   Keep existing specialized editor and account panels dark for readable contrast. */
+@media(min-width:1024px){
+ body.dx1-member{background:#29384c}
+ .dx1-sidebar{padding-top:16px;scrollbar-width:thin;scrollbar-color:#34445b transparent;overscroll-behavior:contain}
+ .dx1-sidebar::-webkit-scrollbar{width:5px}
+ .dx1-sidebar::-webkit-scrollbar-track{background:transparent}
+ .dx1-sidebar::-webkit-scrollbar-thumb{background:#34445b;border-radius:8px}
+ .dx1-sidebar:hover::-webkit-scrollbar-thumb{background:#52657c}
+ .dx1-sidebar .dx1-link{min-height:35px;padding-block:8px}
+ .dx1-subtitle{padding-bottom:14px}
+ .dx1-group{margin-bottom:13px}
+ .dx1-group-title{padding-bottom:5px}
+ .dx1-leading{display:flex;align-items:center;gap:14px;min-width:0}
+ .dx1-sidebar-toggle{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:1px solid #40516a;border-radius:9px;background:#17263c;color:#e4edf9;cursor:pointer}
+ .dx1-sidebar-toggle:hover{background:#263a55}
+ .dx1-sidebar-toggle svg{width:22px;height:22px}
+ body.dx1-member.dx1-collapsed{--dx1-sidebar:70px}
+ .dx1-collapsed .dx1-sidebar{padding-inline:9px}
+ .dx1-collapsed .dx1-sidebar .dx1-link{justify-content:center;padding-inline:8px}
+ .dx1-collapsed .dx1-sidebar .dx1-link span,.dx1-collapsed .dx1-subtitle,.dx1-collapsed .dx1-group-title{display:none}
+ .dx1-collapsed .dx1-group{border-top:1px solid #2e4058;padding-top:8px;margin-top:8px}
+ .dx1-main>.notice{color:#d2ddeb}
+ .dx1-main>a.textlink{color:#ffe09a}
+ .dx1-main>.grid>.tile,.dx1-main>.split>.panel,.dx1-main>.panel{box-shadow:0 5px 16px #08111e26;border-color:#46566c}
+}
