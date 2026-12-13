@@ -7,9 +7,16 @@ import {customerCacheHeaders} from '../server/domain-hosts.js';
 import {readBlog} from '../server/blog.js';
 import {funnelPublicationForPath} from '../server/funnels.js';
 import {createPublicAttemptLimiter,publicClientNetwork} from '../server/public-rate-limit.js';
-export const createHandler=({connect=database,identity=authenticate,now=Date.now}={})=>{
+import {authorizePublicWorkload,publicWorkload} from '../server/public-workload.js';
+import {observePublicStore,publicObservation} from '../server/public-observation.js';
+export const createHandler=({connect=database,identity=authenticate,now=Date.now,observe=value=>console.info(JSON.stringify(value))}={})=>{
  const limitAttempts=createPublicAttemptLimiter();
  const handler=endpoint(['GET','POST'],async req=>{
+  if(req.query?.workload!==undefined){
+    if(req.query.workload!=='rc3')throw new HttpError(404,'not-found');
+    authorizePublicWorkload(req);
+    return publicWorkload(await req.connect(),req,limitAttempts,now());
+  }
   let budget,input;
   if(req.method==='POST'&&req.query?.resource!=='blog'){
     input=body(req,['action','id','eventId','source','answers','name','email','contactConsent','marketingConsent','publicationRevision'],16000);
@@ -17,7 +24,7 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     budget={network:publicClientNetwork(req),now:now()};
     limitAttempts(input.action,budget.network,budget.now);
   }
-  const scoped=hostPublicationStore(await connect(),req),db=scoped.db;
+  const scoped=hostPublicationStore(await req.connect(),req),db=scoped.db;
   if(req.query?.resource==='blog'){
     if(scoped.custom)throw new HttpError(404,'publication-unavailable');
     if(req.method!=='GET')throw new HttpError(405,'method-not-allowed');
@@ -37,9 +44,14 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
   const visitor=req.headers?.authorization?await identity(req):null;
   return recordMarketing(db,input,visitor,budget);
  });
- return (req,res)=>{
+ return async (req,res)=>{
    for(const [key,value] of Object.entries(customerCacheHeaders))res.setHeader(key,value);
-   return handler(req,res);
+   const started=performance.now(),metrics={transactions:0,retries:0,reads:0,queries:0,writeAttempts:0,trustedIngress:publicClientNetwork(req)!==null};
+   if(req.query?.workload==='rc3'&&req.headers?.['x-rc3-ingress-probe']==='1')metrics.ingressProbeOverridden=metrics.trustedIngress&&publicClientNetwork(req)!=='192.0.2.123';
+   let status=503,data;
+   const output={setHeader:(...args)=>res.setHeader(...args),status(code){status=code;res.status(code);return output;},json(value){data=value;return res.json(value);}};
+   try{return await handler({...req,connect:async()=>observePublicStore(await connect(),metrics)},output);}
+   finally{if((req.method==='POST'&&req.query?.resource!=='blog')||req.query?.workload==='rc3'){try{observe(publicObservation(req,status,data,performance.now()-started,metrics));}catch{/* Monitoring must never change a public response. */}}}
  };
 };
 export default createHandler();
