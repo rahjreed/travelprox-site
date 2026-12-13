@@ -1,4 +1,5 @@
 import {ready,request,logout} from './client.js';
+import {mountDesktopShell} from './desktop-shell.js';
 document.documentElement.style.visibility='hidden';
 const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[plan];
 try {
@@ -73,5 +74,6 @@ try {
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
   if(!path.includes('/website/preview/')){const {missionExperience}=await import('./missions.js');await missionExperience(state);}
   }
+  mountDesktopShell(account,logout);
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
 finally{document.documentElement.style.visibility='visible';}

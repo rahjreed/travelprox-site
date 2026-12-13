@@ -1,0 +1,47 @@
+/* DX1 desktop-only shell. Mobile and public pages retain their original layout. */
+.dx1-shell{display:none}
+@media(min-width:1024px){
+ body.dx1-member{--dx1-sidebar:248px;--dx1-header:76px;background:#080f1d;color:#f8fafc}
+ .dx1-member .dx1-shell{display:block}
+ .dx1-member>.dx1-mobile-nav{display:none!important}
+ .dx1-member>.dx1-main{width:auto;max-width:1680px;margin:0 0 0 var(--dx1-sidebar);padding:calc(var(--dx1-header) + 28px) clamp(24px,3vw,48px) 48px;min-width:0}
+ .dx1-member>.dx1-main>header:has(>.brand){display:none}
+ .dx1-member .dx1-duplicate-exit{display:none!important}
+ .dx1-sidebar{position:fixed;inset:0 auto 0 0;width:var(--dx1-sidebar);padding:25px 15px 18px;background:linear-gradient(165deg,#101d32,#0b1424 70%);border-right:1px solid #27354a;z-index:40;display:flex;flex-direction:column;overflow:auto}
+ .dx1-sidebar .dx1-brand{font-size:20px;font-weight:900;letter-spacing:-.6px;color:#f8fafc;white-space:nowrap;padding:8px 9px}
+ .dx1-brand svg{color:#fbbf24}
+ .dx1-subtitle,.dx1-group-title,.dx1-kicker{font-size:10px;font-weight:750;letter-spacing:1.4px;color:#91a2b9}
+ .dx1-subtitle{padding:4px 10px 22px}
+ .dx1-sidebar .dx1-navigation{position:static;display:block;background:none;border:0;padding:0;overflow:visible}
+ .dx1-group{margin-bottom:20px}
+ .dx1-group-title{padding:0 10px 8px;text-transform:uppercase}
+ .dx1-shell .dx1-link{display:flex;align-items:center;gap:11px;padding:10px 11px;min-height:39px;max-width:none;flex:none;text-align:left;font-size:13px;line-height:1.3;color:#c1cde0;text-decoration:none;border-radius:8px;white-space:normal}
+ .dx1-shell .dx1-link svg,.dx1-trigger svg{width:19px;height:19px;flex:none;margin:0;display:block}
+ .dx1-shell .dx1-link span{display:inline;font-size:inherit}
+ .dx1-shell .dx1-link:hover,.dx1-trigger:hover{background:#1c2b43;color:#fff}
+ .dx1-shell .dx1-link[aria-current=page]{background:#263249;color:#ffe09a;box-shadow:inset 3px 0 #fbbf24;font-weight:700}
+ .dx1-topbar{position:fixed;inset:0 0 auto var(--dx1-sidebar);height:var(--dx1-header);padding:0 clamp(24px,3vw,48px);display:flex;align-items:center;justify-content:space-between;gap:16px;background:#0e192a;border-bottom:1px solid #2a384c;z-index:45}
+ .dx1-page-title{display:grid;gap:5px;min-width:0}
+ .dx1-page-title strong{font-size:19px;overflow-wrap:anywhere}
+ .dx1-top-actions{display:flex;align-items:center;gap:12px}
+ .dx1-menu{position:relative}
+ .dx1-trigger{display:flex;align-items:center;gap:9px;list-style:none;padding:9px 12px;color:#dbe5f5;cursor:pointer;border:1px solid #334155;border-radius:10px;font-size:13px;min-height:42px}
+ .dx1-trigger::-webkit-details-marker{display:none}
+ .dx1-menu[open] .dx1-trigger{background:#1c2b43;border-color:#8e7545}
+ .dx1-profile{border-color:transparent;padding:5px 8px}
+ .dx1-avatar{width:36px;height:36px;border-radius:50%;background:#fbbf24;color:#182134;display:grid;place-items:center;font-size:13px;font-weight:850;flex:none}
+ .dx1-profile-info{display:grid;gap:3px;max-width:150px}
+ .dx1-profile-info strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+ .dx1-profile-info small{font-size:11px;color:#b5c3d7}
+ .dx1-chevron{color:#94a3b8;font-size:17px}
+ .dx1-popover{position:absolute;top:calc(100% + 10px);right:0;width:240px;padding:8px;background:#142136;border:1px solid #40506a;border-radius:12px;box-shadow:0 16px 40px #0007}
+ .dx1-signout{display:block;width:100%;text-align:left;background:none;color:#f8fafc;border:0;border-top:1px solid #334155;border-radius:0;margin-top:6px;padding:13px 11px;font:inherit;font-size:13px;cursor:pointer}
+ .dx1-shell :is(a,button,summary):focus-visible{outline:2px solid #fbbf24;outline-offset:3px}
+ .dx1-main>h1,.dx1-main>.hero h1{font-size:clamp(30px,3vw,44px);letter-spacing:-.8px}
+ .dx1-main>.hero{margin:16px 0 24px;padding:32px;border-radius:20px}
+ .dx1-main>.grid{gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+ .dx1-main>.split{gap:18px}
+ .dx1-main>.panel,.dx1-main>.grid>.tile,.dx1-main>.split>.panel{border-radius:16px}
+ .dx1-main>.notice{overflow-wrap:anywhere}
+}
+@media(min-width:1024px) and (max-width:1199px){body.dx1-member{--dx1-sidebar:218px}.dx1-sidebar{padding-inline:10px}.dx1-sidebar .dx1-brand{font-size:18px}.dx1-top-actions{gap:5px}.dx1-profile-info{max-width:100px}}
