@@ -1,0 +1,38 @@
+{
+  "scope": "independent automated and desktop in-app browser preparation; physical devices pending",
+  "date": "2026-12-12",
+  "applicationCommit": "a63fe0eb9d52ba0ad31b1646dee1ac45b3f506ab",
+  "automated": {
+    "npmTest": {"passed":473,"failed":0,"skipped":0,"exitCode":0},
+    "build": {"exitCode":0,"existingWarning":"Prompterson bundle chunk above 500 kB"},
+    "builtOutputChecks": {"passed":3,"failed":0,"exitCode":0}
+  },
+  "browser": {
+    "origin":"https://preview.travelprox.com",
+    "surface":"desktop in-app browser; no physical-device or Safari-engine claim",
+    "identity":"rahjreedfx@gmail.com",
+    "membership":"Economy active",
+    "defaultMaskedMethod":"VISA 4242",
+    "samples":[
+      {"page":"Dashboard","configuredViewport":[390,844],"clientWidth":375,"scrollWidth":375,"fixedNavigationVisibleAfterScroll":true},
+      {"page":"Account","configuredViewport":[390,844],"clientWidth":375,"scrollWidth":375},
+      {"page":"Account","configuredViewport":[412,915],"clientWidth":397,"scrollWidth":397},
+      {"page":"Account payment modal","configuredViewport":[390,844],"left":19,"right":356.2,"clientWidth":375,"initialFocus":"Close","escapeClosed":true,"restoredFocus":"Manage payment method","saveDisabledWithoutConsent":true},
+      {"page":"Account payment modal","configuredViewport":[844,390],"clientWidth":829,"scrollWidth":829,"top":15.6,"bottom":374.8,"dialogClientHeight":358,"dialogScrollHeight":525},
+      {"page":"My Funnels","configuredViewport":[412,915],"clientWidth":397,"scrollWidth":397,"retainedDraftsVisible":true},
+      {"page":"Lead Studio","configuredViewport":[412,915],"clientWidth":397,"scrollWidth":397,"filterLabel":"Filter leads by funnel","retainedPrivateNote":"Disposable isolation baseline; no subscriber content."}
+    ],
+    "viewportReset":true,
+    "billingOrContentMutation":false
+  },
+  "physicalDevices": {
+    "iPhoneSafari":{"status":"pending","model":null,"osVersion":null,"browserVersion":null},
+    "AndroidChrome":{"status":"pending","model":null,"osVersion":null,"browserVersion":null}
+  },
+  "limits":[
+    "No phone, virtual keyboard, VoiceOver/TalkBack, actual camera/microphone or exported video was tested.",
+    "No mobile registration, payment, 3DS, publication or lead submission is marked passed.",
+    "Existing provider acceptance and closed diagnostic/CD4 fixtures were not rerun.",
+    "Pre-existing local RC1 report changes and final evidence deletion were preserved and excluded from the RC2 commit."
+  ]
+}
