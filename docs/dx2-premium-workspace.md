@@ -1,6 +1,6 @@
 # DX2 — Complete Premium Workspace Refinement
 
-Implementation and local acceptance completed December 13, 2026 as one consolidated assignment on `codex/dx2-premium-workspace`, based on the latest integrated Preview commit `6dfef8cc4db5dc2eff59287182898e58b10146a5`. This branch is for Preview review; it has not been merged into production or the integrated Preview branch.
+Implementation and local acceptance completed December 13, 2026 as one consolidated assignment on `codex/dx2-premium-workspace`, based on the latest integrated Preview commit `6dfef8cc4db5dc2eff59287182898e58b10146a5`. The owner subsequently authorized integration into `preview/multi-tenant-foundation`; the integration record below supersedes the original branch-only handoff. Nothing is merged into production.
 
 ## Delivered
 
@@ -56,3 +56,14 @@ The required blockers in [RC5](launch-readiness-rc5.md) remain required: local c
 Supplemental improvements remain separate: further bundle splitting, broader browser/assistive-technology coverage, and visual polish beyond the checked layouts. No new development phase is created by this report. Deployment status and the exact remote commit are verified separately at handoff; a successful Preview build is not launch approval.
 
 Final wide-screen preview check: at 1920×1080, Phone mode held a 390px website preview inside an approximately 847px pane with a single-column hero; Full width restored an approximately 791px preview and two-column hero. No page overflow was observed. Final production build and all four built-page checks passed after this CSS correction.
+
+
+## Integrated Preview closeout
+
+The latest DX2 branch, including `e4f7745969794544190ca798dfeb5d80b8831ee2`, was merged without conflicts into the current integrated Preview history. Merge commit: `23f987def964eb4d5865f83fd87b45b30c7ec649`. The unrelated RC1 edits in the original checkout remain isolated and were not included.
+
+Integration verification: **486 regression tests passed**, **4 built-page checks passed**, production build passed and `git diff --check` passed. The existing recorder bundle warning remains supplemental. No changes to RC5 documents/evidence, server/API code or Firebase rules were introduced by this integration. All existing launch blockers remain required and physical-device acceptance remains pending. No production changes, live billing, provider mutation or hosted load testing occurred.
+
+The merged production build was reviewed using the existing loopback synthetic fixture. Brand Studio displays **Custom Domain** and retains its original controls. Light-card link ink computed to `rgb(113, 80, 22)`; navy feature banners retain bright gold accents. Dark desktop header and mobile navigation computed to `rgb(20, 43, 75)`. At 390×844, document scroll width equaled client width (375px with the desktop scrollbar), and navigation remained Home / Missions / **Create** / Business / Account. These are local browser observations, not physical-device or renewed provider acceptance.
+
+DX2 integration checks are complete. Final closure requires the pushed remote SHA to match the Ready Preview deployment and the `preview.travelprox.com` alias/served assets; the final handoff records those observed publication results. Production release remains separately gated by the launch-readiness documents.
