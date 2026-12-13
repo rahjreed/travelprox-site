@@ -1,0 +1,133 @@
+{
+  "scope": "RC1 desktop TPX sandbox SetupIntent/paid hosted Checkout 3DS and return acceptance; final readbacks",
+  "localAcceptanceDate": "2026-12-12",
+  "timezone": "America/Indianapolis",
+  "applicationCommit": "1f114d47d168f1d084649e8f56576528ad4352a7",
+  "deploymentId": "dpl_F8wWeJWLnDGAUpDHWk2kGkdCi8q8",
+  "origin": "https://preview.travelprox.com",
+  "stripeContext": "acct_1UeuTd8c4pFptBOL",
+  "checkout": {
+    "id": "cs_test_a0lGf1AJ22b4SYm8NCMjVICrgzpP5GMEG62Va6iTH2D1uJDK6gRGPjgdaw",
+    "status": "complete",
+    "payment_status": "paid",
+    "livemode": false,
+    "amount_total": 1900,
+    "customer": "cus_VnXQgE3c8H78bU",
+    "subscription": "sub_1Um2sO8c4pFptBOLrjmegaKF",
+    "invoice": "in_1Um2rw8c4pFptBOLbG3HxaH9",
+    "metadata": {
+      "tpx_app": "travel-pro-x",
+      "tpx_attempt": "21c21bb2-041e-42a4-8377-222a0c726e05",
+      "tpx_plan": "economy",
+      "tpx_workspace": "individual-1110d66dee16f8d1715b4406a7a30ecab3ca222de7340cfd9b4e4a42d0cbc5a3"
+    }
+  },
+  "invoice": {
+    "id": "in_1Um2rw8c4pFptBOLbG3HxaH9",
+    "status": "paid",
+    "livemode": false,
+    "customer": "cus_VnXQgE3c8H78bU",
+    "amount_paid": 1900,
+    "amount_remaining": 0,
+    "billing_reason": "subscription_create",
+    "subscription": "sub_1Um2sO8c4pFptBOLrjmegaKF",
+    "invoicePaymentId": "inpay_1Um2sR8c4pFptBOL1dHfaOh9",
+    "paymentIntentId": "pi_3Um2rw8c4pFptBOL1UuT4mP3",
+    "paymentIntentStatus": "succeeded"
+  },
+  "charge": {
+    "id": "ch_3Um2rw8c4pFptBOL1OIgvqv3",
+    "status": "succeeded",
+    "livemode": false,
+    "paid": true,
+    "captured": true,
+    "amount": 1900,
+    "currency": "usd",
+    "customer": "cus_VnXQgE3c8H78bU",
+    "payment_intent": "pi_3Um2rw8c4pFptBOL1UuT4mP3",
+    "payment_method": "pm_1Um2rw8c4pFptBOLLRymbC1d",
+    "last4": "3220",
+    "three_d_secure": {
+      "authentication_flow": "challenge",
+      "electronic_commerce_indicator": "05",
+      "exemption_indicator": null,
+      "result": "authenticated",
+      "result_reason": null,
+      "transaction_id": "4b10a846-2117-4774-a961-c95432ce601b",
+      "version": "2.1.0"
+    }
+  },
+  "restoredSubscription": {
+    "id": "sub_1Um2sO8c4pFptBOLrjmegaKF",
+    "status": "active",
+    "livemode": false,
+    "customer": "cus_VnXQgE3c8H78bU",
+    "default_payment_method": "pm_1Ulwdk8c4pFptBOLVGcGmxTx",
+    "latest_invoice": "in_1Um2rw8c4pFptBOLbG3HxaH9",
+    "trial_start": null,
+    "trial_end": null,
+    "pending_update": null,
+    "schedule": null,
+    "items": [
+      {
+        "id": "si_VneA1ruq5ujDqQ",
+        "price": "price_1Ui3gL8c4pFptBOLb8085wmI",
+        "amount": 1900,
+        "current_period_start": 1797130236,
+        "current_period_end": 1799808636
+      }
+    ]
+  },
+  "restoration": {
+    "authorized": true,
+    "exactOriginalMethod": "pm_1Ulwdk8c4pFptBOLVGcGmxTx",
+    "providerReadbackPassed": true,
+    "tpxMaskedReadback": "VISA •••• 4242",
+    "noMethodsDeleted": true
+  },
+  "signedPreviewWebhooks": [
+    {
+      "id": "evt_1Um2sS8c4pFptBOLmhvBIJu8",
+      "at": "2026-12-13T02:51:13.178Z",
+      "outcome": "active"
+    },
+    {
+      "id": "evt_1Um2sV8c4pFptBOLtsJhrNdR",
+      "at": "2026-12-13T02:51:14.847Z",
+      "outcome": "active"
+    },
+    {
+      "id": "evt_1Um2sX8c4pFptBOLoysXCpfH",
+      "at": "2026-12-13T02:51:16.381Z",
+      "outcome": "active"
+    }
+  ],
+  "browserReadbacks": {
+    "identity": "Test Subscriber2 · rahjreedfx@gmail.com",
+    "dashboard": "Economy active; original 0 XP",
+    "account": "Economy paid active; next billing/access January 12, 2027",
+    "funnel": {
+      "id": "e024cfbe-70bd-416a-8032-bc46aad7ce9e",
+      "name": "LR3B Disposable Isolation Draft",
+      "path": "/lr3b-isolation-probe",
+      "status": "draft",
+      "publishingSlots": "0 / 2",
+      "savedFunnels": "2 / 25"
+    },
+    "lead": {
+      "loadedCount": 1,
+      "name": "LR3B Disposable Isolation Lead",
+      "email": "lr3b-isolation@example.invalid",
+      "status": "New",
+      "marketingEmailConsent": "No",
+      "privateNote": "Disposable isolation baseline; no subscriber content.",
+      "saveControlUsed": false
+    }
+  },
+  "evidenceLimits": [
+    "Owner completed the hosted Stripe payment, 3DS challenge and return while hosted browser control was unavailable; Codex independently verified the provider authentication result and returned active TPX session.",
+    "This closes the documented desktop payment-method and hosted paid Checkout paths, not physical-device acceptance or every payment method/Checkout mode.",
+    "Previously completed SetupIntent cancellation/retry/success evidence is separate; no challenge or billing cycle was repeated during final documentation.",
+    "Original Business subscriber and all original publication/lead records were outside the RC1 mutation scope."
+  ]
+}
