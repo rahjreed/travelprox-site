@@ -13,7 +13,7 @@ export function mountDesktopShell(account,logout){
  const path=location.pathname.endsWith('/')?location.pathname:location.pathname+'/';
  const main=document.querySelector('body > main'),mobile=document.querySelector('body > nav');
  if(!main||!mobile||!path.startsWith(ROOT)||path.includes('/website/preview/')||path.includes('/coconut-escape/')||document.querySelector('.dx1-shell'))return;
- const css=el('link');css.rel='stylesheet';css.href='/member/desktop-shell.css';document.head.append(css);
+ // The member build includes desktop-shell.css in the head before workspace initialization.
  const shell=el('div','dx1-shell'),aside=el('aside','dx1-sidebar'),nav=el('nav','dx1-navigation');nav.setAttribute('aria-label','Desktop workspace navigation');
  const brandRow=el('div','dx1-brand-row'),brand=el('button','dx1-brand dx1-brand-expand'),toggle=el('button','dx1-sidebar-toggle');brand.type=toggle.type='button';brand.append(icon('plane'),el('span','','TRAVELPRO X'));toggle.append(icon('home'));toggle.querySelector('path').setAttribute('d','M15 5l-7 7 7 7');brandRow.append(brand,toggle);aside.append(brandRow,el('div','dx1-subtitle','YOUR MARKETING FLIGHT DECK'));
  let activeTitle='Workspace';

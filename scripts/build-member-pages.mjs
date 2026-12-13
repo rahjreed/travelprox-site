@@ -14,7 +14,9 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
   text=text.replaceAll('Change your demo plan in Account.','Your membership is managed by Travel Pro X.');
   text=text.replace('Domain setup and publishing are not connected. Use sample information only.','Manage domain ownership, DNS and SSL in Domains & Publishing. Publish your saved changes using Website actions below.');
   text=text.replace(/<button\b[^>]*\bdisabled\b[^>]*>Publish Website \(coming soon\)<\/button>/g,'');
-  text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css"><style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
+  const relative=path.relative(target,file).split(path.sep).join('/');
+  const shellCss=relative.startsWith('business/website/preview/')||relative.startsWith('studio/coconut-escape/')?'':'<link rel="stylesheet" href="/member/desktop-shell.css">';
+  text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css">'+shellCss+'<style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
   await writeFile(file,text);
 }}}
 await walk(target);

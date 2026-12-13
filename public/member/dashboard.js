@@ -20,7 +20,7 @@ try {
   if(funnelEditor){const original=window.tpxMemberStorage.setItem;window.tpxMemberStorage.setItem=(key,value)=>['tpx-brand-demo-v1','tpx-quiz-drafts-v1'].includes(key)?funnelEditor.save(key,value,cache):original(key,value);}
   document.querySelectorAll('[data-plan]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · '+(account.entitlements.lifetime?'Lifetime complimentary':'Active'));
   document.querySelectorAll('[data-plan-heading]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · Business Tools');
-  document.querySelectorAll('.notice').forEach(el=>{if(/Design preview|Sample account|No live subscriber/.test(el.textContent))el.textContent='Your private Travel Pro X workspace';});
+  document.querySelectorAll('.notice').forEach(el=>{if(el.textContent.trim()==='Your private Travel Pro X workspace'||/Design preview|Sample account|No live subscriber/.test(el.textContent))el.remove();});
   const header=document.querySelector('main>header');
   if(header&&account.superAdmin){const link=document.createElement('a');link.href='/super-admin/';link.className='textlink';link.textContent='Super Admin';header.append(link);}
   const path=location.pathname;
@@ -67,8 +67,16 @@ try {
   }
   if(funnelEditor)funnelEditor.mount();
   if(main&&!path.includes('/website/preview/')){
-    const funnelsLink=document.createElement('a');funnelsLink.href='/dashboard/business/funnel-library/';funnelsLink.textContent=account.entitlements.funnels>0?'My Funnels · manage websites & publishing slots':'My Funnels · view saved work';funnelsLink.className='textlink dx1-legacy-funnels';main.prepend(funnelsLink);
-    const note=document.createElement('p');note.className='notice dx1-legacy-identity';note.textContent=account.profile.name+' · '+account.profile.email;main.prepend(note);
+    // Keep funnel management discoverable on mobile under Business, not above every page.
+    if(path.replace(/\/$/,'')==='/dashboard/business'&&account.entitlements.funnels>0){
+      const grid=main.querySelector('.grid');if(grid){
+        const tile=document.createElement('a');tile.className='tile tool';tile.href='/dashboard/business/funnel-library/';
+        const title=document.createElement('h3');title.textContent='My Funnels';
+        const description=document.createElement('p');description.textContent='Manage websites and publishing slots.';
+        const tag=document.createElement('span');tag.className='tag';tag.textContent='Explore →';
+        tile.append(title,description,tag);grid.append(tile);
+      }
+    }
     const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;if(path.includes('/business/website/'))exit.classList.add('website-sign-out');main.append(exit);
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
