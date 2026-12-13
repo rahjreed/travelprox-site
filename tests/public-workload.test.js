@@ -56,7 +56,7 @@ test('HTTP fixture authorizes before connecting, serves shared public reads and 
   t.after(()=>keys.forEach((key,i)=>{if(old[i]===undefined)delete process.env[key];else process.env[key]=old[i];}));
   let connections=0;const db=new AuditStore(),logs=[],handler=createHandler({connect:async()=>{connections++;return db;},observe:row=>logs.push(row)});
   const request=async(body,authorized=true,publicationId)=>{
-    const result={},req={method:body?'POST':'GET',body:body&&JSON.stringify(body),query:{workload:'rc3',...(publicationId?{publicationId}:{})},headers:authorized?{authorization:'Bearer '+process.env.TPX_RC3_WORKLOAD_SECRET}:{}};
+    const result={},req=Object.assign(Object.create({get headers(){return authorized?{authorization:'Bearer '+process.env.TPX_RC3_WORKLOAD_SECRET}:{};}}),{method:body?'POST':'GET',body:body&&JSON.stringify(body),query:{workload:'rc3',...(publicationId?{publicationId}:{})}});
     await handler(req,{setHeader(){},status(code){result.status=code;return this;},json(data){result.data=data;}});return result;
   };
   assert.equal((await request(null,false)).status,401);assert.equal(connections,0);

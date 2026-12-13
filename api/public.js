@@ -50,7 +50,10 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
    if(req.query?.workload==='rc3'&&req.headers?.['x-rc3-ingress-probe']==='1')metrics.ingressProbeOverridden=metrics.trustedIngress&&publicClientNetwork(req)!=='192.0.2.123';
    let status=503,data;
    const output={setHeader:(...args)=>res.setHeader(...args),status(code){status=code;res.status(code);return output;},json(value){data=value;return res.json(value);}};
-   try{return await handler({...req,connect:async()=>observePublicStore(await connect(),metrics)},output);}
+   // IncomingMessage headers can be inherited accessors, not enumerable fields.
+   // Copy the actual values explicitly so authentication/host scope survive.
+   const observedReq={method:req.method,headers:req.headers,query:req.query,body:req.body,url:req.url,connect:async()=>observePublicStore(await connect(),metrics)};
+   try{return await handler(observedReq,output);}
    finally{if((req.method==='POST'&&req.query?.resource!=='blog')||req.query?.workload==='rc3'){try{observe(publicObservation(req,status,data,performance.now()-started,metrics));}catch{/* Monitoring must never change a public response. */}}}
  };
 };
