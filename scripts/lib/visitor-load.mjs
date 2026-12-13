@@ -16,7 +16,7 @@ export function createReadTransport({sockets=20,timeoutMs=20000,maxRequests=950,
       const req=client.get(parsed,{headers,agent:agents[parsed.protocol.slice(0,-1)]},res=>{
         const chunks=[];let bytes=0;
         res.on('data',chunk=>{bytes+=chunk.length;if(bytes>maxBytes)req.destroy(Object.assign(Error('body-cap'),{code:'BODY_CAP'}));else chunks.push(chunk);});
-        res.on('end',()=>finish({status:res.statusCode,bytes,contentType:res.headers['content-type']||'',body:Buffer.concat(chunks).toString('utf8'),requestId:res.headers['x-vercel-id']||null}));
+        res.on('end',()=>finish({status:res.statusCode,bytes,contentType:res.headers['content-type']||'',mitigated:res.headers['x-vercel-mitigated']==='challenge',body:Buffer.concat(chunks).toString('utf8'),requestId:res.headers['x-vercel-id']||null}));
         res.on('error',error=>finish({status:0,error:error.code||'RESPONSE_ERROR'}));
       });
       req.on('socket',()=>{socketAt=performance.now();inFlight++;peakInFlight=Math.max(peakInFlight,inFlight);});
@@ -27,19 +27,22 @@ export function createReadTransport({sockets=20,timeoutMs=20000,maxRequests=950,
   return {get,rows,stats:()=>({requests,peakInFlight,socketLimit:sockets}),close:()=>{for(const agent of Object.values(agents))agent.destroy();}};
 }
 
-export async function runVisitors({users=100,durationMs=120000,rounds=[0,40000,80000,120000],visit,request,now=()=>performance.now(),sleep=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)))}={}){
+export async function runVisitors({users=100,durationMs=120000,rampMs=0,roundSpreadMs=0,rounds=[0,40000,80000,120000],visit,request,now=()=>performance.now(),sleep=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)))}={}){
   const started=now(),lifecycle=[],failures=[];let active=0,peakActive=0,allActiveAt=null,firstExitAt=null,stop=false;
   const jobs=Array.from({length:users},(_,user)=>(async()=>{
+    await sleep(started+rampMs*user/users-now());
+    if(stop){failures.push({user,error:'visitor-run-stopped-before-arrival'});return;}
     active++;peakActive=Math.max(peakActive,active);if(active===users)allActiveAt=now();
     const entry={user,startedMs:now()-started,rounds:0};lifecycle.push(entry);
     try{
       await visit(user);
       for(let round=0;round<rounds.length;round++){
         if(stop)throw Error('visitor-run-stopped');
-        await sleep(started+rounds[round]-now());
+        await sleep(started+rampMs+rounds[round]+roundSpreadMs*user/users-now());
+        if(stop)throw Error('visitor-run-stopped');
         await request(user,round);entry.rounds++;
       }
-      await sleep(started+durationMs-now());entry.complete=true;
+      await sleep(started+rampMs+durationMs-now());entry.complete=true;
     }catch(error){stop=true;entry.error=error.message;failures.push({user,error:error.message});}
     finally{entry.finishedMs=now()-started;firstExitAt??=now();active--;}
   })());

@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-13T04:21:28.823Z",
+  "commit": "dbba12f9d2882997232ad7cc4adb88e09f52542e",
+  "deploymentId": "dpl_BTWZqrj2RS6LAavHEj9RsQkhqi5R",
+  "accepted": false,
+  "baselineMatchesRetainedRC3": true,
+  "httpRequests": 218,
+  "statuses": {
+    "200": 117,
+    "403": 101
+  },
+  "clientTransportFailures": 0,
+  "publicationReadsCompleted": 0,
+  "securityCheckpoint": true,
+  "mitigated": true,
+  "firewall": {
+    "configured": false,
+    "customRuleIdentified": false,
+    "changed": false
+  },
+  "blocker": "Vercel Security Checkpoint challenges the load generator before application requests; a sequential diagnostic remains challenged."
+}

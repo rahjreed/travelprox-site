@@ -1,0 +1,12 @@
+{
+  "at": "2026-12-13T04:19:45.547Z",
+  "label": "post-failure-snapshot",
+  "status": 403,
+  "bytes": 25248,
+  "contentType": "text/html; charset=utf-8",
+  "mitigated": true,
+  "requestId": "cle1::1797135585-DlKxrCfdFfFWqCiXB53H2beDCe5RQyTV-8a58088ffd17",
+  "durationMs": 283,
+  "queueMs": 58,
+  "securityCheckpoint": true
+}

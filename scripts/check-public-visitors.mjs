@@ -7,15 +7,17 @@ assert.equal(url.protocol,'https:');assert.equal(url.origin,origin);
 assert.ok(url.hostname==='preview.travelprox.com'||/^travelprox-[a-z0-9]+-roger-reeds-projects\.vercel\.app$/.test(url.hostname));
 assert.ok(secret?.length>=32&&output);
 const transport=createReadTransport(),headers={authorization:'Bearer '+secret};
-const evidence={origin,startedAt:new Date().toISOString(),model:{users:100,holdMs:120000,socketLimit:20,maxRequests:950,rounds:[0,40000,80000,120000],httpRetries:0},responses:[]};
+const evidence={origin,startedAt:new Date().toISOString(),model:{users:100,holdMs:120000,rampMs:50000,roundSpreadMs:25000,socketLimit:20,maxRequests:950,rounds:[0,40000,80000,120000],httpRetries:0},responses:[]};
 const fixture='/api/public?workload=rc4';
-const json=row=>{assert.equal(row.status,200,JSON.stringify({label:row.label,status:row.status,error:row.error}));return JSON.parse(row.body);};
+const requireOk=row=>{if(row.status!==200)throw Error('visitor-http-'+row.status+' '+row.label+' '+(row.error||''));};
+const json=row=>{requireOk(row);return JSON.parse(row.body);};
 try{
   evidence.before=json(await transport.get(origin+fixture+'&mode=snapshot',{headers,label:'before'}));
   evidence.visitors=await runVisitors({
+    rampMs:50000,roundSpreadMs:25000,
     visit:async user=>{
       for(const path of ['/q/','/corporate.css','/member/universal-quiz.css?v=2','/member/public-quiz.js','/member/universal-quiz.js']){
-        const row=await transport.get(origin+path,{label:'user-'+user+' '+path});assert.equal(row.status,200);assert.ok(row.body.length>0);
+        const row=await transport.get(origin+path,{label:'user-'+user+' '+path});requireOk(row);assert.ok(row.body.length>0);
         assert.ok(row.contentType.includes(path.includes('.css')?'text/css':path.endsWith('.js')?'javascript':'text/html'));
         if(path==='/q/')assert.ok(row.body.includes('/member/public-quiz.js'));
       }
@@ -26,9 +28,13 @@ try{
       assert.equal(data.probe.user,user);assert.equal(data.probe.round,round);row.probe=data.probe;
     }
   });
-  evidence.after=json(await transport.get(origin+fixture+'&mode=snapshot',{headers,label:'after'}));
+  const afterRow=await transport.get(origin+fixture+'&mode=snapshot',{headers,label:'after'});
+  evidence.preservationReadback={status:afterRow.status,mitigated:afterRow.mitigated,error:afterRow.error||null};
+  if(afterRow.status===200)evidence.after=json(afterRow);
+  if(evidence.visitors.failures.length)throw Error('visitor-failures:'+evidence.visitors.failures.length+'; first:'+evidence.visitors.failures[0].error);
+  requireOk(afterRow);
   assert.deepEqual(evidence.after,evidence.before);
-  assert.equal(evidence.visitors.failures.length,0);assert.equal(evidence.visitors.peakActive,100);
+  assert.equal(evidence.visitors.peakActive,100);
   assert.ok(evidence.visitors.allActiveDurationMs>=119900);assert.ok(evidence.visitors.lifecycle.every(v=>v.complete&&v.rounds===4));
   const latencies=transport.rows.filter(r=>r.label.startsWith('read-')).map(r=>r.durationMs).sort((a,b)=>a-b);
   evidence.p95ReadMs=latencies[Math.ceil(latencies.length*.95)-1];

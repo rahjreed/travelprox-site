@@ -48,3 +48,9 @@ test('expired visitor HTTP dispatch never connects or authenticates subscriber i
   await handler({method:'GET',query:{workload:'rc4'},headers:{}},{setHeader(){},status(status){result.status=status;return this;},json(data){result.data=data;}});
   assert.equal(result.status,404);assert.equal(logs[0].event,'tpx.public-visitor-load');assert.equal(logs[0].transactions,0);
 });
+
+test('paced arrivals still sustain the full simultaneous visitor hold',async()=>{
+  const result=await runVisitors({users:5,rampMs:30,roundSpreadMs:10,durationMs:60,rounds:[0,20,60],visit:async()=>{},request:async()=>{}});
+  assert.equal(result.peakActive,5);assert.ok(result.allActiveDurationMs>=55);assert.ok(result.lifecycle.every(v=>v.complete&&v.rounds===3));
+  assert.ok(result.lifecycle.at(-1).startedMs-result.lifecycle[0].startedMs>=20);
+});

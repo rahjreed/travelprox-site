@@ -1,0 +1,4 @@
+{
+  "deploymentId": "dpl_BTWZqrj2RS6LAavHEj9RsQkhqi5R",
+  "records": "## Runtime Logs\n\n**Project:** prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn\n**Deployment:** dpl_BTWZqrj2RS6LAavHEj9RsQkhqi5R\n**Time range:** 2026-12-13T04:01:29.300Z → 2026-12-13T04:21:29.300Z\n\n### 2026-12-13T04:17:49.334Z GET /api/public [info/function]\ndep=dpl_BTWZqrj2RS6LAavHEj9RsQkhqi5R branch=preview/multi-tenant-foundation request=f47b7-1797135467161-1b23074e8bbe domain=preview.travelprox.com environment=preview region=iad1 runtime=nodejs24.x\n    {\"event\":\"tpx.public-visitor-load\",\"fixture\":true,\"action\":\"read\",\"status\":200,\"error\":null,\"durationMs\":1140,\"transactions\":0,\"retries\":0,\"reads\":8,\"queries\":4,\"writeAttempts\":0,\"trustedIngress\":true}\n"
+}

@@ -50,6 +50,8 @@ After that readback, only the branch-scoped Preview fixture expiry was set into 
 
 Required for launch: repeatable sustained/concurrent-user evidence for the agreed 100 active-user scope using a reliable harness; actual Firestore/Vercel quota headroom and commercial plan verification; a safe delivered operator alert/coverage test for application, payments, database and outages. Owner assignment and event-rate targets are now resolved. The observed write rates do not establish those missing results. There is no observed provider 503 at this bounded write target, and no scaling redesign is justified solely by retries in this instrumented run.
 
+[RC4 public-visitor follow-up](launch-readiness-rc4.md) corrects harness pooling/error retention and adds paced sessions. Its provider attempt is blocked by Vercel Security Checkpoint 403s; no 100-active-visitor pass is claimed. RC3's completed write results and closed fixture remain intact.
+
 RC2 essential physical-device rows remain **Pending**. Backup/restore rehearsal, customer-owned-domain acceptance if offered, production boundaries and release approval remain separate required LR2/CD4 gates. Larger distributed campaigns, sharded counters, longer retention and enhanced dashboards are later improvements when evidence requires them. LR3B supplemental cases remain supplemental; completed provider billing/auth acceptance and closed CD4 fixtures were not reopened.
 
 ## Verification
