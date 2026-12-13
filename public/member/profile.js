@@ -8,7 +8,7 @@ import {stripSetupReturn} from '/billing/stripe-ui.js';
 const paymentReturned=stripSetupReturn();
 let account=await ready;
 const main=document.querySelector('main');
-const css=document.createElement('link');css.rel='stylesheet';css.href='/member/account.css';document.head.append(css);
+if(!document.querySelector('link[href="/member/account.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/member/account.css';document.head.append(css);}
 const waiting=operation=>['processing','pending-payment'].includes(operation?.status);
 let displayedOperation=null, timer, refreshInProgress=false;
 

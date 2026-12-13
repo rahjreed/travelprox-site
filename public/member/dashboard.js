@@ -100,5 +100,6 @@ try {
     }
   }
   mountDesktopShell(account,logout);
+  const {mountWorkspace}=await import('./workspace.js');mountWorkspace();
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
 finally{document.documentElement.style.visibility='visible';}

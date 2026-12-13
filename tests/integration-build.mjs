@@ -30,3 +30,19 @@ test('built demo and legacy routes distinguish public resources from subscriber 
  assert.match(archive,/noindex,nofollow/);
  assert.doesNotMatch(archive,/Enter My Back Office|Secret access code/);
 });
+
+
+test('private workspace appearance is applied before bootstrap and excluded from customer/demo/arcade pages',async()=>{
+ for(const route of ['','account/','business/website/','business/funnels/','business/leads/','business/analytics/','studio/prompts/','studio/academy/','missions/','passport/']){
+  const html=await readFile('dist/dashboard/'+route+'index.html','utf8');
+  assert.ok(html.includes('<body class="dx2-workspace">'),route);
+  assert.ok(html.indexOf('/member/workspace-theme.js')<html.indexOf('/member/dashboard.js'),route);
+  assert.ok(html.includes('href="/member/workspace.css"'),route);
+ }
+ for(const file of ['dist/dashboard-preview/index.html','dist/dashboard/business/website/preview/index.html','dist/dashboard/studio/coconut-escape/index.html']){
+  const html=await readFile(file,'utf8');assert.equal(html.includes('/member/workspace'),false,file);
+ }
+ const account=await readFile('dist/dashboard/account/index.html','utf8');
+ assert.ok(account.indexOf('/member/account.css')<account.indexOf('/member/workspace.css'));
+ const recorder=await readFile('dist/prompterson/index.html','utf8');assert.ok(recorder.includes('/member/workspace-theme.js'));
+});
