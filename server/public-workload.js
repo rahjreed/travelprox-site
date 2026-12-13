@@ -60,8 +60,8 @@ export async function publicWorkload(db,req,limitAttempts,now=Date.now()){
     for(let i=0;i<2;i++){
       const path=workloadPrefix+'workspaces/rc3-workspace-'+('ab'[i]);
       const [analytics,events,leads,submitBudget,viewBudget]=await Promise.all([
-        db.get(path+'/state/analytics'),db.list(path+'/marketingEvents',{limit:81}),
-        db.list(path+'/members/'+owners[i]+'/leads',{limit:81}),
+        db.get(path+'/state/analytics'),db.list(path+'/marketingEvents',{limit:workloadCap+1}),
+        db.list(path+'/members/'+owners[i]+'/leads',{limit:workloadCap+1}),
         db.get(path+'/publicWriteLimits/'+workloadIds[i]+'_submit'),db.get(path+'/publicWriteLimits/'+workloadIds[i]+'_view')
       ]);
       tenants.push({id:workloadIds[i],analytics:analytics?.data||null,events:events.map(row=>row.id),leads:leads.map(({id,data})=>({id,ownerUid:data.ownerUid,contactConsent:data.contactConsent,marketingConsent:data.marketingConsent})),budgets:{submit:submitBudget?{window:submitBudget.window,total:submitBudget.total}:null,view:viewBudget?{window:viewBudget.window,total:viewBudget.total}:null}});

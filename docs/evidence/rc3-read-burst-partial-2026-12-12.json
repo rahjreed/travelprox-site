@@ -1,0 +1,139 @@
+{
+  "origin": "https://preview.travelprox.com",
+  "startedAt": "2026-12-13T03:44:27.161Z",
+  "responses": [
+    {
+      "label": "unauthorized",
+      "status": 401,
+      "at": "2026-12-13T03:44:28.479Z",
+      "durationMs": 1315,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::hkqks-1797133467042-325e5b863f43",
+      "error": "workload-credential-required"
+    },
+    {
+      "label": "initialize",
+      "status": 200,
+      "at": "2026-12-13T03:44:29.465Z",
+      "durationMs": 985,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::rh25q-1797133468254-b54ade38dc70",
+      "error": null
+    },
+    {
+      "label": "initial-status",
+      "status": 200,
+      "at": "2026-12-13T03:44:30.063Z",
+      "durationMs": 599,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::twsz5-1797133469022-ef8843472f65",
+      "error": null
+    },
+    {
+      "label": "read-0",
+      "status": 200,
+      "at": "2026-12-13T03:44:31.014Z",
+      "durationMs": 950,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::bd7cw-1797133469927-8660584cc70d",
+      "error": null
+    },
+    {
+      "label": "read-4",
+      "status": 200,
+      "at": "2026-12-13T03:44:35.187Z",
+      "durationMs": 5116,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::bk2ks-1797133474118-d3495b811424",
+      "error": null
+    },
+    {
+      "label": "read-3",
+      "status": 200,
+      "at": "2026-12-13T03:44:35.339Z",
+      "durationMs": 5272,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::p2p46-1797133474061-223196b279b2",
+      "error": null
+    },
+    {
+      "label": "read-5",
+      "status": 200,
+      "at": "2026-12-13T03:44:38.801Z",
+      "durationMs": 8725,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::bdtzz-1797133474192-8fbe47d6d96c",
+      "error": null
+    },
+    {
+      "label": "read-2",
+      "status": 200,
+      "at": "2026-12-13T03:44:40.047Z",
+      "durationMs": 9981,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::9cms4-1797133474002-84749508f175",
+      "error": null
+    },
+    {
+      "label": "read-1",
+      "status": 200,
+      "at": "2026-12-13T03:44:40.608Z",
+      "durationMs": 10544,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::dpj7f-1797133473911-5a0b85ad32be",
+      "error": null
+    },
+    {
+      "label": "read-7",
+      "status": 200,
+      "at": "2026-12-13T03:44:45.112Z",
+      "durationMs": 15031,
+      "retryAfter": null,
+      "cacheControl": "no-store",
+      "requestId": "cle1::iad1::v575p-1797133474257-cee8c2003e51",
+      "error": null
+    }
+  ],
+  "initial": {
+    "state": {
+      "closed": false,
+      "createdAt": 1797133468611,
+      "cap": 160,
+      "requests": 0
+    },
+    "tenants": [
+      {
+        "id": "rc3-public-a",
+        "analytics": null,
+        "events": [],
+        "leads": [],
+        "budgets": {
+          "submit": null,
+          "view": null
+        }
+      },
+      {
+        "id": "rc3-public-b",
+        "analytics": null,
+        "events": [],
+        "leads": [],
+        "budgets": {
+          "submit": null,
+          "view": null
+        }
+      }
+    ]
+  },
+  "failure": "fetch failed",
+  "closeFailure": "fetch failed",
+  "finishedAt": "2026-12-13T03:44:51.466Z"
+}
