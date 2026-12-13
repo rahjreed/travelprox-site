@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-13",
+  "repository": "rahjreed/travelprox-site",
+  "branch": "codex/dx3-business-completion",
+  "implementationCommit": "55d994e768deb9fb544dde1d198a55e5b4cf12c9",
+  "remoteCommitVerified": true,
+  "deploymentId": "dpl_3VoNBVKEE5w1KX3crnjpHNP6SKKf",
+  "deploymentUrl": "https://travelprox-e8jd7o71w-roger-reeds-projects.vercel.app",
+  "state": "READY",
+  "target": null,
+  "regression": {
+    "passed": 509,
+    "failed": 0,
+    "skipped": 0
+  },
+  "build": "passed",
+  "readOnlySmoke": [
+    {
+      "path": "/ntts-preview/",
+      "status": 200,
+      "title": "No Time to Share — TPX Preview"
+    },
+    {
+      "path": "/super-admin/command.js",
+      "status": 200,
+      "renderCommandExport": true
+    },
+    {
+      "path": "/api/public?resource=offers",
+      "status": 200,
+      "interval": "month",
+      "availableIntervals": [
+        "month"
+      ],
+      "cohort": "founding",
+      "registryActivated": false
+    }
+  ],
+  "integratedPreviewCommit": "ce8c537fe11c3be74362f132b86dac97f66c275c",
+  "productionChanged": false,
+  "providerWrites": "Only the 5 isolated Products and 16 sandbox Prices recorded in dx3-sandbox-offers.json; no Firebase configuration or subscriber mutations",
+  "hostedLoadTest": false
+}

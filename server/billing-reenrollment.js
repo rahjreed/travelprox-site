@@ -22,7 +22,7 @@ export async function createReenrollment(db,uid,input,{config,stripe,now=Date.no
   if(input.ui==='embedded'&&!config.embeddedEnabled)throw new HttpError(503,'embedded-checkout-not-configured');
   let ctx=await db.runTransaction(tx=>context(tx,uid));allowed(ctx);
   if((await stripe.accounts.retrieve()).id!==config.accountId)throw new HttpError(503,'billing-account-mismatch');
-  validatePrice(await stripe.prices.retrieve(config.prices[input.plan],{expand:['product']}),input.plan,config.prices[input.plan]);
+  validatePrice(await stripe.prices.retrieve(config.prices[input.plan],{expand:['product']}),input.plan,config.prices[input.plan],config);
   const customer=await stripe.customers.retrieve(ctx.record.customerId);
   if(customer.deleted||customer.livemode!==false||customer.metadata?.tpx_app!=='travel-pro-x'||customer.metadata?.tpx_workspace!==ctx.workspaceId)throw new HttpError(409,'billing-record-requires-review');
   const subscriptions=await stripe.subscriptions.list({customer:customer.id,status:'all',limit:100});

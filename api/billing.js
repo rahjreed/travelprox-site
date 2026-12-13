@@ -1,3 +1,5 @@
+import {loadOfferConfig} from '../server/offer-runtime.js';
+import {organizationWebhook} from '../server/private-jet.js';
 import {endpoint,body,HttpError} from '../server/http.js';
 import {authenticate} from '../server/identity.js';
 import {database} from '../server/firestore.js';
@@ -14,7 +16,7 @@ import {authorizeTiming,runTiming} from '../server/billing-timing.js';
 export const config={api:{bodyParser:false}};
 
 export const createHandler=({identity=authenticate,connect=database,configuration=billingConfig,client=stripeClient}={})=>endpoint(['GET','POST'],async req=>{
-  const config=configuration();
+  let config=configuration();
   if(req.query?.timing==='lr3b'){
     authorizeTiming(req);
     if(req.method!=='POST')throw new HttpError(405,'method-not-allowed');
@@ -25,14 +27,19 @@ export const createHandler=({identity=authenticate,connect=database,configuratio
   if(req.query?.webhook==='1'){
     if(req.method!=='POST')throw new HttpError(405,'method-not-allowed');
     const stripe=client(config),event=verifiedStripeEvent(await rawRequest(req),req.headers['stripe-signature'],config,stripe);
-    const result=await processStripeEvent(await connect(),event,{config,stripe});
+    const db=await connect();config=await loadOfferConfig(db,config);const organization=await organizationWebhook(db,event,{config,stripe});
+    const result=organization||await processStripeEvent(db,event,{config,stripe});
     console.info('TPX sandbox webhook',event.id,result.outcome);return {received:true,...result};
   }
   const user=await identity(req);
   if(req.method==='POST'&&req.headers.origin!==billingOrigin)throw new HttpError(403,'billing-origin-denied');
   const payload=req.method==='POST'&&typeof req[Symbol.asyncIterator]==='function'?{body:(await rawRequest(req,4096)).toString('utf8')}:req;
-  const input=req.method==='POST'?body(payload,['plan','ui','action','purpose','kind','quoteId','confirmed']):null;
-  const db=await connect(),stripe=client(config);
+  const input=req.method==='POST'?body(payload,['plan','ui','action','purpose','kind','quoteId','confirmed','interval']):null;
+  const db=await connect();
+  if(input?.interval!==undefined&&input.action)throw new HttpError(400,'unexpected-field');
+  config=await loadOfferConfig(db,config,{uid:user.uid,interval:input?.interval??req.query?.interval});
+  if(input)delete input.interval;
+  const stripe=client(config);
   if(req.method==='GET'&&req.query?.view==='payment-method')return paymentSummary(db,user.uid,{config,stripe});
   if(input?.action==='payment-setup')return startPaymentSetup(db,user.uid,input,{config,stripe});
   if(input?.action==='payment-default')return finishPaymentSetup(db,user.uid,input,{config,stripe});

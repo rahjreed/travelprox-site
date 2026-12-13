@@ -1,3 +1,4 @@
+import {planForPrice,termsFor,plansFor} from './offer-runtime.js';
 import {randomUUID,createHash} from 'node:crypto';
 import {catalog,requireWorkspace} from './accounts.js';
 import {HttpError} from './http.js';
@@ -5,11 +6,11 @@ import {ensureTrialKey,indexHistoricalTrials,trialClaim} from './billing-trials.
 import {canReenroll,createReenrollment} from './billing-reenrollment.js';
 import {recoveryState} from './billing-recovery.js';
 
-export const billingPlans=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,plan])=>[id,{id,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[id],monthlyCents:plan.monthlyCents,trialDays:7}])));
+export const billingPlans=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,plan])=>[id,{id,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[id],monthlyCents:plan.monthlyCents,trialDays:7}])));
 export const billingOrigin='https://preview.travelprox.com';
 const app='travel-pro-x',accountId='acct_1UeuTd8c4pFptBOL';
 export function billingConfig(env=process.env){
-  const prices=Object.fromEntries(Object.keys(billingPlans).map(id=>[id,env['STRIPE_TEST_PRICE_'+id.toUpperCase()]]));
+  const prices=Object.fromEntries(Object.keys(billingPlans).filter(id=>id!=='first_arcade').map(id=>[id,env['STRIPE_TEST_PRICE_'+id.toUpperCase()]]));
   const configured=env.VERCEL_ENV==='preview'&&env.TPX_STRIPE_TEST_CHECKOUT==='true'&&env.STRIPE_TEST_ACCOUNT_ID===accountId&&/^(sk|rk)_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_SECRET_KEY||'')&&Object.values(prices).every(id=>/^price_[A-Za-z0-9]+$/.test(id||''))&&new Set(Object.values(prices)).size===4;
   const syncEnabled=configured&&env.TPX_STRIPE_TEST_SYNC==='true';
   const nativeEnabled=syncEnabled&&env.TPX_STRIPE_TEST_NATIVE==='true';
@@ -25,8 +26,9 @@ async function context(tx,uid){
   return {user,workspaceId:user.personalWorkspaceId,path:'workspaces/'+user.personalWorkspaceId+'/billing/test',grant,reason};
 }
 function eligible(ctx){if(ctx.reason)throw new HttpError(409,ctx.reason);}
-export function validatePrice(price,plan,expectedId){
-  if(!price||price.id!==expectedId||price.livemode!==false||price.active!==true||price.currency!=='usd'||price.unit_amount!==billingPlans[plan]?.monthlyCents||price.type!=='recurring'||price.billing_scheme!=='per_unit'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.recurring?.usage_type!=='licensed'||price.transform_quantity||price.custom_unit_amount||!price.product||typeof price.product==='string'||price.product.deleted||price.product.active!==true||price.product.livemode!==false||price.product.metadata?.tpx_app!==app||price.product.metadata?.tpx_plan!==plan)throw new HttpError(503,'billing-price-misconfigured');
+export function validatePrice(price,plan,expectedId,config={}){
+  const terms=termsFor(config,plan,expectedId);
+  if(!price||price.id!==expectedId||price.livemode!==false||price.active!==true||price.currency!=='usd'||price.unit_amount!==terms.monthlyCents||price.type!=='recurring'||price.billing_scheme!=='per_unit'||price.recurring?.interval!==(terms.interval||'month')||price.recurring?.interval_count!==1||price.recurring?.usage_type!=='licensed'||price.transform_quantity||price.custom_unit_amount||!price.product||typeof price.product==='string'||price.product.deleted||price.product.active!==true||price.product.livemode!==false||price.product.metadata?.tpx_app!==app||price.product.metadata?.tpx_plan!==plan)throw new HttpError(503,'billing-price-misconfigured');
 }
 const metadata=(ctx,attempt)=>({tpx_app:app,tpx_workspace:ctx.workspaceId,tpx_plan:attempt.plan,tpx_attempt:attempt.id});
 export function sessionFor(session,ctx,attempt,customerId){
@@ -64,11 +66,11 @@ export async function billingSummary(db,uid,{config=billingConfig(),stripe}={}){
     await remember(db,uid,record.attempt,record.customerId,session);record={...record,status:session.status,trialUsed:record.trialUsed||session.status==='complete'};
   }
   const reenroll=canReenroll(ctx.grant,record)||record?.attempt?.purpose==='reenroll'&&!record.subscriptionId;
-  return {purpose:reenroll?'reenroll':'trial',mode:'test',configured:config.configured,eligible:reenroll||!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),recovery:recoveryState(ctx.grant,record),embeddedAvailable:config.embeddedEnabled===true,plans:Object.values(billingPlans).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
+  return {purpose:reenroll?'reenroll':'trial',mode:'test',configured:config.configured,eligible:reenroll||!ctx.reason&&!record?.trialUsed&&record?.status!=='complete',reason:ctx.reason||(record?.trialUsed||record?.status==='complete'?'checkout-already-completed':null),recovery:recoveryState(ctx.grant,record),embeddedAvailable:config.embeddedEnabled===true,interval:config.currentInterval||'month',availableIntervals:config.availableIntervals||['month'],plans:plansFor(config).filter(p=>!config.currentInterval||p.interval===undefined||p.interval===config.currentInterval||false).map(p=>({...p,quizLimit:catalog[p.id].funnels,advancedBranding:catalog[p.id].whiteLabel})),checkout:record?{plan:record.attempt.plan,status:record.status}:null,entitlementSync:config.syncEnabled===true};
 }
 export async function createCheckout(db,uid,input,{config=billingConfig(),stripe,now=Date.now(),identity}={}){
   if(input?.purpose==='reenroll')return createReenrollment(db,uid,input,{config,stripe,now});
-  if(!input||Object.keys(input).some(key=>!['plan','ui'].includes(key))||!Object.hasOwn(billingPlans,input.plan)||input.ui!==undefined&&!['hosted','embedded'].includes(input.ui))throw new HttpError(400,'invalid-billing-plan');
+  if(!input||Object.keys(input).some(key=>!['plan','ui'].includes(key))||!Object.hasOwn(config.prices,input.plan)||input.ui!==undefined&&!['hosted','embedded'].includes(input.ui))throw new HttpError(400,'invalid-billing-plan');
   if(input.ui==='embedded'&&!config.embeddedEnabled)throw new HttpError(503,'embedded-checkout-not-configured');
   // Check membership before making external requests.
   let {ctx,record}=await db.runTransaction(async tx=>{const ctx=await context(tx,uid);eligible(ctx);
@@ -77,7 +79,7 @@ export async function createCheckout(db,uid,input,{config=billingConfig(),stripe
     return {ctx,record};});
   if(!config.configured||!stripe)throw new HttpError(503,'test-checkout-not-configured');
   const account=await stripe.accounts.retrieve();if(account.id!==config.accountId)throw new HttpError(503,'billing-account-mismatch');
-  const price=await stripe.prices.retrieve(config.prices[input.plan],{expand:['product']});validatePrice(price,input.plan,config.prices[input.plan]);
+  const price=await stripe.prices.retrieve(config.prices[input.plan],{expand:['product']});validatePrice(price,input.plan,config.prices[input.plan],config);
   if(record?.sessionId){
     if(record.attempt.plan===input.plan&&record.attempt.priceId!==config.prices[input.plan])throw new HttpError(409,'billing-record-requires-review');
     const previous=sessionFor(await stripe.checkout.sessions.retrieve(record.sessionId),ctx,record.attempt,record.customerId);

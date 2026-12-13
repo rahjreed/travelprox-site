@@ -45,7 +45,7 @@ export async function migrateFunnels(db,uid,{dryRun=false}={}){
   if(site&&(site.ownerUid!==uid||site.workspaceId!==ctx.workspaceId||site.funnelId))throw new HttpError(409,'funnel-migration-review-required');
   const publishedQuiz=site?.data?.quiz?await tx.get('published/'+ctx.workspaceId+'_'+site.data.quiz):null;
   if(publishedQuiz&&(publishedQuiz.ownerUid!==uid||publishedQuiz.workspaceId!==ctx.workspaceId||publishedQuiz.type!=='quiz'))throw new HttpError(409,'funnel-migration-review-required');
-  const draftQuiz=quizzes?.data?.find(q=>q.id===website?.data?.quiz)||null,stamp=now(),id='primary',meta={id,name:'Primary website',slug:'',root:true,workspaceId:ctx.workspaceId,ownerUid:uid,revision:0,status:site?'published':'draft',createdAt:stamp,updatedAt:stamp};
+  const draftQuiz=quizzes?.data?.find(q=>q.id===website?.data?.quiz)||null,stamp=now(),id='primary',meta={id,emptyPrimary:!website?.data&&!site,name:'Primary website',slug:'',root:true,workspaceId:ctx.workspaceId,ownerUid:uid,revision:0,status:site?'published':'draft',createdAt:stamp,updatedAt:stamp};
   // Draft and public versions are copied separately. Standalone quizzes are never rewritten.
   const draft=content({website:website?.data||null,quiz:draftQuiz},id,ctx.entitlements,{root:true});
   const snapshot=site?content({website:site.data,quiz:publishedQuiz?.data||null},id,ctx.entitlements,{root:true}):null;
@@ -149,4 +149,12 @@ export async function funnelPublicationForPath(tx,route,slug,quiz=false){
  if(!id)throw new HttpError(404,'publication-unavailable');const meta=await tx.get(path+'/funnels/'+id);
  if(!meta||meta.workspaceId!==route.workspaceId||meta.ownerUid!==route.ownerUid||(slug&&meta.slug!==slug))throw new HttpError(404,'publication-unavailable');
  return publicIds({workspaceId:route.workspaceId},id)[quiz?'quiz':'site'];
+}
+
+// Automatic setup reuses the proven, transactional migration. Failed validation never writes.
+export async function initializeFunnels(db,uid,id){
+ const library=await readFunnels(db,uid,id);
+ if(!library.migrationRequired||library.limit<1)return library;
+ try{await migrateFunnels(db,uid);return readFunnels(db,uid,id);}
+ catch(error){if(!['invalid-website','invalid-quiz','funnel-migration-review-required','funnel-owner-mismatch'].includes(error.message))throw error;return {...library,initializationFailed:true};}
 }

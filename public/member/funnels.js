@@ -30,15 +30,17 @@ export async function funnelLibrary(){
    return;
   }
   if(library.migrationRequired){
-   el('h2','Bring your primary website into My Funnels',body);el('p','Your existing website, publication links, standalone quizzes and lead history will be preserved. Nothing new will be published.',body);
-   button('Review existing website',body,async event=>{event.currentTarget.disabled=true;try{const review=await call('review');el('p',(review.rootPublished?'Your published primary website will use one publishing slot. ':'Your primary website is currently a draft. ')+review.standaloneQuizCount+' standalone quizzes will remain separate.'+(review.missingPublishedQuiz?' The existing website has a missing published quiz; review its connection after setup.':''),body);button('Enable My Funnels',body,()=>run(()=>call('migrate')));}catch(error){status.textContent=message(error);event.currentTarget.disabled=false;}});return;
+   el('h2','Your saved work is safe',body);el('p','Workspace setup could not finish safely. Retry below, or contact support if it still needs review. Your saved content and publication links have not been changed.',body);
+   button('Retry workspace setup',body,()=>run(()=>call('migrate')));return;
   }
+  const visible=library.items.filter(item=>!(item.emptyPrimary&&item.revision===0&&item.status==='draft'));
+  if(!visible.length){el('h2','Create Your First Funnel',body);el('p','Start with your primary website and connected quiz. Nothing is published until you choose to publish it.',body);link('Create Your First Funnel','/dashboard/business/website/',body);return;}
   el('p',library.published+' / '+library.limit+' publishing slots · '+library.items.length+' / '+library.draftLimit+' saved funnels',body);
   el('p','Drafts use no publishing slots. Publishing includes the website, quiz, results and calls to action together.',body);
   if(library.limit>0){link('Manage standalone quizzes','/dashboard/business/funnels/',body);el('span',' · ',body);}
   link('Domains & your TPX address','/dashboard/business/domains/',body);
   const cards=el('div',undefined,body);cards.className='dx2-funnel-grid';
-  for(const item of library.items){
+  for(const item of visible){
    const card=el('section',undefined,cards);card.className='panel';el('h2',item.name+(item.root?' · Primary website':''),card);el('p',item.root?'/':'/'+item.slug,card);
    el('p',item.active?'Published':item.paused?'Paused by membership limit':'Draft',card).className='publication-status';
    if(item.active)for(const address of [domains?.subscriber?.domain,domains?.custom?.domain])if(address?.effectiveConnected){const url='https://'+address.hostname+(item.root?'/':'/'+item.slug);link(url,url,card);button('Copy funnel URL',card,async()=>{try{await navigator.clipboard.writeText(url);status.textContent='Funnel URL copied.';}catch{const copy=field('Copy this funnel URL',card);copy.value=url;copy.readOnly=true;copy.focus();copy.select();}});}

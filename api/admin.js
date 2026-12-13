@@ -1,7 +1,10 @@
+import {ownerCommand} from '../server/owner-command.js';
+import {billingConfig} from '../server/billing.js';
+import {stripeClient} from '../server/stripe.js';
 import {endpoint,body,HttpError} from '../server/http.js';
 import {authenticate} from '../server/identity.js';
 import {database} from '../server/firestore.js';
-import {adminDirectory,adminSession,manageGrant,inspectGrant} from '../server/admin.js';
+import {trustedPreviewOrigin,adminDirectory,adminSession,manageGrant,inspectGrant} from '../server/admin.js';
 import {readDraft,saveDraft,publishDraft} from '../server/blog.js';
 import {createVercelAuthHandler,isVercelCallback} from '../server/vercel-integration-http.js';
 import {createDomainTestHandler} from '../server/domain-test.js';
@@ -18,6 +21,11 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
  const funnelValidationHandler=createFunnelValidationHandler({identity,connect});
  const adminHandler=endpoint(['GET','POST'],async req => {
   const user = await identity(req), db = await connect();
+  if(req.query?.action==='command'){
+    if(req.method==='POST'&&!trustedPreviewOrigin(req.headers.origin))throw new HttpError(403,'admin-origin-denied');
+    const input=req.method==='GET'?{operation:req.query.operation||'overview'}:body(req,['operation','data'],24000);
+    const config=billingConfig();return ownerCommand(db,user,input,{config,stripe:stripeClient(config)});
+  }
   if(req.query?.action==='managed-domains'){
     if(req.method==='GET')return managedDomainAdmin(db,user.uid,{operation:req.query.hostname?'history':'list',...(req.query.hostname?{hostname:req.query.hostname}:{}),...(req.query.after?{after:req.query.after}:{})});
     if(req.headers.origin!=='https://preview.travelprox.com')throw new HttpError(403,'domain-origin-denied');

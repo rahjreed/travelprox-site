@@ -16,16 +16,16 @@ export function createNativeBilling({main,billing,call,refresh}){
     el('p',q.current.label+' → '+(q.proposed?.label||'Cancel at period end'),d).className='native-change-title';
     const facts=el('dl','',d);facts.className='native-quote-facts';
     const fact=(label,value)=>{const wrap=el('div','',facts);el('dt',label,wrap);el('dd',value,wrap);};
-    fact('Current monthly price',exactMoney(q.current.monthlyCents)+' / month');fact('Effective date',dateLabel(q.effectiveAt));fact('Prorated charges',exactMoney(q.prorationCharge));fact('Prorated credits',exactMoney(q.prorationCredit));fact('Due now',exactMoney(q.dueNow));fact(q.retentionOffer?'New regular monthly price':'New monthly price',q.proposed?exactMoney(q.proposed.monthlyCents)+' / month':'No renewals after cancellation');
+    fact('Current recurring price',exactMoney(q.current.monthlyCents)+' / '+(q.current.interval||'month'));fact('Effective date',dateLabel(q.effectiveAt));fact('Prorated charges',exactMoney(q.prorationCharge));fact('Prorated credits',exactMoney(q.prorationCredit));fact('Due now',exactMoney(q.dueNow));fact(q.retentionOffer?'New regular monthly price':'New recurring price',q.proposed?exactMoney(q.proposed.monthlyCents)+' / '+(q.proposed.interval||'month'):'No renewals after cancellation');
     if(q.nextInvoiceAmount!==null)fact('Preview of next invoice',exactMoney(q.nextInvoiceAmount));
     if(q.trialEndsAt)fact('Existing trial ends',dateLabel(q.trialEndsAt));
     if(q.retentionOffer){fact('Preferred monthly fare',exactMoney(q.retentionOffer.discountedMonthlyCents));el('p','Your existing 50% offer runs from '+dateLabel(q.retentionOffer.startsAt)+' until '+dateLabel(q.retentionOffer.endsAt)+'. Regular pricing then resumes. Changing class does not restart the offer.',d).className='account-notice';}
     const current=q.features.current,next=q.features.proposed;
     if(q.kind==='downgrade'){
-      fact(q.retentionOffer?'Monthly savings (regular price)':'Monthly savings',exactMoney(q.current.monthlyCents-q.proposed.monthlyCents)+' / month');
+      if((q.current.interval||'month')===(q.proposed.interval||'month'))fact(q.current.interval==='year'?'Annual savings':q.retentionOffer?'Monthly savings (regular price)':'Monthly savings',exactMoney(q.current.monthlyCents-q.proposed.monthlyCents)+' / '+(q.current.interval||'month'));else fact('Billing interval', (q.current.interval||'month')+' → '+(q.proposed.interval||'month'));
       const comparison=el('div','',d);comparison.className='account-plan-grid downgrade-comparison';
       for(const [title,plan,features]of [['Current flight class',q.current,current],['Proposed lower flight class',q.proposed,next]]){
-        const item=el('article','',comparison);el('h3',title+' · '+plan.label,item);el('p',exactMoney(plan.monthlyCents)+' / month'+(q.retentionOffer?' (regular price)':''),item);
+        const item=el('article','',comparison);el('h3',title+' · '+plan.label,item);el('p',exactMoney(plan.monthlyCents)+' / '+(plan.interval||'month')+(q.retentionOffer?' (regular price)':''),item);
         const list=el('ul','',item);
         for(const benefit of ['Marketing Brief, Prompt Studio and Mr. Prompterson',features.funnels+' quiz funnels',features.funnels?'Website, Smart Marketing Links and private lead tools':'Website, Smart Marketing Links and private lead tools are not included',features.whiteLabel?'Advanced branding included':'Advanced branding not included',features.customDomain?'Custom domain included':'Custom domain not included'])el('li',benefit,list);
       }
@@ -68,7 +68,7 @@ export function createNativeBilling({main,billing,call,refresh}){
   function openPlans(){
     const d=modal('Choose your flight class');el('p','Select a class to calculate a billing quote. Upgrades apply after verification; lower-priced plans start at period end.',d);
     const grid=el('div','',d);grid.className='account-plan-grid';
-    for(const p of billing.plans){const item=el('article','',grid);el('h3',p.label,item);el('strong',exactMoney(p.monthlyCents)+'/month',item);el('p',p.quizLimit?p.quizLimit+' quiz funnels · Website, Smart Links and private leads':'Marketing Brief, Prompt Studio and Mr. Prompterson',item);if(p.advancedBranding)el('p','Advanced branding',item);if(p.id===billing.membership.plan)el('p','Current flight class',item);else button('Review '+p.label,b=>loadQuote('change',p.id,b),item);}
+    for(const p of billing.plans){const item=el('article','',grid);el('h3',p.label,item);el('strong',exactMoney(p.monthlyCents)+'/'+(p.interval||'month'),item);el('p',p.quizLimit?p.quizLimit+' quiz funnels · Website, Smart Links and private leads':'Marketing Brief, Prompt Studio and Mr. Prompterson',item);if(p.advancedBranding)el('p','Advanced branding',item);if(p.id===billing.membership.plan)el('p','Current flight class',item);else button('Review '+p.label,b=>loadQuote('change',p.id,b),item);}
   }
   const openCancel=()=>{const d=modal('Review period-end cancellation');el('p','Cancellation remains available without accepting a retention offer. Review your billing details before confirming.',d);button('Calculate cancellation quote',b=>loadQuote('cancel',null,b),d);};
   async function openHistory(){

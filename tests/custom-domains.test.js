@@ -44,7 +44,7 @@ test('platform domains are reserved, and public-suffix validation cannot be bypa
   for(const name of ['travelprox.com','preview.TRAVELPROX.com.','callistadigital.com','www.callistadigital.com','user.vercel。app'])assert.throws(()=>normalizeCustomDomain(name),e=>e.status===400);
 });
 test('only eligible Business and First Class owners can reserve a domain before publishing',async()=>{
-  for(const plan of ['launch','economy','business','first']){const f=await fixture();f.db.docs.get('workspaces/'+f.workspaceId+'/entitlements/current').plan=plan;if(['business','first'].includes(plan))assert.equal((await claim(f)).domain.status,'pending');else await reject(()=>claim(f),'custom-domain-membership-required');}
+  for(const plan of ['launch','economy','business','first','first_arcade']){const f=await fixture();f.db.docs.get('workspaces/'+f.workspaceId+'/entitlements/current').plan=plan;if(['business','first','first_arcade'].includes(plan))assert.equal((await claim(f)).domain.status,'pending');else await reject(()=>claim(f),'custom-domain-membership-required');}
   const f=await fixture();f.db.docs.delete('published/'+f.workspaceId+'_site');assert.equal((await claim(f)).domain.effectiveConnected,false);f.db.docs.get('workspaces/'+f.workspaceId+'/entitlements/current').validUntil='2000-01-01';await reject(()=>claim(f),'custom-domain-membership-required');
 });
 test('saved domain preferences normalize without claiming, connecting or changing published URLs',async()=>{
