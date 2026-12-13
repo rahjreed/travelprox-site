@@ -72,3 +72,49 @@
  .dx1-main>a.textlink{color:#ffe09a}
  .dx1-main>.grid>.tile,.dx1-main>.split>.panel,.dx1-main>.panel{box-shadow:0 5px 16px #08111e26;border-color:#46566c}
 }
+
+/* DX1C: integrated brand toggle and desktop appearance preferences.
+   Scope light surfaces to the dashboard; specialized editors retain their
+   established contrast until their page-specific desktop refinement. */
+@media(min-width:1024px){
+ .dx1-brand-row{display:flex;align-items:center;gap:3px;min-height:43px}
+ .dx1-sidebar .dx1-brand-expand{display:flex;align-items:center;gap:9px;flex:1;min-width:0;width:auto;background:none;border:0;border-radius:8px;color:#f8fafc;font:800 17px/1.2 system-ui,sans-serif;letter-spacing:-.6px;padding:8px 5px;cursor:pointer;white-space:nowrap;text-align:left}
+ .dx1-brand-expand svg{width:23px;height:23px;flex:none;color:#d4dfef}
+ .dx1-brand-expand:hover,.dx1-sidebar-toggle:hover{background:#24354c}
+ .dx1-sidebar .dx1-sidebar-toggle{width:29px;height:32px;background:none;border:0;border-radius:7px;color:#9eafc6;padding:4px}
+ .dx1-sidebar-toggle svg{width:18px;height:18px}
+ .dx1-collapsed .dx1-brand-expand{justify-content:center;padding-inline:0}
+ .dx1-collapsed .dx1-brand-expand span,.dx1-collapsed .dx1-sidebar-toggle{display:none}
+ .dx1-shell .dx1-link[aria-current=page]{background:#30435e;color:#f0f5ff;box-shadow:inset 3px 0 #92b5e6}
+ .dx1-avatar{background:#334b6b;color:#f0f5ff}
+ .dx1-menu[open] .dx1-trigger{border-color:#6884a8}
+ .dx1-shell :is(a,button,summary):focus-visible{outline-color:#9cc6ff}
+ .dx1-appearance{border-top:1px solid #40506a;margin:8px 3px 2px;padding:12px 4px 4px}
+ .dx1-appearance-label{font-size:11px;color:#b5c3d7;margin-bottom:8px}
+ .dx1-theme-buttons{display:flex;gap:5px}
+ .dx1-theme-choice{flex:1;background:#1c2c43;color:#dce7f7;border:1px solid #40506a;padding:8px;border-radius:7px;font:600 12px system-ui,sans-serif}
+ .dx1-theme-choice[aria-pressed=true]{background:#dce7f7;color:#152740;border-color:#dce7f7}
+ .dx1-home>.notice{color:#d5deeb}
+ .dx1-home>a.textlink,.dx1-home .textlink{color:#b9d5fa}
+ .dx1-home :is(.gold,.eyebrow,.tag){color:#c1d4f1}
+ .dx1-home :is(.button,button:not([type=checkbox])){background:#345982;color:#fff}
+ .dx1-home .symbol{border-color:#4b6281;color:#c1d4f1}
+ .dx1-home>.hero,.dx1-home>.journey-card{border-color:#617a9b}
+ .dx1-home .bar span{background:#8db5e8}
+ body.dx1-member[data-dx1-theme=light]{background:#f5f7fa}
+ [data-dx1-theme=light] .dx1-topbar{background:#fff;color:#20334b;border-color:#dce3ed}
+ [data-dx1-theme=light] .dx1-kicker{color:#64748b}
+ [data-dx1-theme=light] .dx1-trigger{color:#243952;border-color:#d3dce8}
+ [data-dx1-theme=light] .dx1-trigger:hover,[data-dx1-theme=light] .dx1-menu[open] .dx1-trigger{background:#eaf0f7}
+ [data-dx1-theme=light] .dx1-profile-info small{color:#52647c}
+ [data-dx1-theme=light] .dx1-home{color:#20334b}
+ [data-dx1-theme=light] .dx1-main:not(.dx1-home)>:is(h1,h2,h3,p.notice,a.textlink){color:#263c59}
+ [data-dx1-theme=light] .dx1-home>.notice,[data-dx1-theme=light] .dx1-home>p{color:#52647c}
+ [data-dx1-theme=light] .dx1-home>a.textlink{color:#254f84}
+ [data-dx1-theme=light] .dx1-home>.panel:not(.journey-card),[data-dx1-theme=light] .dx1-home>.split>.panel,[data-dx1-theme=light] .dx1-home>.grid>.tile{background:#fff;color:#20334b;border-color:#dce3ed;box-shadow:0 3px 12px #182e4810}
+ [data-dx1-theme=light] .dx1-home :is(.tile,.panel:not(.journey-card)) p,[data-dx1-theme=light] .dx1-home :is(.tile,.panel:not(.journey-card)) small{color:#52647c}
+ [data-dx1-theme=light] .dx1-home :is(.tile,.panel:not(.journey-card)) :is(.gold,.eyebrow,.tag,.textlink){color:#315984}
+ [data-dx1-theme=light] .dx1-home .symbol{background:#eaf0f7;color:#345982;border-color:#dce3ed}
+ [data-dx1-theme=light] .dx1-home .hero,[data-dx1-theme=light] .dx1-home .journey-card{color:#f8fafc}
+ [data-dx1-theme=light] .dx1-home .hero p,[data-dx1-theme=light] .dx1-home .journey-card p{color:#d5dfed}
+}
