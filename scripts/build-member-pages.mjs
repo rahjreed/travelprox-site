@@ -14,6 +14,12 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
   text=text.replaceAll('Change your demo plan in Account.','Your membership is managed by Travel Pro X.');
   text=text.replace('Domain setup and publishing are not connected. Use sample information only.','Manage domain ownership, DNS and SSL in Domains & Publishing. Publish your saved changes using Website actions below.');
   text=text.replace(/<button\b[^>]*\bdisabled\b[^>]*>Publish Website \(coming soon\)<\/button>/g,'');
+  // Keep keyboard and visual order aligned in the five-item member bottom navigation.
+  text=text.replace(/<nav(?:\s[^>]*)?>[\s\S]*?<\/nav>/gi,nav=>{
+    const links=[...nav.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>[\s\S]*?<\/a>/gi)];
+    if(links.length!==5||links[1][1]!=='/dashboard/studio/'||links[2][1]!=='/dashboard/missions/'||links[0][1]!=='/dashboard/'||links[3][1]!=='/dashboard/business/'||links[4][1]!=='/dashboard/account/')return nav;
+    return nav.slice(0,links[1].index)+links[2][0]+nav.slice(links[1].index+links[1][0].length,links[2].index)+links[1][0]+nav.slice(links[2].index+links[2][0].length);
+  });
   const relative=path.relative(target,file).split(path.sep).join('/');
   const shellCss=relative.startsWith('business/website/preview/')||relative.startsWith('studio/coconut-escape/')?'':'<link rel="stylesheet" href="/member/desktop-shell.css">';
   text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css">'+shellCss+'<style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
