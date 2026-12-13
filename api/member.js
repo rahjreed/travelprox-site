@@ -10,12 +10,12 @@ import {readSubscriberDomain,subscriberDomainAction} from '../server/subscriber-
 import {verifyCustomDomainOwnership} from '../server/custom-domains.js';
 import {trustedTxtResolver} from '../server/domain-verification.js';
 import {ensureDomainFresh} from '../server/domain-maintenance.js';
-import {readFunnels,funnelAction} from '../server/funnels.js';
+import {readFunnels,initializeFunnels,funnelAction} from '../server/funnels.js';
 import {managedAdapters,activateReservedDomains,managedEnabled,managedStatus} from '../server/managed-domains.js';
 export const createHandler=({identity=authenticate,connect=database,domainConfig=domainAutomationConfig,domainAdapters=domainVerificationAdapters}={})=>endpoint(['GET','POST'],async req=>{
   const user=await identity(req),db=await connect();
   if(req.method==='GET') {
-    if(req.query?.action==='funnels')return readFunnels(db,user.uid,req.query.id);
+    if(req.query?.action==='funnels')return initializeFunnels(db,user.uid,req.query.id);
     if(req.query?.action==='domains')return readCustomDomain(db,user.uid,{automationEnabled:!!domainConfig()});
     if(req.query?.action==='domain-settings'){
       await activateReservedDomains(db,user.uid);

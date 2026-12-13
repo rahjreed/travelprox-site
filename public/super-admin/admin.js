@@ -5,14 +5,14 @@ const $=id=>document.getElementById(id);
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 let section='users',after='',next=null,busy=false,generation=0,draft=null,loadedGrant=null;
 const labels={users:'Subscribers',organizations:'Organizations',posts:'Corporate Blog',audit:'Audit log'};
-const messages={'super-admin-required':'Your account does not have Super Admin access. Organization ownership does not grant this role.','post-conflict':'This article changed in another session. Reopen it before saving.','grant-conflict':'This membership changed. Load it again before making changes.','billing-managed-membership':'This membership is controlled by its subscription or organization billing workflow.','invalid-post':'Check the required article fields and URL slug.','invalid-grant':'Check the grant reason, plan and future expiry (up to one year).','workspace-not-found':'No individual workspace was found with that ID.'};
+const messages={'recent-sign-in-required':'For this sensitive change, sign out and sign in again, then retry within 15 minutes.','super-admin-required':'Your account does not have Super Admin access. Organization ownership does not grant this role.','post-conflict':'This article changed in another session. Reopen it before saving.','grant-conflict':'This membership changed. Load it again before making changes.','billing-managed-membership':'This membership is controlled by its subscription or organization billing workflow.','invalid-post':'Check the required article fields and URL slug.','invalid-grant':'Check the grant reason, plan and future expiry (up to one year).','workspace-not-found':'No individual workspace was found with that ID.'};
 function status(text,error=false){$('adminStatus').textContent=text;$('adminStatus').dataset.error=String(error);}
 async function api(query='',data) {
   if(!auth.currentUser)throw new Error('Sign in to continue.');
   const token=await auth.currentUser.getIdToken();
   const response=await fetch('/api/admin'+query,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
   const result=await response.json();
-  if(!response.ok){if(result.error==='super-admin-required'){$('adminApp').hidden=true;$('gateMessage').textContent=messages[result.error];$('accessGate').hidden=false;}throw new Error(messages[result.error]||'The request could not complete. Please try again.');}
+  if(!response.ok){if(result.error==='super-admin-required'){$('adminApp').hidden=true;$('gateMessage').textContent=messages[result.error];$('accessGate').hidden=false;}throw new Error(messages[result.error]||'The request could not complete: '+result.error);}
   return result;
 }
 async function run(action) {
@@ -59,13 +59,15 @@ async function loadDirectory(){
 async function showSection(value){
   section=value;after='';next=null;$('postEditor').hidden=true;$('directory').hidden=value==='grants';$('grantPanel').hidden=value!=='grants';
   document.querySelectorAll('[data-section]').forEach(button=>{if(button.dataset.section===value)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
+  const command=['overview','offers','invitations','ntts','private-jet'].includes(value);$('ownerTools').hidden=!command;
+  if(command){$('directory').hidden=true;$('grantPanel').hidden=true;const {renderCommand}=await import('./command.js');await renderCommand($('ownerTools'),value,{api,run,status});return;}
   if(value==='grants'){status('Load a workspace membership to review it.');return;}
   $('directoryTitle').textContent=labels[value];$('newPost').hidden=value!=='posts';await loadDirectory();
 }
 onAuthStateChanged(auth,async user=>{
   const current=++generation;$('adminApp').hidden=true;$('accessGate').hidden=true;$('logout').hidden=!user;draft=null;loadedGrant=null;
   if(!user){$('adminIdentity').textContent='Sign in to manage the platform.';$('gateMessage').textContent='Sign in with an authorized Super Admin account.';$('accessGate').hidden=false;status('');return;}
-  try{const session=await api();if(current!==generation)return;$('adminIdentity').textContent='Welcome, '+session.name+'.';$('adminApp').hidden=false;await showSection('users');}
+  try{const session=await api();if(current!==generation)return;$('adminIdentity').textContent='Welcome, '+session.name+'.';$('adminApp').hidden=false;await showSection('overview');}
   catch(error){if(current!==generation)return;$('adminIdentity').textContent='Administrator access is restricted.';$('gateMessage').textContent=error.message;$('accessGate').hidden=false;status('');}
 });
 $('sections').addEventListener('click',event=>{const button=event.target.closest('[data-section]');if(button)run(()=>showSection(button.dataset.section));});
@@ -100,3 +102,5 @@ async function changeGrant(operation){
 }
 $('grantLifetime').onchange=$('grantSource').onchange=()=>{const eligible=$('grantSource').value==='complimentary';if(!eligible)$('grantLifetime').checked=false;$('grantLifetime').disabled=!eligible;$('grantExpiry').disabled=$('grantLifetime').checked;$('grantExpiry').required=!$('grantLifetime').checked;};
 $('grantForm').onsubmit=event=>{event.preventDefault();changeGrant('grant');};$('revokeGrant').onclick=()=>changeGrant('revoke');
+
+$('grantDuration').onchange=()=>{const value=$('grantDuration').value;if(!value)return;const indefinite=value==='indefinite';$('grantSource').value='complimentary';$('grantLifetime').checked=indefinite;$('grantExpiry').required=!indefinite;$('grantExpiry').disabled=indefinite;if(!indefinite){const until=new Date(Date.now()+Number(value)*86400000);$('grantExpiry').value=new Date(until.getTime()-until.getTimezoneOffset()*60000).toISOString().slice(0,16);}};

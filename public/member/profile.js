@@ -29,7 +29,7 @@ async function loadAccount(operation,attempt=0){
         account=window.tpxAccount=await request('/api/account');
       }
     }catch{
-      billing??={membership:{plan:account.entitlements.plan,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[account.entitlements.plan]||'Membership',source:account.entitlements.source,active:account.entitlements.active,lifetime:account.entitlements.lifetime,accessUntil:account.entitlements.validUntil},portalAvailable:false,unavailable:'billing-confirmation-unavailable',plans:[],retention:{alternatives:[]}};
+      billing??={membership:{plan:account.entitlements.plan,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[account.entitlements.plan]||'Membership',source:account.entitlements.source,active:account.entitlements.active,lifetime:account.entitlements.lifetime,accessUntil:account.entitlements.validUntil},portalAvailable:false,unavailable:'billing-confirmation-unavailable',plans:[],retention:{alternatives:[]}};
     }
     displayedOperation=operation??displayedOperation;
     const native=billing.nativeAvailable?createNativeBilling({main,billing,call:request,refresh:loadAccount}):null;

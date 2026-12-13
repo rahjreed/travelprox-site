@@ -1,3 +1,4 @@
+import {planForPrice,termsFor,plansFor} from './offer-runtime.js';
 import {ensureTrialKey,trialClaim,paymentFingerprint} from './billing-trials.js';
 import {renewalGraceEvidence,withRenewalGrace} from './billing-grace.js';
 import {randomUUID} from 'node:crypto';
@@ -20,9 +21,9 @@ function requireSync(config,stripe){if(!config?.syncEnabled||!stripe)throw new H
 export function assertSubscription(subscription,session,ctx,config){
   const {record}=ctx;
   if(subscription.livemode!==false||objectId(subscription.customer)!==record.customerId||objectId(session.subscription)!==subscription.id||record.subscriptionId&&record.subscriptionId!==subscription.id||['tpx_app','tpx_workspace','tpx_plan','tpx_attempt'].some(key=>subscription.metadata?.[key]!==session.metadata?.[key]))throw new HttpError(409,'subscription-binding-mismatch');
-  const price=subscription.items?.data?.[0]?.price,plan=config.planChangesEnabled?Object.keys(config.prices).find(id=>config.prices[id]===price?.id):record.attempt.plan;
-  if(!plan||subscription.items?.has_more||subscription.items?.data?.length!==1||subscription.items.data[0].quantity!==1||price?.id!==config.prices[plan]||!config.planChangesEnabled&&record.attempt.priceId!==price.id)throw new HttpError(409,'subscription-plan-change-blocked');
-  validatePrice(subscription.items.data[0].price,plan,config.prices[plan]);
+  const price=subscription.items?.data?.[0]?.price,plan=config.planChangesEnabled?planForPrice(config,price?.id):record.attempt.plan;
+  if(!plan||subscription.items?.has_more||subscription.items?.data?.length!==1||subscription.items.data[0].quantity!==1||planForPrice(config,price?.id)!==plan||!config.planChangesEnabled&&record.attempt.priceId!==price.id)throw new HttpError(409,'subscription-plan-change-blocked');
+  validatePrice(subscription.items.data[0].price,plan,price.id,config);
   return plan;
 }
 export function subscriptionAccess(subscription,session,now=Date.now()){
@@ -30,7 +31,7 @@ export function subscriptionAccess(subscription,session,now=Date.now()){
   const invoice=subscription.latest_invoice,paid=invoice&&typeof invoice==='object'&&invoice.livemode===false&&invoice.status==='paid'&&invoice.currency==='usd'&&objectId(invoice.customer)===objectId(subscription.customer)&&objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription)===subscription.id&&invoice.lines?.data?.some(line=>line.amount>=0&&objectId(line.pricing?.price_details?.price||line.price)===item.price.id);
   const trial=session.metadata?.tpx_purpose!=='reenroll'&&subscription.status==='trialing'&&Number.isSafeInteger(subscription.trial_start)&&subscription.trial_start*1000<=now+60000&&Number.isSafeInteger(subscription.trial_end)&&subscription.trial_end>subscription.trial_start&&subscription.trial_end-subscription.trial_start<=7*86400+60&&['paid','no_payment_required'].includes(session.payment_status);
   const periodLimit=trial?Math.min(periodEnd,subscription.trial_end):periodEnd,end=Number.isSafeInteger(subscription.cancel_at)&&subscription.cancel_at>0?Math.min(periodLimit,subscription.cancel_at):periodLimit;
-  const active=!subscription.pause_collection&&(trial||subscription.status==='active'&&paid)&&Number.isSafeInteger(end)&&end*1000>now&&end*1000<=now+40*86400000;
+  const active=!subscription.pause_collection&&(trial||subscription.status==='active'&&paid)&&Number.isSafeInteger(end)&&end*1000>now&&end*1000<=now+(item.price.recurring?.interval==='year'?370:40)*86400000;
   return {active,validUntil:active?new Date(end*1000).toISOString():null,trialEndsAt:Number.isSafeInteger(subscription.trial_end)?new Date(subscription.trial_end*1000).toISOString():null,subscriptionStatus:subscription.status};
 }
 async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,expectedUpgrade,riskBlocked}={}){
@@ -104,7 +105,7 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       }
       const upgrade=config.nativeEnabled&&owned&&!protectedNow&&!hold&&!trialChanged&&access.active&&catalog[plan].monthlyCents>catalog[latest.grant.plan].monthlyCents?{id:randomUUID(),from:latest.grant.plan,to:plan,at}:latest.record.upgradeReceipt||null;
       if(gracePath)tx.set(gracePath,paymentGrace);
-      tx.set(latest.path+'/billing/test',{...latest.record,trialDenied:!!trialDenied,paymentGrace,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
+      tx.set(latest.path+'/billing/test',{...latest.record,trialDenied:!!trialDenied,paymentGrace,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPriceId:!protectedNow&&!hold&&!trialChanged&&access.active?item.price.id:latest.record.currentPriceId||record.attempt.priceId,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
       if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
       if(!expectedUpgrade||!owned||protectedNow||subscription.id!==expectedUpgrade.subscriptionId)return {outcome};
       const targetPrice=expectedUpgrade.targetPrice;

@@ -56,7 +56,8 @@ async function render(user) {
     }catch{/* Keep the checkpoint available while verified billing confirmation retries. */}
     if(account.entitlements.active){location.replace(account.dashboardUrl);return;}
     $('status').textContent = 'Your private workspace is ready. Membership access is awaiting verified billing confirmation.';
-    const billingView=await renderBilling(user,()=>generation===current,()=>render(user));
+    let billingView;try{billingView=await renderBilling(user,()=>generation===current,()=>render(user));}catch{$('status').textContent='Billing is temporarily unavailable. Private invitations can still be redeemed below.';}
+    if(generation===current){const {invitationRedemption}=await import('./invitations.js');invitationRedemption($('billing'),user);$('billing').hidden=false;}
     if(generation===current)appendEnrollmentActions($('billing'),{onCheck:()=>render(user),canManageBilling:billingView?.canManageBilling===true});
   } catch (error) {
     if (generation !== current) return;

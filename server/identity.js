@@ -27,7 +27,7 @@ export function createIdentityVerifier({verify = token => jwtVerify(token, keys,
     const user = (await response.json()).users?.find(user => user.localId === claims.sub);
     if (!user || user.disabled || Number(user.validSince || 0) > claims.auth_time) throw new HttpError(401, 'invalid-token');
     if (claims.email_verified !== true || user.emailVerified !== true) throw new HttpError(403, 'email-verification-required');
-    return {uid:claims.sub, email:user.email, name:user.displayName || ''};
+    return {uid:claims.sub, email:user.email, name:user.displayName || '',authTime:claims.auth_time};
   };
 }
 

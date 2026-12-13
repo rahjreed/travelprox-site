@@ -3,7 +3,7 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,cr
 const config={apiKey:"AIzaSyCX68pQOuiP6vzYlkZmzVONFPobDLo7W1U",authDomain:"travel-pro-x-dev.firebaseapp.com",projectId:"travel-pro-x-dev",storageBucket:"travel-pro-x-dev.firebasestorage.app",messagingSenderId:"52799505075",appId:"1:52799505075:web:fb93763f6399285bcfe6c6"};
 const $=id=>document.getElementById(id),status=$('authStatus'),page=location.pathname.split('/')[1],auth=getAuth(initializeApp(config)),section=document.querySelector('main section'),google=section.querySelector('.google-signin'),form=$('authForm'),submit=form.querySelector('button[type=submit]');let busy=false;
 const planInput=$('plan'),query=new URLSearchParams(location.search);
-const validPlan=plan=>['launch','economy','business','first'].includes(plan);
+const validPlan=plan=>['launch','economy','business','first','first_arcade'].includes(plan);
 if(planInput&&validPlan(query.get('plan')))planInput.value=query.get('plan');
 const selectedPlan=()=>planInput?.value||query.get('plan');
 for(const link of section.querySelectorAll('a[data-carry-plan]')){
@@ -11,6 +11,7 @@ for(const link of section.querySelectorAll('a[data-carry-plan]')){
  const refreshLink=()=>{
   const plan=selectedPlan();
   if(validPlan(plan))target.searchParams.set('plan',plan);
+  if(['month','year'].includes(query.get('interval')))target.searchParams.set('interval',query.get('interval'));
   link.href=target.href;
  };
  refreshLink();
@@ -41,7 +42,7 @@ function password(){const p=$('password');if(!p.value)throw {code:'auth/invalid-
 async function done(user){
  const plan=selectedPlan();
  if(query.get('next')==='super-admin'){location.assign('/super-admin/');return;}
- const checkpoint='/auth/account/'+(validPlan(plan)?'?plan='+plan:'');
+ const checkpoint='/auth/account/'+(validPlan(plan)?'?plan='+plan:'')+(['month','year'].includes(query.get('interval'))?(validPlan(plan)?'&':'?')+'interval='+query.get('interval'):'');
  // Returning verified members can skip provisioning/checkpoint UI, but only
  // after the existing authenticated account endpoint confirms active access.
  if(page==='login'&&user?.emailVerified){

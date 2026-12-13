@@ -31,7 +31,7 @@ export async function domainContext(tx,uid,{eligible=false,published=false,subsc
     tx.get('published/'+workspaceId+'_site'),
     tx.get('workspaces/'+workspaceId+'/publishing/current')
   ]);
-  if(eligible&&(!entitlements.active||(subscriber?entitlements.funnels<1:!entitlements.customDomain||!['business','first'].includes(entitlements.plan))))throw new HttpError(403,subscriber?'website-membership-required':'custom-domain-membership-required');
+  if(eligible&&(!entitlements.active||(subscriber?entitlements.funnels<1:!entitlements.customDomain||!['business','first','first_arcade'].includes(entitlements.plan))))throw new HttpError(403,subscriber?'website-membership-required':'custom-domain-membership-required');
   const publicationId=workspaceId+'_site';
   const available=entitlements.active&&entitlements.funnels>0&&site?.type==='site'&&site.workspaceId===workspaceId&&site.ownerUid===uid&&(!manifest||manifest.publishedIds.slice(0,entitlements.funnels).includes(manifest.rootFunnelId));
   if(published&&!(manifest?entitlements.active&&manifest.publishedIds.slice(0,entitlements.funnels).length>0:available))throw new HttpError(409,'published-website-required');

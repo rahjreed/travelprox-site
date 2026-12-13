@@ -1,7 +1,7 @@
 import {ready,request,logout} from './client.js';
 import {mountDesktopShell} from './desktop-shell.js';
 document.documentElement.style.visibility='hidden';
-const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'})[plan];
+const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[plan];
 try {
   const account=await ready;window.tpxAccount=account;
   if(location.pathname==='/dashboard/studio/coconut-escape/'||location.pathname==='/dashboard/studio/coconut-escape'){
@@ -95,7 +95,7 @@ try {
     const main=document.querySelector('body > main'),header=main?.querySelector(':scope > header');
     if(header){
       const arcade=document.createElement('section');arcade.className='tpx-home-arcade';arcade.setAttribute('aria-label','TPX Arcade');
-      arcade.innerHTML='<div class="tpx-arcade-copy"><span class="tpx-arcade-kicker">TPX ARCADE</span><h2>Take a tropical break.</h2><p>Coconut Escape · Play now</p><small>Coming next: Kai’s Life</small></div><a class="tpx-arcade-play" href="/dashboard/studio/coconut-escape/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l4 9-3 3-5-4h-4l-5 4-3-3z M7 10v6 M4 13h6 M17 11h1 M19 14h1"/></svg><span>Play now</span></a>';
+      arcade.innerHTML='<div class="tpx-arcade-copy"><span class="tpx-arcade-kicker">TPX ARCADE</span><h2>Take a tropical break.</h2><p>Coconut Escape · Play now</p><small>Coconut Escape · Included member arcade</small></div><a class="tpx-arcade-play" href="/dashboard/studio/coconut-escape/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l4 9-3 3-5-4h-4l-5 4-3-3z M7 10v6 M4 13h6 M17 11h1 M19 14h1"/></svg><span>Play now</span></a>';
       header.after(arcade);
     }
   }

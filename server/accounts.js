@@ -8,7 +8,8 @@ export const catalog = Object.freeze({
   launch:{monthlyCents:700, funnels:0, customDomain:false, whiteLabel:false},
   economy:{monthlyCents:1900, funnels:2, customDomain:false, whiteLabel:false},
   business:{monthlyCents:3900, funnels:5, customDomain:true, whiteLabel:true},
-  first:{monthlyCents:5900, funnels:10, customDomain:true, whiteLabel:true}
+  first:{monthlyCents:5900, funnels:10, customDomain:true, whiteLabel:true},
+  first_arcade:{monthlyCents:9900, funnels:10, customDomain:true, whiteLabel:true,arcadePlus:true}
 });
 const noAccess = () => ({active:false, plan:null, funnels:0, customDomain:false, whiteLabel:false});
 
@@ -56,7 +57,7 @@ export async function effectiveEntitlements(tx, uid, id, now = Date.now()) {
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(grant.organizationId || '') || !/^[a-zA-Z0-9_-]{1,100}$/.test(grant.seatId || '')) return noAccess();
     const orgPath = 'organizations/' + grant.organizationId;
     const [org, seat, membership] = await Promise.all([tx.get(orgPath),tx.get(orgPath + '/seats/' + grant.seatId),tx.get(orgPath + '/members/' + uid)]);
-    if (!org || org.status !== 'active' || org.subscription?.status !== 'active' || Date.parse(org.subscription.validUntil) <= now || !Number.isFinite(Date.parse(org.subscription.validUntil)) || !seat || seat.active !== true || seat.uid !== uid || seat.workspaceId !== id || !membership || membership.active !== true || membership.seatId !== grant.seatId || org.subscription.plan !== grant.plan) return noAccess();
+    if (!org || org.status !== 'active' || org.subscription?.status !== 'active' || Date.parse(org.subscription.validUntil) <= now || !Number.isFinite(Date.parse(org.subscription.validUntil)) || !seat || seat.active !== true || seat.uid !== uid || seat.workspaceId !== id || !membership || membership.active !== true || membership.seatId !== grant.seatId || org.subscription.plan !== grant.plan || !Number.isSafeInteger(org.subscription.seatCapacity) || Number(grant.seatId)>org.subscription.seatCapacity) return noAccess();
   } else if (!['subscription','complimentary','promotion','affiliate'].includes(grant.source)) return noAccess();
   return {active:true, plan:grant.plan, source:grant.source, lifetime, validUntil:grant.validUntil,organizationId:grant.organizationId||null, ...catalog[grant.plan]};
 }

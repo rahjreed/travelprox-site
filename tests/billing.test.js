@@ -53,7 +53,7 @@ test('legacy ambiguous checkout attempts retain their original Stripe idempotenc
 
 test('billing prices reuse individual configuration and seven-day trials',()=>{
   for(const [id,value]of Object.entries(plans)){assert.equal(billingPlans[id].monthlyCents,value.monthlyCents);assert.equal(billingPlans[id].trialDays,7);}
-  assert.deepEqual(Object.values(billingPlans).map(p=>p.monthlyCents),[700,1900,3900,5900]);
+  assert.deepEqual(Object.values(billingPlans).map(p=>p.monthlyCents),[700,1900,3900,5900,9900]);
 });
 test('billing gate rejects live keys, production, missing prices and duplicated prices',()=>{
   assert.equal(config.configured,true);
@@ -237,4 +237,18 @@ test('paid re-enrollment hosted fallback expires the sole embedded checkout befo
  const result=await createCheckout(f.db,uid,{plan:'first',purpose:'reenroll',ui:'hosted'},opts);
  assert.equal(result.ui,'hosted');assert.equal([...f.stripe.sessionsData.values()].filter(s=>s.status==='open').length,1);
  assert.equal([...f.stripe.sessionsData.values()].filter(s=>s.status==='expired').length,1);assert.equal(f.stripe.lastParams.subscription_data.trial_period_days,undefined);
+});
+
+
+// Current offers select only future enrollment; all old lineage and grants remain intact.
+async function dx3Configured(f,interval='month'){
+ const {defaultOffers,offerPath}=await import('../server/offers.js');const {loadOfferConfig}=await import('../server/offer-runtime.js');
+ const offers=Object.fromEntries(Object.entries(defaultOffers).map(([id,o])=>[id,{...o,priceId:'price_'+id.replaceAll('-','_')}]));f.db.docs.set(offerPath,{revision:16,enabled:true,cohort:'standard',offers,selections:{}});const c=await loadOfferConfig(f.db,{...config,syncEnabled:true},{interval});
+ f.stripe.prices.retrieve=async id=>{const o=Object.values(offers).find(o=>o.priceId===id);return {id,active:true,livemode:false,currency:'usd',unit_amount:o.amount,type:'recurring',billing_scheme:'per_unit',recurring:{interval:o.interval,interval_count:1,usage_type:'licensed'},product:{active:true,livemode:false,metadata:{tpx_app:'travel-pro-x',tpx_plan:o.plan}}};};return c;
+}
+test('DX3 First Class + Arcade annual checkout retains the seven-day trial and does not grant browser-side access',async()=>{
+ const f=await fixture(),c=await dx3Configured(f,'year'),before=structuredClone(f.db.docs.get(f.grant));await createCheckout(f.db,uid,{plan:'first_arcade'},{config:c,stripe:f.stripe});assert.equal(f.stripe.lastParams.line_items[0].price,c.prices.first_arcade);assert.equal(f.stripe.lastParams.subscription_data.trial_period_days,7);assert.deepEqual(f.db.docs.get(f.grant),before);
+});
+test('DX3 canceled subscriber re-enrolls at the current annual offer without another trial or data loss',async()=>{
+ const f=await returningFixture(),c=await dx3Configured(f,'year'),before=structuredClone(f.db.docs.get(f.grant));await createCheckout(f.db,uid,{plan:'first',purpose:'reenroll'},{config:c,stripe:f.stripe});assert.equal(f.stripe.lastParams.line_items[0].price,c.prices.first);assert.equal(f.stripe.lastParams.subscription_data.trial_period_days,undefined);assert.equal(f.db.docs.get(f.path).previousSubscriptionId,'sub_old');assert.deepEqual(f.db.docs.get(f.grant),before);
 });

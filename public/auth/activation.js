@@ -1,4 +1,4 @@
-const labels={launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class'};
+const labels={launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'};
 export function showActivation(activation){
   if(!Object.hasOwn(labels,activation?.plan))return;
   const dialog=document.createElement('dialog');dialog.className='membership-welcome';dialog.setAttribute('aria-labelledby','welcome-title');

@@ -6,6 +6,7 @@ export async function requireSuperAdmin(tx, uid) {
   const access = await tx.get('platformAdmins/' + uid);
   if (!access || access.active !== true || access.role !== 'super-admin') throw new HttpError(403,'super-admin-required');
 }
+export function trustedPreviewOrigin(origin){return origin==='https://preview.travelprox.com'||typeof process.env.VERCEL_URL==='string'&&/^[a-z0-9-]+\.vercel\.app$/i.test(process.env.VERCEL_URL)&&origin==='https://'+process.env.VERCEL_URL;}
 export const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 export function audit(tx, uid, action, target, details = {}) {
   tx.set('platformAudit/' + randomUUID(),{actorUid:uid,action,target,details,createdAt:new Date().toISOString()},true);

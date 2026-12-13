@@ -1,3 +1,4 @@
+import {planForPrice,termsFor,plansFor} from './offer-runtime.js';
 import {HttpError} from './http.js';
 import {billingPlans,validatePrice} from './billing.js';
 export const retentionCoupon='tpx_retention_50_3_cycles_test_v1';
@@ -16,9 +17,9 @@ export async function retentionEligible(stripe,config,{customerId,subscriptionId
       const line=invoice.lines.data[0],details=line.parent?.subscription_item_details,period=line.period;
       const seconds=period?.end-period?.start;
       if(!Number.isSafeInteger(period?.start)||!Number.isSafeInteger(period?.end)||period.end>timestamp||seconds<28*86400||seconds>31*86400||details?.proration!==false||id(details.subscription)!==subscriptionId||line.proration===true||line.quantity!==1||line.discounts?.length||line.discount_amounts?.some(d=>d.amount>0)||line.pretax_credit_amounts?.length)continue;
-      const priceId=id(line.pricing?.price_details?.price||line.price),plan=Object.keys(config.prices).find(plan=>config.prices[plan]===priceId);
-      if(!plan||line.amount!==billingPlans[plan].monthlyCents||invoice.subtotal!==line.amount||!Number.isSafeInteger(invoice.total)||invoice.total<line.amount||invoice.amount_paid!==invoice.total||invoice.amount_due!==invoice.total||invoice.amount_remaining!==0||!Number.isSafeInteger(invoice.status_transitions?.paid_at)||invoice.status_transitions.paid_at>timestamp)continue;
-      if(!prices.has(priceId)){const price=await stripe.prices.retrieve(priceId,{expand:['product']});validatePrice(price,plan,priceId);prices.set(priceId,price);}
+      const priceId=id(line.pricing?.price_details?.price||line.price),plan=planForPrice(config,priceId);
+      if(!plan||line.amount!==termsFor(config,plan,priceId).monthlyCents||(termsFor(config,plan,priceId).interval||'month')!=='month'||invoice.subtotal!==line.amount||!Number.isSafeInteger(invoice.total)||invoice.total<line.amount||invoice.amount_paid!==invoice.total||invoice.amount_due!==invoice.total||invoice.amount_remaining!==0||!Number.isSafeInteger(invoice.status_transitions?.paid_at)||invoice.status_transitions.paid_at>timestamp)continue;
+      if(!prices.has(priceId)){const price=await stripe.prices.retrieve(priceId,{expand:['product']});validatePrice(price,plan,priceId,config);prices.set(priceId,price);}
       const payments=await stripe.invoicePayments.list({invoice:invoice.id,status:'paid',limit:100,expand:['data.payment.payment_intent.latest_charge']});
       // Unusual multi-page payment histories require review, not assumed payment.
       if(payments.has_more)continue;

@@ -1,3 +1,5 @@
+import {publicOffers} from '../server/offer-runtime.js';
+import {nttsPublication} from '../server/ntts.js';
 import {endpoint,body,HttpError} from '../server/http.js';
 import {database} from '../server/firestore.js';
 import {readPublication,recordMarketing,resolveSmartLink} from '../server/public-marketing.js';
@@ -30,12 +32,14 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     limitAttempts(input.action,budget.network,budget.now);
   }
   const scoped=hostPublicationStore(await req.connect(),req),db=scoped.db;
+  if(req.query?.resource==='offers'){if(scoped.custom||req.method!=='GET')throw new HttpError(404,'not-found');return publicOffers(db,req.query.interval||'month');}
   if(req.query?.resource==='blog'){
     if(scoped.custom)throw new HttpError(404,'publication-unavailable');
     if(req.method!=='GET')throw new HttpError(405,'method-not-allowed');
     return readBlog(db,req.query.slug,req.query.after);
   }
   if(req.method==='GET'){
+    if(req.query?.ntts==='1'){if(scoped.custom)throw new HttpError(404,'publication-unavailable');return nttsPublication(db);}
     if(req.query?.linkId)return resolveSmartLink(db,req.query.id,req.query.linkId);
     if(scoped.custom&&!req.query?.id){
       return db.runTransaction(async(tx,route)=>{

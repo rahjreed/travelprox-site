@@ -1,3 +1,4 @@
+import {planForPrice,termsFor,plansFor} from './offer-runtime.js';
 import {randomUUID,createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 import {scheduleDowngrade} from './billing-downgrade.js';
@@ -80,12 +81,14 @@ async function previewMoney(stripe,quote){
   }catch(error){if(quote.kind==='cancel'&&error.code==='invoice_upcoming_none')return invoiceMoney(null);throw error;}
 }
 export function publicQuote(q){
-  if(q.kind==='retention')return {id:q.id,kind:q.kind,current:billingPlans[q.currentPlan],proposed:billingPlans[q.currentPlan],retention:{percentOff:50,cycles:3,discountedCents:billingPlans[q.currentPlan].monthlyCents/2,startsAt:new Date(q.retention.startsAt*1000).toISOString(),endsAt:new Date(q.retention.endsAt*1000).toISOString()},effectiveAt:new Date(q.retention.startsAt*1000).toISOString(),expiresAt:new Date(q.expiresAt).toISOString(),trialEndsAt:q.trialEnd?new Date(q.trialEnd*1000).toISOString():null};
-  return {id:q.id,kind:q.kind,current:billingPlans[q.currentPlan],proposed:q.targetPlan?billingPlans[q.targetPlan]:null,effectiveAt:new Date(q.effectiveAt*1000).toISOString(),expiresAt:new Date(q.expiresAt).toISOString(),trialEndsAt:q.trialEnd?new Date(q.trialEnd*1000).toISOString():null,dueNow:q.kind==='upgrade'&&!q.trialEnd?q.money.amountDue:0,nextInvoiceAmount:q.kind==='cancel'?null:q.kind==='upgrade'&&!q.trialEnd?null:q.money.amountDue,...q.money,features:{current:catalog[q.currentPlan],proposed:q.targetPlan?catalog[q.targetPlan]:null},retentionOffer:q.retention&&q.targetPlan?{discountedMonthlyCents:billingPlans[q.targetPlan].monthlyCents/2,startsAt:new Date(q.retention.startsAt*1000).toISOString(),endsAt:new Date(q.retention.endsAt*1000).toISOString()}:null,replacesScheduledChange:!!q.originalScheduleId};
+  if(q.kind==='retention')return {id:q.id,kind:q.kind,current:(q.currentTerms||billingPlans[q.currentPlan]),proposed:(q.currentTerms||billingPlans[q.currentPlan]),retention:{percentOff:50,cycles:3,discountedCents:(q.currentTerms||billingPlans[q.currentPlan]).monthlyCents/2,startsAt:new Date(q.retention.startsAt*1000).toISOString(),endsAt:new Date(q.retention.endsAt*1000).toISOString()},effectiveAt:new Date(q.retention.startsAt*1000).toISOString(),expiresAt:new Date(q.expiresAt).toISOString(),trialEndsAt:q.trialEnd?new Date(q.trialEnd*1000).toISOString():null};
+  return {id:q.id,kind:q.kind,current:(q.currentTerms||billingPlans[q.currentPlan]),proposed:q.targetPlan?(q.targetTerms||billingPlans[q.targetPlan]):null,effectiveAt:new Date(q.effectiveAt*1000).toISOString(),expiresAt:new Date(q.expiresAt).toISOString(),trialEndsAt:q.trialEnd?new Date(q.trialEnd*1000).toISOString():null,dueNow:q.kind==='upgrade'&&!q.trialEnd?q.money.amountDue:0,nextInvoiceAmount:q.kind==='cancel'?null:q.kind==='upgrade'&&!q.trialEnd?null:q.money.amountDue,...q.money,features:{current:catalog[q.currentPlan],proposed:q.targetPlan?catalog[q.targetPlan]:null},retentionOffer:q.retention&&q.targetPlan?{discountedMonthlyCents:(q.targetTerms||billingPlans[q.targetPlan]).monthlyCents/2,startsAt:new Date(q.retention.startsAt*1000).toISOString(),endsAt:new Date(q.retention.endsAt*1000).toISOString()}:null,replacesScheduledChange:!!q.originalScheduleId};
 }
 export async function previewNativeChange(db,uid,input,{config,stripe,now=Date.now()}={}){
   if(!input||Object.keys(input).some(k=>!['action','plan','kind'].includes(k))||input.action!=='native-preview'||!['change','cancel','retention'].includes(input.kind)||input.kind==='change'&&!Object.hasOwn(billingPlans,input.plan)||input.kind!=='change'&&input.plan!==undefined)throw new HttpError(400,'invalid-native-change');
   const {ctx,sub,plan}=await verifiedSubscription(db,uid,config,stripe);
+  const item=sub.items.data[0],currentTerms=termsFor(config,plan,item.price.id);
+  if(input.kind==='retention'&&(currentTerms.interval||'month')!=='month')throw new HttpError(409,'retention-monthly-only');
   if(ctx.record.paymentSetup?.status==='applying'||inFlight(ctx.record.nativeOperation))throw new HttpError(409,'billing-operation-pending');
   if(!['trialing','active',...(input.kind==='cancel'?['past_due']:[])].includes(sub.status)||sub.pause_collection||sub.pending_update||sub.cancel_at_period_end||sub.cancel_at)throw new HttpError(409,'subscription-change-requires-portal');
   const ledger=await db.runTransaction(tx=>tx.get(retentionPath(uid)));
@@ -98,9 +101,11 @@ export async function previewNativeChange(db,uid,input,{config,stripe,now=Date.n
     await validateRetentionCoupon(stripe);
   }
   const target=input.kind==='cancel'?null:input.kind==='retention'?plan:input.plan;if(input.kind==='change'&&target===plan)throw new HttpError(400,'membership-already-selected');
-  if(target){const price=await stripe.prices.retrieve(config.prices[target],{expand:['product']});validatePrice(price,target,config.prices[target]);}
-  const item=sub.items.data[0],kind=input.kind==='retention'?'retention':!target?'cancel':catalog[target].monthlyCents>catalog[plan].monthlyCents?'upgrade':'downgrade',periodEnd=item.current_period_end||sub.current_period_end;
-  const q={id:randomUUID(),kind,currentPlan:plan,targetPlan:target,targetPrice:target?config.prices[target]:null,currentPrice:item.price.id,itemId:item.id,customerId:ctx.record.customerId,subscriptionId:sub.id,originalScheduleId:id(sub.schedule)||null,trialEnd:sub.status==='trialing'?sub.trial_end:null,effectiveAt:kind==='upgrade'?Math.floor(now/1000):periodEnd,prorationDate:Math.floor(now/1000),expiresAt:now+300000,createdAt:now,fingerprint:financialFingerprint(sub),status:'quoted',mutationVersion:2};
+  const targetPrice=target?(input.kind==='retention'?item.price.id:config.prices[target]):null;
+  if(target&&!targetPrice)throw new HttpError(409,'offer-unavailable');
+  if(target){const price=await stripe.prices.retrieve(targetPrice,{expand:['product']});validatePrice(price,target,targetPrice,config);}
+  const kind=input.kind==='retention'?'retention':!target?'cancel':catalog[target].monthlyCents>catalog[plan].monthlyCents?'upgrade':'downgrade',periodEnd=item.current_period_end||sub.current_period_end;
+  const q={id:randomUUID(),kind,currentPlan:plan,targetPlan:target,targetPrice,currentTerms,targetTerms:target?termsFor(config,target,targetPrice):null,targetInterval:target?(termsFor(config,target,targetPrice).interval||'month'):null,currentPrice:item.price.id,itemId:item.id,customerId:ctx.record.customerId,subscriptionId:sub.id,originalScheduleId:id(sub.schedule)||null,trialEnd:sub.status==='trialing'?sub.trial_end:null,effectiveAt:kind==='upgrade'?Math.floor(now/1000):periodEnd,prorationDate:Math.floor(now/1000),expiresAt:now+300000,createdAt:now,fingerprint:financialFingerprint(sub),status:'quoted',mutationVersion:2};
   if(sub.status==='trialing'&&(!Number.isSafeInteger(q.trialEnd)||q.trialEnd*1000<=now))throw new HttpError(409,'subscription-change-requires-portal');
   if(!item.id||!Number.isSafeInteger(q.effectiveAt)||q.effectiveAt*1000<now-1000)throw new HttpError(409,'subscription-change-requires-portal');
   if(q.originalScheduleId){const schedule=await stripe.subscriptionSchedules.retrieve(q.originalScheduleId);if(schedule.livemode!==false||id(schedule.subscription)!==sub.id||id(schedule.customer)!==q.customerId)throw new HttpError(409,'subscription-binding-mismatch');}
