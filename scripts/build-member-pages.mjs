@@ -22,7 +22,9 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
   });
   const relative=path.relative(target,file).split(path.sep).join('/');
   const shellCss=relative.startsWith('business/website/preview/')||relative.startsWith('studio/coconut-escape/')?'':'<link rel="stylesheet" href="/member/desktop-shell.css">';
-  text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css">'+shellCss+'<style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
+  if(shellCss)text=text.replace('<body>','<body class="dx2-workspace">');
+  const workspaceCss=shellCss?'<script src="/member/workspace-theme.js"></script>'+(relative.startsWith('account/')?'<link rel="stylesheet" href="/member/account.css">':'')+'<link rel="stylesheet" href="/member/workspace.css">':'';
+  text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css">'+shellCss+workspaceCss+'<style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
   await writeFile(file,text);
 }}}
 await walk(target);
@@ -65,7 +67,7 @@ const hash=createHash('sha256');for(const file of (await readdir(arcadeTarget)).
 await writeFile(arcadeTarget+'/sw.js',(await readFile(arcadeTarget+'/sw.js','utf8')).replace('__ARCADE_REVISION__',hash.digest('hex').slice(0,20)));
 
 let recordingPage=await readFile('dist/prompterson/index.html','utf8');
-recordingPage=recordingPage.replace('</head>','<script type="module" src="/member/recording.js"></script></head>');
+recordingPage=recordingPage.replace('</head>','<script src="/member/workspace-theme.js"></script><script type="module" src="/member/recording.js"></script></head>');
 await writeFile('dist/prompterson/index.html',recordingPage);
 let launcher=await readFile(target+'/studio/prompterson/index.html','utf8');
 launcher=launcher.replace('href="/prompterson/"','href="/prompterson/?itinerary=1"');

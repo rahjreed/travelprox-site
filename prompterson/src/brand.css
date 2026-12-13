@@ -470,3 +470,29 @@ select {
     display: inline-flex;
   }
 }
+
+/* DX2: the workspace appearance follows the existing account preference.
+   Camera/capture surfaces stay dark; no media or recording behavior changes. */
+@media(min-width:1100px){.brand-bar{max-width:1440px}.app:not(.camera-mode) .main{max-width:1440px;margin-inline:auto}.app:not(.camera-mode) h1{letter-spacing:-.04em}}
+:root[data-dx1-theme=light]{--brand-background:#f0f3f7;--brand-surface:#fff;--muted:#53647c;--border:#d6dfea;color:#17263e;color-scheme:light}
+[data-dx1-theme=light] .app:not(.camera-mode){color:#17263e}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.brand-bar,.card,.create-card,.recording-card,.empty-state,.sheet){background:#fff;color:#17263e;border-color:#d6dfea;box-shadow:0 8px 28px #17304b0b}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.brand-name,h1,h2,h3,strong){color:#17263e}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(input,textarea,select){background:#f8faff;color:#17263e;border-color:#cbd5e1}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.icon-button,.secondary-button){color:#435774}
+.app.camera-mode{--muted:#b4c2d8;--border:#ffffff25;color:#fff;background:#020617}
+
+@media(min-width:1100px){.app:not(.camera-mode) .library{max-width:1440px;padding-top:42px}.app:not(.camera-mode) .page-heading h1{font-size:52px;line-height:1.05}}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.script-card,.video-card,.studio-note,.search,.filter-button,.bottom-nav,.editor,.editor-panel,.settings-panel,.modal){background:#fff;color:#17263e;border-color:#d6dfea}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.subtitle,.card-open>p,.studio-note strong,.script-card h2,.video-card h2,.secondary-button,.filter-button){color:#435774}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.eyebrow,.chip.active,.card-tags>span){color:#805a16}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.create-plus,.note-icon){background:#f0f3f7;color:#805a16}
+[data-dx1-theme=light] .app:not(.camera-mode) .bottom-nav button{color:#53647c}
+
+[data-dx1-theme=light] .app:not(.camera-mode) .product-welcome{background:linear-gradient(120deg,#fff,#e9eef5);border-color:#d6dfea}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.product-welcome p:last-child,.product-about p,.muted,.fine-print,.range-label>span,.editor-status,.card-footer,.storage-note){color:#53647c}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.brand-kicker,.local-badge){color:#805a16}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(input,textarea)::placeholder{color:#63758c;opacity:1}
+[data-dx1-theme=light] .app:not(.camera-mode) .search input{background:transparent}
+[data-dx1-theme=light] .app:not(.camera-mode) .option-row{color:#17263e;border-color:#d6dfea}
+[data-dx1-theme=light] .app:not(.camera-mode) :is(.sheet,.bottom-nav) .secondary-button{background:#f0f3f7;color:#17263e}
