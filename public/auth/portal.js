@@ -38,10 +38,20 @@ const errors={'auth/unauthorized-domain':'This preview domain must be added to F
 async function run(fn){if(busy)return;busy=true;const original=submit.textContent;controls.forEach(c=>c.disabled=true);submit.textContent=page==='login'?'Signing in…':'Please wait…';submit.dataset.loading='true';submit.setAttribute('aria-busy','true');say(page==='login'?'Signing in…':'Please wait…');try{await fn()}catch(e){say(errors[e.code]||'Authentication could not complete. Please try again.',true)}finally{busy=false;controls.forEach(c=>c.disabled=false);submit.textContent=original;delete submit.dataset.loading;submit.setAttribute('aria-busy','false');}}
 const email=()=>$('email').value.trim();
 function password(){const p=$('password');if(!p.value)throw {code:'auth/invalid-credential'};return p.value}
-function done(){
+async function done(user){
  const plan=selectedPlan();
- location.assign(query.get('next')==='super-admin'?'/super-admin/':'/auth/account/'+(validPlan(plan)?'?plan='+plan:''));
+ if(query.get('next')==='super-admin'){location.assign('/super-admin/');return;}
+ const checkpoint='/auth/account/'+(validPlan(plan)?'?plan='+plan:'');
+ // Returning verified members can skip provisioning/checkpoint UI, but only
+ // after the existing authenticated account endpoint confirms active access.
+ if(page==='login'&&user?.emailVerified){
+  try{
+   const response=await fetch('/api/account',{headers:{Authorization:'Bearer '+await user.getIdToken()}});
+   if(response.ok){const account=await response.json();if(account.entitlements?.active&&!account.activationPending&&account.dashboardUrl==='/dashboard/'){location.replace('/dashboard/');return;}}
+  }catch{/* Fall back to the existing account checkpoint. */}
+ }
+ location.assign(checkpoint);
 }
 controls.forEach(c=>c.disabled=false);
-if(google)google.onclick=()=>run(async()=>{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);done()});
-form.addEventListener('submit',event=>{event.preventDefault();void run(async()=>{if(page==='reset-password'){await sendPasswordResetEmail(auth,email());say('If an eligible account exists, a password reset email has been requested.');return}if(page==='register'){const n=$('name').value.trim();if(!n){say('Enter your name.');return}const u=(await createUserWithEmailAndPassword(auth,email(),password())).user;await updateProfile(u,{displayName:n});try{await sendEmailVerification(u)}catch{say('Account created. You can resend verification from your account.')}done()}else{await signInWithEmailAndPassword(auth,email(),password());done()}});});
+if(google)google.onclick=()=>run(async()=>{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await done((await signInWithPopup(auth,provider)).user)});
+form.addEventListener('submit',event=>{event.preventDefault();void run(async()=>{if(page==='reset-password'){await sendPasswordResetEmail(auth,email());say('If an eligible account exists, a password reset email has been requested.');return}if(page==='register'){const n=$('name').value.trim();if(!n){say('Enter your name.');return}const u=(await createUserWithEmailAndPassword(auth,email(),password())).user;await updateProfile(u,{displayName:n});try{await sendEmailVerification(u)}catch{say('Account created. You can resend verification from your account.')}await done(u)}else{await done((await signInWithEmailAndPassword(auth,email(),password())).user)}});});

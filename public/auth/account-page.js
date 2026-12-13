@@ -7,7 +7,27 @@ import {showActivation} from './activation.js';
 const auth = getAuth(initializeApp({apiKey:'AIzaSyCX68pQOuiP6vzYlkZmzVONFPobDLo7W1U',authDomain:'travel-pro-x-dev.firebaseapp.com',projectId:'travel-pro-x-dev',appId:'1:52799505075:web:fb93763f6399285bcfe6c6'}));
 const $ = id => document.getElementById(id);
 let generation = 0;
+let verificationTimer=null,checking=false,watchedUser=null;
+function stopVerification(){clearInterval(verificationTimer);verificationTimer=null;watchedUser=null;}
+async function checkVerification(manual=false){
+ const user=auth.currentUser;
+ if(!user||checking||(!manual&&(!watchedUser||watchedUser!==user||document.hidden)))return;
+ checking=true;const current=generation;
+ try{
+  await reload(user);
+  if(auth.currentUser!==user||generation!==current)return;
+  if(user.emailVerified){await user.getIdToken(true);if(auth.currentUser!==user||generation!==current)return;stopVerification();await render(user);}
+  else if(manual)$('status').textContent='Still waiting for email verification.';
+ }catch{if(manual&&generation===current)$('status').textContent='Unable to refresh. Try again.';}
+ finally{checking=false;}
+}
+function watchVerification(user){watchedUser=user;verificationTimer=setInterval(()=>void checkVerification(),5000);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkVerification();});
+window.addEventListener('focus',()=>void checkVerification());
+window.addEventListener('pagehide',stopVerification);
+window.addEventListener('pageshow',event=>{if(event.persisted&&auth.currentUser&&!auth.currentUser.emailVerified){stopVerification();watchVerification(auth.currentUser);void checkVerification();}});
 async function render(user) {
+  stopVerification();
   const current = ++generation;
   $('identity').textContent = user ? 'Welcome, ' + (user.displayName || user.email) : 'Not signed in.';
   $('verification').textContent = user ? (user.emailVerified ? 'Email verified.' : 'Email verification required.') : '';
@@ -19,7 +39,7 @@ async function render(user) {
   $('logout').disabled = !user;
   $('status').textContent = '';
   $('billing').hidden=true;$('billing').replaceChildren();
-  if (!user?.emailVerified) return;
+  if (!user?.emailVerified) {if(user){$('status').textContent='Open the verification link in your email. We will continue automatically once verified.';watchVerification(user);}return;}
   $('status').textContent = 'Preparing your private workspace…';
   try {
     const account = await provisionAndRead(user);
@@ -52,7 +72,7 @@ $('resend').onclick = async () => {
   catch { $('status').textContent = 'Unable to send. Try again later.'; }
 };
 $('refresh').onclick = async () => {
-  try { await reload(auth.currentUser); await render(auth.currentUser); }
-  catch { $('status').textContent = 'Unable to refresh.'; }
+  if(auth.currentUser?.emailVerified){await render(auth.currentUser);return;}
+  await checkVerification(true);
 };
-$('logout').onclick = async () => { generation++; await signOut(auth); location.assign('/login/'); };
+$('logout').onclick = async () => { generation++; stopVerification(); await signOut(auth); location.assign('/login/'); };
