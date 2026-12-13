@@ -118,3 +118,53 @@
  [data-dx1-theme=light] .dx1-home .hero,[data-dx1-theme=light] .dx1-home .journey-card{color:#f8fafc}
  [data-dx1-theme=light] .dx1-home .hero p,[data-dx1-theme=light] .dx1-home .journey-card p{color:#d5dfed}
 }
+
+/* DX1D: restore TPX signature gold, deepen dark mode, add restrained luxury to light mode. */
+@media(min-width:1024px){
+ body.dx1-member[data-dx1-theme=dark]{background:#080f1d}
+ .dx1-sidebar .dx1-brand-expand svg{color:#fbbf24}
+ .dx1-shell .dx1-link[aria-current=page]{background:#263249;color:#ffe09a;box-shadow:inset 3px 0 #fbbf24}
+ .dx1-avatar{background:#f1c76b;color:#182134}
+ .dx1-shell :is(a,button):focus-visible{outline-color:#fbbf24}
+ .dx1-menu.is-open .dx1-trigger{background:#1c2b43;border-color:#a78648}
+ .dx1-theme-choice[aria-pressed=true]{background:#f4d18b;color:#172238;border-color:#f4d18b}
+ .dx1-topbar{box-shadow:0 3px 16px #0002}
+ .dx1-home :is(.gold,.eyebrow,.tag){color:#f4c66b}
+ .dx1-home .textlink,.dx1-home>a.textlink{color:#f4d18b}
+ .dx1-home :is(.button,button:not([type=checkbox])){background:linear-gradient(135deg,#ffdc82,#e6ad40);color:#142033;box-shadow:0 3px 10px #c98c2426}
+ .dx1-home .symbol{border-color:#80652e;color:#f4d18b}
+ .dx1-home>.hero,.dx1-home>.journey-card{border-color:#a78648;box-shadow:0 12px 30px #0003}
+ .dx1-home .bar span{background:linear-gradient(90deg,#d6a347,#ffe19a)}
+ [data-dx1-theme=light] .dx1-topbar{background:#fff;border-color:#e0e5ec}
+ [data-dx1-theme=light] .dx1-menu.is-open .dx1-trigger{background:#eef1f5;border-color:#c9b78e}
+ [data-dx1-theme=light] .dx1-home>.panel:not(.journey-card),[data-dx1-theme=light] .dx1-home>.split>.panel,[data-dx1-theme=light] .dx1-home>.grid>.tile{background:linear-gradient(155deg,#fff,#fafbfe);border-color:#dce3ed;box-shadow:0 5px 20px #162a4310}
+ [data-dx1-theme=light] .dx1-home :is(.tile,.panel:not(.journey-card)) :is(.gold,.eyebrow,.tag,.textlink){color:#805c18}
+ [data-dx1-theme=light] .dx1-home>a.textlink{color:#805c18}
+ [data-dx1-theme=light] .dx1-home .symbol{background:#fff5dc;color:#805c18;border-color:#ead7ab}
+ [data-dx1-theme=light] .dx1-home .hero,[data-dx1-theme=light] .dx1-home .journey-card{border-color:#c3a16a}
+ /* Width and matching content offset animate together. Keep labels in flow
+    and clip the sidebar during motion rather than abruptly rearranging icons. */
+ .dx1-sidebar{overflow-x:hidden}
+ .dx1-sidebar .dx1-link{white-space:nowrap;overflow:hidden}
+ .dx1-sidebar .dx1-link span,.dx1-brand-expand span{white-space:nowrap;min-width:0}
+ .dx1-sidebar .dx1-brand-row{position:relative;flex:none}
+ .dx1-sidebar .dx1-brand-expand{min-width:0;overflow:hidden}
+ .dx1-sidebar .dx1-brand-expand svg{flex:none}
+ .dx1-sidebar .dx1-sidebar-toggle{flex:none}
+ .dx1-sidebar .dx1-group-title,.dx1-subtitle{white-space:nowrap;overflow:hidden}
+ .dx1-collapsed .dx1-sidebar .dx1-link span,.dx1-collapsed .dx1-brand-expand span{display:inline;opacity:0;width:0;overflow:hidden}
+ .dx1-collapsed .dx1-sidebar .dx1-link,.dx1-collapsed .dx1-brand-expand{gap:0}
+ .dx1-collapsed .dx1-sidebar-toggle{display:grid;position:absolute;right:0;opacity:0;visibility:hidden;pointer-events:none}
+ .dx1-motion-ready .dx1-sidebar{transition:width .32s cubic-bezier(.22,1,.36,1),padding .32s cubic-bezier(.22,1,.36,1)}
+ .dx1-motion-ready>.dx1-main{transition:margin-left .32s cubic-bezier(.22,1,.36,1)}
+ .dx1-motion-ready .dx1-topbar{transition:left .32s cubic-bezier(.22,1,.36,1)}
+ .dx1-motion-ready .dx1-sidebar :is(.dx1-link span,.dx1-brand-expand span,.dx1-sidebar-toggle){transition:opacity .2s ease,visibility .2s}
+ /* Menus stay mounted so closing animates as well as opening. Inert/aria-hidden
+    are managed independently from the visual transition. */
+ .dx1-trigger{background:transparent;text-transform:none;letter-spacing:normal;font:600 13px system-ui,sans-serif}
+ .dx1-popover{opacity:0;visibility:hidden;transform:translateY(-8px) scale(.98);transform-origin:top right;pointer-events:none;transition:opacity .19s ease,transform .24s cubic-bezier(.22,1,.36,1),visibility 0s linear .24s}
+ .dx1-menu.is-open .dx1-popover{opacity:1;visibility:visible;transform:translateY(0) scale(1);pointer-events:auto;transition-delay:0s}
+}
+@media(prefers-reduced-motion:reduce){
+ .dx1-member .dx1-sidebar,.dx1-member>.dx1-main,.dx1-member .dx1-topbar,.dx1-member .dx1-sidebar :is(.dx1-link span,.dx1-brand-expand span,.dx1-sidebar-toggle),.dx1-member .dx1-popover{transition:none!important}
+}
