@@ -168,3 +168,18 @@
 @media(prefers-reduced-motion:reduce){
  .dx1-member .dx1-sidebar,.dx1-member>.dx1-main,.dx1-member .dx1-topbar,.dx1-member .dx1-sidebar :is(.dx1-link span,.dx1-brand-expand span,.dx1-sidebar-toggle),.dx1-member .dx1-popover{transition:none!important}
 }
+
+/* Desktop navigation typography: understated, familiar system UI. */
+@media(min-width:1024px){
+ .dx1-sidebar,.dx1-topbar,.dx1-popover{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-synthesis:none;-webkit-font-smoothing:antialiased}
+ .dx1-sidebar .dx1-link,.dx1-popover .dx1-link{font-size:14px;font-weight:400;line-height:20px;letter-spacing:normal}
+ .dx1-sidebar .dx1-link[aria-current=page]{font-weight:500}
+ .dx1-sidebar .dx1-link{min-height:36px;padding-block:8px;gap:10px}
+ .dx1-sidebar .dx1-link svg{width:18px;height:18px}
+ .dx1-sidebar .dx1-brand-expand{font-size:15px;font-weight:650;letter-spacing:-.35px}
+ .dx1-sidebar .dx1-group-title{font-size:12px;font-weight:500;letter-spacing:normal;text-transform:none;color:#9baac0}
+ .dx1-sidebar .dx1-subtitle{font-size:10px;font-weight:400;letter-spacing:.45px;color:#9baac0}
+ .dx1-trigger,.dx1-profile-info strong{font-size:14px;font-weight:500}
+ .dx1-appearance-label,.dx1-theme-choice{font-weight:400}
+ .dx1-collapsed .dx1-sidebar .dx1-link{gap:0}
+}
