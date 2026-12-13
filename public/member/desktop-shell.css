@@ -221,3 +221,9 @@
  .dx1-home>.hero{margin-bottom:24px}
  .dx1-home>.grid{gap:24px;margin-bottom:28px}
 }
+
+/* Rich gold icon badges, matching the desktop primary action gradient. */
+@media(min-width:1024px){
+ .dx1-home .tile .symbol,[data-dx1-theme=light] .dx1-home .tile .symbol{background:linear-gradient(135deg,#ffdc82,#e6ad40);color:#273040;border:1px solid #d5a447;box-shadow:inset 0 1px 0 #ffffff55,0 3px 10px #a8792820}
+ .dx1-home .tile:hover .symbol,[data-dx1-theme=light] .dx1-home .tile:hover .symbol{background:linear-gradient(135deg,#ffe5a0,#efbc55);border-color:#bf8d30}
+}
