@@ -1,0 +1,396 @@
+{
+  "at": "2026-12-13T03:52:55.158Z",
+  "deploymentId": "dpl_4wyB8S9JVeb9D9MFmN3GMFMEGKRJ",
+  "commit": "0033dc6b7af727fc5d3fe660bbd2f536ceae7d52",
+  "status": 200,
+  "snapshot": {
+    "state": {
+      "cap": 160,
+      "createdAt": 1797133468611,
+      "requests": 135,
+      "closedAt": 1797133697532,
+      "closed": true
+    },
+    "tenants": [
+      {
+        "id": "rc3-public-a",
+        "analytics": {
+          "views": 100,
+          "sources": {
+            "a7a912b7dc9523ad": {
+              "views": 100,
+              "name": "RC3 workload",
+              "leads": 30,
+              "submissions": 30
+            }
+          },
+          "leads": 30,
+          "submissions": 30
+        },
+        "events": [
+          "rc3-submit-0",
+          "rc3-submit-1",
+          "rc3-submit-10",
+          "rc3-submit-11",
+          "rc3-submit-12",
+          "rc3-submit-13",
+          "rc3-submit-14",
+          "rc3-submit-15",
+          "rc3-submit-16",
+          "rc3-submit-17",
+          "rc3-submit-18",
+          "rc3-submit-19",
+          "rc3-submit-2",
+          "rc3-submit-20",
+          "rc3-submit-21",
+          "rc3-submit-22",
+          "rc3-submit-23",
+          "rc3-submit-24",
+          "rc3-submit-25",
+          "rc3-submit-26",
+          "rc3-submit-27",
+          "rc3-submit-28",
+          "rc3-submit-29",
+          "rc3-submit-3",
+          "rc3-submit-4",
+          "rc3-submit-5",
+          "rc3-submit-6",
+          "rc3-submit-7",
+          "rc3-submit-8",
+          "rc3-submit-9",
+          "rc3-view-0",
+          "rc3-view-1",
+          "rc3-view-10",
+          "rc3-view-11",
+          "rc3-view-12",
+          "rc3-view-13",
+          "rc3-view-14",
+          "rc3-view-15",
+          "rc3-view-16",
+          "rc3-view-17",
+          "rc3-view-18",
+          "rc3-view-19",
+          "rc3-view-2",
+          "rc3-view-20",
+          "rc3-view-21",
+          "rc3-view-22",
+          "rc3-view-23",
+          "rc3-view-24",
+          "rc3-view-25",
+          "rc3-view-26",
+          "rc3-view-27",
+          "rc3-view-28",
+          "rc3-view-29",
+          "rc3-view-3",
+          "rc3-view-30",
+          "rc3-view-31",
+          "rc3-view-32",
+          "rc3-view-33",
+          "rc3-view-34",
+          "rc3-view-35",
+          "rc3-view-36",
+          "rc3-view-37",
+          "rc3-view-38",
+          "rc3-view-39",
+          "rc3-view-4",
+          "rc3-view-40",
+          "rc3-view-41",
+          "rc3-view-42",
+          "rc3-view-43",
+          "rc3-view-44",
+          "rc3-view-45",
+          "rc3-view-46",
+          "rc3-view-47",
+          "rc3-view-48",
+          "rc3-view-49",
+          "rc3-view-5",
+          "rc3-view-50",
+          "rc3-view-51",
+          "rc3-view-52",
+          "rc3-view-53",
+          "rc3-view-54",
+          "rc3-view-55",
+          "rc3-view-56",
+          "rc3-view-57",
+          "rc3-view-58",
+          "rc3-view-59",
+          "rc3-view-6",
+          "rc3-view-60",
+          "rc3-view-61",
+          "rc3-view-62",
+          "rc3-view-63",
+          "rc3-view-64",
+          "rc3-view-65",
+          "rc3-view-66",
+          "rc3-view-67",
+          "rc3-view-68",
+          "rc3-view-69",
+          "rc3-view-7",
+          "rc3-view-70",
+          "rc3-view-71",
+          "rc3-view-72",
+          "rc3-view-73",
+          "rc3-view-74",
+          "rc3-view-75",
+          "rc3-view-76",
+          "rc3-view-77",
+          "rc3-view-78",
+          "rc3-view-79",
+          "rc3-view-8",
+          "rc3-view-80",
+          "rc3-view-81",
+          "rc3-view-82",
+          "rc3-view-83",
+          "rc3-view-84",
+          "rc3-view-85",
+          "rc3-view-86",
+          "rc3-view-87",
+          "rc3-view-88",
+          "rc3-view-89",
+          "rc3-view-9",
+          "rc3-view-90",
+          "rc3-view-91",
+          "rc3-view-92",
+          "rc3-view-93",
+          "rc3-view-94",
+          "rc3-view-95",
+          "rc3-view-96",
+          "rc3-view-97",
+          "rc3-view-98",
+          "rc3-view-99"
+        ],
+        "leads": [
+          {
+            "id": "rc3-submit-0",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-1",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-10",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-11",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-12",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-13",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-14",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-15",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-16",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-17",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-18",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-19",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-2",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-20",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-21",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-22",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-23",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-24",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-25",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-26",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-27",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-28",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-29",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-3",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-4",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-5",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-6",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-7",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-8",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          },
+          {
+            "id": "rc3-submit-9",
+            "ownerUid": "rc3-owner-a",
+            "contactConsent": true,
+            "marketingConsent": false
+          }
+        ],
+        "budgets": {
+          "submit": {
+            "window": 29952228,
+            "total": 30
+          },
+          "view": {
+            "window": 29952227,
+            "total": 100
+          }
+        }
+      },
+      {
+        "id": "rc3-public-b",
+        "analytics": {
+          "leads": 1,
+          "sources": {
+            "a7a912b7dc9523ad": {
+              "leads": 1,
+              "name": "RC3 workload",
+              "submissions": 1,
+              "views": 0
+            }
+          },
+          "views": 0,
+          "submissions": 1
+        },
+        "events": [
+          "rc3-submit-32"
+        ],
+        "leads": [
+          {
+            "id": "rc3-submit-32",
+            "ownerUid": "rc3-owner-b",
+            "contactConsent": true,
+            "marketingConsent": false
+          }
+        ],
+        "budgets": {
+          "submit": {
+            "window": 29952228,
+            "total": 1
+          },
+          "view": null
+        }
+      }
+    ]
+  },
+  "normalPublicStatus": 404,
+  "normalPublicBody": {
+    "error": "publication-unavailable"
+  },
+  "verified": true
+}
