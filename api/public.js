@@ -9,10 +9,15 @@ import {funnelPublicationForPath} from '../server/funnels.js';
 import {createPublicAttemptLimiter,publicClientNetwork} from '../server/public-rate-limit.js';
 import {authorizePublicWorkload,publicWorkload} from '../server/public-workload.js';
 import {observePublicStore,publicObservation} from '../server/public-observation.js';
+import {authorizeVisitorLoad,visitorLoad} from '../server/public-visitor-load.js';
 export const createHandler=({connect=database,identity=authenticate,now=Date.now,observe=value=>console.info(JSON.stringify(value))}={})=>{
  const limitAttempts=createPublicAttemptLimiter();
  const handler=endpoint(['GET','POST'],async req=>{
   if(req.query?.workload!==undefined){
+    if(req.query.workload==='rc4'){
+      authorizeVisitorLoad(req);
+      return visitorLoad(await req.connect(),req);
+    }
     if(req.query.workload!=='rc3')throw new HttpError(404,'not-found');
     authorizePublicWorkload(req);
     return publicWorkload(await req.connect(),req,limitAttempts,now());
@@ -54,7 +59,7 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
    // Copy the actual values explicitly so authentication/host scope survive.
    const observedReq={method:req.method,headers:req.headers,query:req.query,body:req.body,url:req.url,connect:async()=>observePublicStore(await connect(),metrics)};
    try{return await handler(observedReq,output);}
-   finally{if((req.method==='POST'&&req.query?.resource!=='blog')||req.query?.workload==='rc3'){try{observe(publicObservation(req,status,data,performance.now()-started,metrics));}catch{/* Monitoring must never change a public response. */}}}
+   finally{if((req.method==='POST'&&req.query?.resource!=='blog')||['rc3','rc4'].includes(req.query?.workload)){try{observe(publicObservation(req,status,data,performance.now()-started,metrics));}catch{/* Monitoring must never change a public response. */}}}
  };
 };
 export default createHandler();
