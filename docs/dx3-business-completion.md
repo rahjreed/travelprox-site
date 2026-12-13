@@ -60,3 +60,10 @@ For a Private Jet fixture, create a separate owner-reviewed sandbox contract: Pr
 **Supplemental improvements:** broader reporting beyond bounded first-100 summaries and the existing recorder bundle-size warning. These are not converted into additional DX phases. No paid infrastructure, production release, live billing, email delivery or automatic invitation sharing was introduced.
 
 The original checkout's pre-existing RC1 document/evidence edits and paused Private Jet WIP branch `codex/wip-private-jet-phase-4a-2026-12-04` remain isolated and unmodified. No saved WIP was represented as a tested DX3 checkpoint. Exact pushed SHA and Vercel Preview status are verified separately at completion.
+
+
+## Verified Preview checkpoint
+
+Implementation commit **`55d994e768deb9fb544dde1d198a55e5b4cf12c9`** was pushed and confirmed on `origin/codex/dx3-business-completion`. Vercel deployment **`dpl_3VoNBVKEE5w1KX3crnjpHNP6SKKf`** reported **READY**, exact Git SHA/branch matched, and production target was null. [Preview review URL](https://travelprox-e8jd7o71w-roger-reeds-projects.vercel.app) · [verification record](evidence/dx3-verification.json).
+
+Three bounded read-only HTTP smoke requests returned 200: the NTTS page with its expected title, the Command Center module with its render export, and the public offers API. The API returned the existing monthly founding offers and only the monthly interval; new offers remain inactive as intended. Datastore-backed public configuration reads therefore work on this branch deployment; no IAM change was needed. Billing mutations remain under the original integrated-Preview origin guard. These reads do not claim authenticated owner actions, new-plan payment acceptance or hosted capacity. The following closeout commit adds only this documentation and evidence; the exact final remote/deployment SHA is checked at completion.
