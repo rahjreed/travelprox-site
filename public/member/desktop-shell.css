@@ -192,3 +192,32 @@
  [data-dx1-theme=light] .dx1-home>.panel:not(.journey-card),[data-dx1-theme=light] .dx1-home>.split>.panel,[data-dx1-theme=light] .dx1-home>.grid>.tile{background:#fff;border-color:#d9dfe7;box-shadow:0 4px 16px #162a4310}
  .dx1-home>.hero{margin-top:0}
 }
+
+/* DX1: coherent light navigation and consistent dashboard section rhythm. */
+@media(min-width:1024px){
+ [data-dx1-theme=light] .dx1-sidebar{background:#f8f9fb;border-right-color:#d9dfe7;scrollbar-color:#c7ced8 transparent}
+ [data-dx1-theme=light] .dx1-sidebar::-webkit-scrollbar-thumb{background:#c7ced8}
+ [data-dx1-theme=light] .dx1-sidebar:hover::-webkit-scrollbar-thumb{background:#aab5c4}
+ [data-dx1-theme=light] .dx1-sidebar .dx1-brand-expand{color:#17243a}
+ [data-dx1-theme=light] .dx1-sidebar .dx1-brand-expand svg{color:#987020}
+ [data-dx1-theme=light] .dx1-sidebar .dx1-sidebar-toggle{color:#53647b}
+ [data-dx1-theme=light] .dx1-sidebar :is(.dx1-subtitle,.dx1-group-title){color:#58677a}
+ [data-dx1-theme=light] .dx1-sidebar .dx1-link{color:#35465d}
+ [data-dx1-theme=light] .dx1-sidebar :is(.dx1-link,.dx1-brand-expand,.dx1-sidebar-toggle):hover{background:#e8edf3;color:#17243a}
+ [data-dx1-theme=light] .dx1-sidebar .dx1-link[aria-current=page]{background:#f3ead6;color:#735315;box-shadow:inset 3px 0 #bc8d35}
+ [data-dx1-theme=light].dx1-collapsed .dx1-group{border-top-color:#d9dfe7}
+ [data-dx1-theme=light] .dx1-popover{background:#fff;border-color:#d9dfe7;box-shadow:0 12px 36px #17243a20}
+ [data-dx1-theme=light] .dx1-popover .dx1-link{color:#35465d}
+ [data-dx1-theme=light] .dx1-popover .dx1-link:hover{background:#eef1f5;color:#17243a}
+ [data-dx1-theme=light] .dx1-signout{color:#35465d;border-top-color:#d9dfe7}
+ [data-dx1-theme=light] .dx1-appearance{border-top-color:#d9dfe7}
+ [data-dx1-theme=light] .dx1-appearance-label{color:#53647b}
+ [data-dx1-theme=light] .dx1-theme-choice{background:#f4f6f9;color:#35465d;border-color:#d9dfe7}
+ [data-dx1-theme=light] .dx1-theme-choice[aria-pressed=true]{background:#f3ead6;color:#735315;border-color:#d9c294}
+ .dx1-home>.split{gap:24px;margin-block:24px}
+ .dx1-home>.split+.panel{margin-top:24px;margin-bottom:28px}
+ .dx1-home>.split>.panel{min-width:0}
+ .dx1-home>.panel{margin-block:24px}
+ .dx1-home>.hero{margin-bottom:24px}
+ .dx1-home>.grid{gap:24px;margin-bottom:28px}
+}
