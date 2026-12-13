@@ -183,3 +183,12 @@
  .dx1-appearance-label,.dx1-theme-choice{font-weight:400}
  .dx1-collapsed .dx1-sidebar .dx1-link{gap:0}
 }
+
+/* Desktop dashboard: remove redundant bootstrap copy; retain mobile and
+   all functional status notices. Use a neutral light-gray canvas. */
+@media(min-width:1024px){
+ .dx1-home .dx1-legacy-funnels,.dx1-home .dx1-legacy-identity,.dx1-home .dx1-legacy-workspace{display:none!important}
+ body.dx1-member[data-dx1-theme=light]{background:#eef0f3}
+ [data-dx1-theme=light] .dx1-home>.panel:not(.journey-card),[data-dx1-theme=light] .dx1-home>.split>.panel,[data-dx1-theme=light] .dx1-home>.grid>.tile{background:#fff;border-color:#d9dfe7;box-shadow:0 4px 16px #162a4310}
+ .dx1-home>.hero{margin-top:0}
+}

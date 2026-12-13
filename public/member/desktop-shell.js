@@ -48,7 +48,7 @@ export function mountDesktopShell(account,logout){
   menu.addEventListener('focusout',event=>{if(event.relatedTarget&&!menu.contains(event.relatedTarget))setMenu(menu,false);});
  }
  document.addEventListener('pointerdown',event=>{for(const [menu]of menus)if(menu.classList.contains('is-open')&&!menu.contains(event.target))setMenu(menu,false,menu.contains(document.activeElement));});
- shell.append(aside,header);document.body.prepend(shell);main.classList.add('dx1-main');if(path===ROOT)main.classList.add('dx1-home');mobile.classList.add('dx1-mobile-nav');document.body.classList.add('dx1-member');requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('dx1-motion-ready')));
+ shell.append(aside,header);document.body.prepend(shell);main.classList.add('dx1-main');if(path===ROOT){main.classList.add('dx1-home');for(const notice of main.querySelectorAll('.notice'))if(notice.textContent.trim()==='Your private Travel Pro X workspace')notice.classList.add('dx1-legacy-workspace');}mobile.classList.add('dx1-mobile-nav');document.body.classList.add('dx1-member');requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('dx1-motion-ready')));
  // Hide only the exact redundant controls created by the existing member bootstrap.
  main.querySelectorAll(':scope > button').forEach(button=>{if(button.textContent.trim()==='Sign out')button.classList.add('dx1-duplicate-exit');});
 }

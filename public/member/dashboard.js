@@ -67,8 +67,8 @@ try {
   }
   if(funnelEditor)funnelEditor.mount();
   if(main&&!path.includes('/website/preview/')){
-    const funnelsLink=document.createElement('a');funnelsLink.href='/dashboard/business/funnel-library/';funnelsLink.textContent=account.entitlements.funnels>0?'My Funnels · manage websites & publishing slots':'My Funnels · view saved work';funnelsLink.className='textlink';main.prepend(funnelsLink);
-    const note=document.createElement('p');note.className='notice';note.textContent=account.profile.name+' · '+account.profile.email;main.prepend(note);
+    const funnelsLink=document.createElement('a');funnelsLink.href='/dashboard/business/funnel-library/';funnelsLink.textContent=account.entitlements.funnels>0?'My Funnels · manage websites & publishing slots':'My Funnels · view saved work';funnelsLink.className='textlink dx1-legacy-funnels';main.prepend(funnelsLink);
+    const note=document.createElement('p');note.className='notice dx1-legacy-identity';note.textContent=account.profile.name+' · '+account.profile.email;main.prepend(note);
     const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;if(path.includes('/business/website/'))exit.classList.add('website-sign-out');main.append(exit);
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
