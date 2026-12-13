@@ -7,3 +7,17 @@
 /* Reuse dashboard panels for funnel confirmations. */
 .funnel-library .textlink{overflow-wrap:anywhere}.funnel-library .card-actions{flex-wrap:wrap}
 main dialog.panel{width:min(92vw,620px);max-height:85vh;overflow:auto;background:#0f172a;color:#f8fafc;border:1px solid #b38d45;border-radius:18px;padding:24px}main dialog.panel::backdrop{background:rgb(2 6 23 / .8)}main dialog.panel label{display:block;margin:16px 0}main dialog.panel input:not([type=checkbox]),main dialog.panel select{width:100%;box-sizing:border-box}main dialog.panel input[type=checkbox]{margin-right:10px}
+
+/* Member-only mobile arcade entry and compact responsive business heading. */
+.tpx-home-arcade{display:none}
+@media(max-width:1023px){
+ .tpx-home-arcade{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 22px;padding:18px;border:1px solid #957138;border-radius:18px;background:radial-gradient(ellipse at 100% 0%,#24514a 0%,transparent 70%),linear-gradient(135deg,#172554,#102d37);color:#fff;box-shadow:0 5px 18px #0003}
+ .tpx-arcade-copy{min-width:0}
+ .tpx-arcade-kicker{font-size:10px;letter-spacing:1.6px;font-weight:800;color:#fbbf24}
+ .tpx-arcade-copy h2{font-size:20px;line-height:1.2;margin:7px 0}
+ .tpx-arcade-copy p{font-size:13px;color:#f5e7bd;margin:6px 0}
+ .tpx-arcade-copy small{font-size:11px;color:#c3d4d8}
+ .tpx-arcade-play{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;flex:none;min-width:80px;min-height:64px;padding:10px;border-radius:12px;background:#fbbf24;color:#111827;text-decoration:none;font-size:12px;font-weight:750}
+ .tpx-arcade-play svg{width:25px;height:25px}
+ main>[data-plan-heading]{overflow-wrap:anywhere;white-space:normal;font-size:clamp(24px,6.4vw,32px)}
+}

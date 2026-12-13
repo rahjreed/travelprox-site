@@ -20,6 +20,13 @@ try {
   if(funnelEditor){const original=window.tpxMemberStorage.setItem;window.tpxMemberStorage.setItem=(key,value)=>['tpx-brand-demo-v1','tpx-quiz-drafts-v1'].includes(key)?funnelEditor.save(key,value,cache):original(key,value);}
   document.querySelectorAll('[data-plan]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · '+(account.entitlements.lifetime?'Lifetime complimentary':'Active'));
   document.querySelectorAll('[data-plan-heading]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · Business Tools');
+  // The public demo renderer is intentionally stripped from authenticated pages.
+  // Resolve tile labels using the same entitlement gate as the member routes.
+  const businessIncluded=account.entitlements.funnels>0;
+  document.querySelectorAll('[data-business]').forEach(tile=>{
+    tile.classList.toggle('locked',!businessIncluded);
+    tile.querySelectorAll('.access').forEach(access=>{access.textContent=businessIncluded?'✓ Included in '+label(account.entitlements.plan):'Economy and above';});
+  });
   document.querySelectorAll('.notice').forEach(el=>{if(el.textContent.trim()==='Your private Travel Pro X workspace'||/Design preview|Sample account|No live subscriber/.test(el.textContent))el.remove();});
   const header=document.querySelector('main>header');
   if(header&&account.superAdmin){const link=document.createElement('a');link.href='/super-admin/';link.className='textlink';link.textContent='Super Admin';header.append(link);}
@@ -74,13 +81,23 @@ try {
         const title=document.createElement('h3');title.textContent='My Funnels';
         const description=document.createElement('p');description.textContent='Manage websites and publishing slots.';
         const tag=document.createElement('span');tag.className='tag';tag.textContent='Explore →';
-        tile.append(title,description,tag);grid.append(tile);
+        const symbol=document.createElement('span');symbol.className='symbol';
+        symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z M2 12l10 5 10-5 M2 16l10 5 10-5"/></svg>';
+        tile.append(symbol,title,description,tag);grid.append(tile);
       }
     }
     const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;if(path.includes('/business/website/'))exit.classList.add('website-sign-out');main.append(exit);
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
   if(!path.includes('/website/preview/')){const {missionExperience}=await import('./missions.js');await missionExperience(state);}
+  }
+  if(location.pathname.replace(/\/$/,'')==='/dashboard'){
+    const main=document.querySelector('body > main'),header=main?.querySelector(':scope > header');
+    if(header){
+      const arcade=document.createElement('section');arcade.className='tpx-home-arcade';arcade.setAttribute('aria-label','TPX Arcade');
+      arcade.innerHTML='<div class="tpx-arcade-copy"><span class="tpx-arcade-kicker">TPX ARCADE</span><h2>Take a tropical break.</h2><p>Coconut Escape · Play now</p><small>Coming next: Kai’s Life</small></div><a class="tpx-arcade-play" href="/dashboard/studio/coconut-escape/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l4 9-3 3-5-4h-4l-5 4-3-3z M7 10v6 M4 13h6 M17 11h1 M19 14h1"/></svg><span>Play now</span></a>';
+      header.after(arcade);
+    }
   }
   mountDesktopShell(account,logout);
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
