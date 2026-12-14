@@ -1,0 +1,122 @@
+[
+  {
+    "id": "1-01",
+    "question": "What is the primary purpose of marketing?",
+    "choices": [
+      "Collect payment immediately",
+      "Attract attention, communicate value and generate opportunities",
+      "Convince every person to purchase",
+      "Replace customer relationships"
+    ],
+    "correctIndex": 1,
+    "explanation": "Marketing attracts attention, communicates value and creates opportunities."
+  },
+  {
+    "id": "1-02",
+    "question": "Which activity is an example of selling?",
+    "choices": [
+      "Posting a resort video",
+      "Creating a social media advertisement",
+      "Helping an interested customer select and book a vacation",
+      "Publishing an educational article"
+    ],
+    "correctIndex": 2,
+    "explanation": "Selling helps an interested customer make a purchase decision."
+  },
+  {
+    "id": "1-03",
+    "question": "Why should you identify a target audience?",
+    "choices": [
+      "To make your marketing more relevant",
+      "To prevent anyone else from purchasing",
+      "To avoid creating content",
+      "To eliminate customer questions"
+    ],
+    "correctIndex": 0,
+    "explanation": "A defined audience makes communication relevant."
+  },
+  {
+    "id": "1-04",
+    "question": "Which statement describes a customer benefit?",
+    "choices": [
+      "The resort contains 300 rooms",
+      "The booking platform has a search bar",
+      "The membership includes an online portal",
+      "A two-bedroom villa gives your family more space and privacy"
+    ],
+    "correctIndex": 3,
+    "explanation": "A benefit explains what the customer gains."
+  },
+  {
+    "id": "1-05",
+    "question": "What is the first stage of the customer journey taught in this section?",
+    "choices": [
+      "Purchase",
+      "Awareness",
+      "Retention",
+      "Decision"
+    ],
+    "correctIndex": 1,
+    "explanation": "Awareness is the first stage of the taught customer journey."
+  },
+  {
+    "id": "1-06",
+    "question": "A prospect comparing your membership with other travel options is primarily in which stage?",
+    "choices": [
+      "Retention",
+      "Awareness",
+      "Consideration",
+      "Purchase"
+    ],
+    "correctIndex": 2,
+    "explanation": "Comparing alternatives is consideration."
+  },
+  {
+    "id": "1-07",
+    "question": "What makes a marketing system different from random promotion?",
+    "choices": [
+      "It connects activities into a repeatable process",
+      "It guarantees every visitor purchases",
+      "It requires expensive advertising",
+      "It eliminates the need for follow-up"
+    ],
+    "correctIndex": 0,
+    "explanation": "A system connects activities into a repeatable process."
+  },
+  {
+    "id": "1-08",
+    "question": "What should you obtain when capturing customer information for marketing follow-up?",
+    "choices": [
+      "Their payment details",
+      "Their social media password",
+      "A mandatory purchase",
+      "Appropriate contact and marketing consent"
+    ],
+    "correctIndex": 3,
+    "explanation": "Capture and follow-up require appropriate permissions."
+  },
+  {
+    "id": "1-09",
+    "question": "What does customer retention focus on?",
+    "choices": [
+      "Attracting only new visitors",
+      "Encouraging loyalty and repeat business",
+      "Increasing prices automatically",
+      "Replacing existing customers"
+    ],
+    "correctIndex": 1,
+    "explanation": "Retention encourages loyalty and repeat business."
+  },
+  {
+    "id": "1-10",
+    "question": "Which statement best reflects the TPX marketing philosophy?",
+    "choices": [
+      "Automate all customer relationships",
+      "Promote products without educating customers",
+      "Automate your marketing, not your relationships",
+      "Focus exclusively on closing sales"
+    ],
+    "correctIndex": 2,
+    "explanation": "Technology supports marketing while people maintain relationships."
+  }
+]

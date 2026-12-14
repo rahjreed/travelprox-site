@@ -1,0 +1,66 @@
+{
+  "at": "2026-12-14T17:30:02.651Z",
+  "repository": "rahjreed/travelprox-site",
+  "branch": "preview/multi-tenant-foundation",
+  "approvedReviewCommit": "e4a7b93b3c6dc9e9fa5d548381559c015c0a5fe6",
+  "baseline": "1b4a2a1e075f02ce951af5afbb898ab012072c78",
+  "conflictFree": true,
+  "applicationMatchesApprovedReview": true,
+  "regression": {
+    "tests": 557,
+    "passed": 557,
+    "failed": 0,
+    "skipped": 0,
+    "command": "npm test"
+  },
+  "build": {
+    "passed": true,
+    "existingWarning": "recorder chunk size"
+  },
+  "protectedPathsUnchanged": [
+    "server/kit*",
+    "api/kit.js",
+    "server/ntts*",
+    "server/billing*",
+    "server/accounts.js",
+    "server/rewards.js",
+    "server/activity.js",
+    "server/journey.js",
+    "server/member.js",
+    "server/identity.js",
+    "firestore.rules",
+    "public/dashboard-preview/studio/coconut-escape",
+    "public/arcade-pwa",
+    "docs/evidence/rc5*"
+  ],
+  "kit": {
+    "enabled": false,
+    "visibleEnvEntries": 39,
+    "kitConfigurationKeys": [],
+    "configurationChanged": false
+  },
+  "ntts": {
+    "repository": "rahjreed/MLM",
+    "commit": "fefe11b9578cb70b32a49b53bd83e624d04bd0a9",
+    "optInSha256": "362c5c80ba3a78ded7e1a703f44856e2b9ddcc3e4b2efa3e46ba1dd5da9d25e0",
+    "unchanged": true
+  },
+  "manualLaunchRequirements": {
+    "physicalIPhoneSafari": "pending",
+    "physicalAndroidChrome": "pending",
+    "editorialReview": "pending",
+    "certificatePhysicalPrintAndExport": "pending remaining checks",
+    "coconutEscape2": "separate approved package required; no changes"
+  },
+  "courseProgressAndXp": {
+    "legacyPreserved": true,
+    "newAwards": 0
+  },
+  "subscriberWrites": 0,
+  "externalEmails": 0,
+  "liveBilling": false,
+  "hostedLoadTesting": false,
+  "productionChanges": false,
+  "existingLaunchGatesPreserved": true,
+  "transferDeferred": true
+}

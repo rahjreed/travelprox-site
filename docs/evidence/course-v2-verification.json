@@ -1,0 +1,137 @@
+{
+  "at": "2026-12-14T16:43:50.218Z",
+  "repository": "rahjreed/travelprox-site",
+  "branch": "codex/marketing-no-crash-course-v2",
+  "baseline": "1b4a2a1e075f02ce951af5afbb898ab012072c78",
+  "suppliedDesignPreserved": true,
+  "counts": {
+    "chapters": 12,
+    "lessons": 81,
+    "tools": 36,
+    "chapterQuestions": 120,
+    "finalQuestions": 25
+  },
+  "tests": {
+    "passed": 557,
+    "failed": 0,
+    "skipped": 0,
+    "courseTests": 14,
+    "finalSuiteConfirmed": true,
+    "finalCommand": "npm test",
+    "additionalVisitorRegressionTests": 2,
+    "priorTimingFailures": {
+      "tests": [
+        "tests/public-visitors.test.js: paced arrivals still sustain the full simultaneous visitor hold",
+        "tests/public-visitors.test.js: virtual visitors overlap for the full hold"
+      ],
+      "assertion": "allActiveDurationMs >= 55",
+      "priorRuns": [
+        {
+          "mode": "parallel",
+          "passed": 553,
+          "failed": 1
+        },
+        {
+          "mode": "parallel",
+          "passed": 553,
+          "failed": 1
+        },
+        {
+          "mode": "serial",
+          "passed": 553,
+          "failed": 1
+        }
+      ],
+      "originalTestsUnchanged": true,
+      "thresholdsUnchanged": true,
+      "fix": "Hold starts at actual final arrival, with failure-safe arrival barrier; course parsing lazy-loaded for course requests only.",
+      "subsequentStandardFullRunPassed": 556
+    },
+    "blankProfileNameCannotIssueGenericCertificate": true,
+    "subsequentProfileCorrectionCanResumeIssuance": true
+  },
+  "build": {
+    "passed": true,
+    "existingWarning": "recorder chunk size"
+  },
+  "browser": {
+    "localVerifiedAuthEmulatorAndRealServerGrader": true,
+    "desktop": {
+      "width": 1280,
+      "lessonsRendered": 81,
+      "toolsMounted": 36,
+      "questionsAndFeedbackRendered": 145,
+      "overflowOrToolErrors": 0
+    },
+    "mobile": {
+      "width": 320,
+      "theme": "light",
+      "lessonsRendered": 81,
+      "toolsMounted": 36,
+      "overflowOrToolErrors": 0
+    },
+    "additional390pxPracticeAndCertificateChecks": true,
+    "thresholds": {
+      "chapter7Fail": true,
+      "chapter8Pass": true,
+      "final19Fail": true,
+      "final20Pass": true
+    },
+    "unsubmittedKeysAbsent": true,
+    "partialSubmitDisabled": true,
+    "keyboardRadioSelection": true,
+    "partialAnswerRecoveredAfterReload": true,
+    "practiceRecoveredAfterReload": true,
+    "memberThemePreferenceShared": true,
+    "nativeChromeCertificatePrintPreview": {
+      "pages": 1,
+      "landscape": true,
+      "verifiedLearnerName": true,
+      "stableId": true,
+      "disclaimer": true,
+      "saveAsPdfDialogOpened": true,
+      "pdfFileRetained": false
+    },
+    "physicalDevicesVerified": false,
+    "physicalPrinterVerified": false
+  },
+  "preservation": {
+    "legacyCourseProgressAndXp": true,
+    "newXpAward": 0,
+    "ownerApprovedNoNewXp": true,
+    "membershipAndOtherTenantRecords": true,
+    "protectedPathsUnchanged": [
+      "server/kit*",
+      "api/kit.js",
+      "server/ntts*",
+      "server/billing*",
+      "server/accounts.js",
+      "server/rewards.js",
+      "server/activity.js",
+      "server/journey.js",
+      "server/member.js",
+      "server/identity.js",
+      "firestore.rules",
+      "public/dashboard-preview/studio/coconut-escape",
+      "public/arcade-pwa",
+      "docs/evidence/rc5*"
+    ],
+    "kitStillDisabled": true,
+    "nttsAndPrivateJet": true,
+    "gameFunnelUntouched": true,
+    "existingLaunchGates": true,
+    "transferDeferred": true
+  },
+  "network": {
+    "hostedLoad": false,
+    "hostedSubscriberWrites": 0,
+    "externalEmails": 0,
+    "liveBilling": false,
+    "productionChanges": false
+  },
+  "scopeNotes": [
+    "Local browser Firebase session transport uses disposable Auth emulator identities; actual member handler, Firestore emulator and server grading are used, with no mock grading.",
+    "No claim of cloud-authenticated course acceptance or physical-device acceptance.",
+    "Native print preview is verified; no exported PDF file was retained by automation."
+  ]
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "9-01",
+    "question": "What distinguishes a marketing campaign from random promotional activities?",
+    "choices": [
+      "The number of social media accounts used",
+      "A coordinated strategy with a measurable objective",
+      "The amount spent on advertising",
+      "The length of each video"
+    ],
+    "correctIndex": 1,
+    "explanation": "A campaign coordinates activities toward a defined objective."
+  },
+  {
+    "id": "9-02",
+    "question": "Which is the best example of a measurable marketing objective?",
+    "choices": [
+      "Become more successful",
+      "Get more attention",
+      "Generate 30 qualified travel inquiries in 30 days",
+      "Post whenever possible"
+    ],
+    "correctIndex": 2,
+    "explanation": "A specific target and timeframe allow measurement."
+  },
+  {
+    "id": "9-03",
+    "question": "Your website receives 500 visitors and captures 50 leads. What is its visitor-to-lead conversion rate?",
+    "choices": [
+      "10%",
+      "5%",
+      "25%",
+      "50%"
+    ],
+    "correctIndex": 0,
+    "explanation": "50 / 500 × 100 = 10%."
+  },
+  {
+    "id": "9-04",
+    "question": "A campaign costs $200 and generates 100 leads. What is the cost per lead?",
+    "choices": [
+      "$20",
+      "$100",
+      "$0.50",
+      "$2"
+    ],
+    "correctIndex": 3,
+    "explanation": "Divide $200 by 100 leads."
+  },
+  {
+    "id": "9-05",
+    "question": "What is the primary purpose of UTM parameters?",
+    "choices": [
+      "Automatically generate customers",
+      "Help compatible analytics systems identify traffic sources and campaigns",
+      "Increase website loading speed",
+      "Collect customer payment information"
+    ],
+    "correctIndex": 1,
+    "explanation": "UTMs help attribute traffic to sources and campaigns."
+  },
+  {
+    "id": "9-06",
+    "question": "Your videos receive substantial views, but very few viewers visit your website. What should you investigate?",
+    "choices": [
+      "Your membership prices",
+      "Your website hosting company",
+      "Your message relevance and call to action",
+      "Your customer’s payment method"
+    ],
+    "correctIndex": 2,
+    "explanation": "The transition from content to website may need improvement."
+  },
+  {
+    "id": "9-07",
+    "question": "Why should you change one major variable at a time during an A/B test?",
+    "choices": [
+      "To better identify which change influenced results",
+      "To guarantee more sales",
+      "To eliminate analytics",
+      "To prevent website visits"
+    ],
+    "correctIndex": 0,
+    "explanation": "Controlling variables helps isolate the effect."
+  },
+  {
+    "id": "9-08",
+    "question": "Which metric measures average acquisition expense for each new customer?",
+    "choices": [
+      "Reach",
+      "Impressions",
+      "Quiz completion rate",
+      "Customer acquisition cost"
+    ],
+    "correctIndex": 3,
+    "explanation": "Divide relevant acquisition expenses by new customers."
+  },
+  {
+    "id": "9-09",
+    "question": "A campaign produces many leads but few conversations. What should you investigate first?",
+    "choices": [
+      "Purchase another domain",
+      "Your follow-up process and response times",
+      "Increase every product price",
+      "Remove your quiz"
+    ],
+    "correctIndex": 1,
+    "explanation": "Follow-up is a logical area to investigate."
+  },
+  {
+    "id": "9-10",
+    "question": "What should be the outcome of a weekly marketing performance review?",
+    "choices": [
+      "Change every activity",
+      "Guarantee future customer acquisition",
+      "An informed action plan based on results",
+      "Stop measuring"
+    ],
+    "correctIndex": 2,
+    "explanation": "Analytics should guide specific improvements."
+  }
+]

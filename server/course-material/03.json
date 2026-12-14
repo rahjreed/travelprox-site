@@ -1,0 +1,122 @@
+[
+  {
+    "id": "3-01",
+    "question": "What does AER stand for?",
+    "choices": [
+      "Advertising, Engagement and Revenue",
+      "Attention, Education and Recommendation",
+      "Audience, Enrollment and Retention",
+      "Awareness, Entertainment and Recruiting"
+    ],
+    "correctIndex": 1,
+    "explanation": "AER means Attention, Education, Recommendation."
+  },
+  {
+    "id": "3-02",
+    "question": "What is the primary objective of the Attention stage?",
+    "choices": [
+      "Immediately close a sale",
+      "Collect the customer's payment information",
+      "Attract relevant prospects and generate interest",
+      "Explain every detail of your product"
+    ],
+    "correctIndex": 2,
+    "explanation": "Attention attracts relevant prospects."
+  },
+  {
+    "id": "3-03",
+    "question": "Which opening hook best demonstrates mistake-based attention?",
+    "choices": [
+      "Three mistakes to avoid before booking your next cruise",
+      "Purchase my membership immediately",
+      "My business is better than everyone else's",
+      "Every customer is guaranteed to save money"
+    ],
+    "correctIndex": 0,
+    "explanation": "A mistake-based hook helps people avoid a problem."
+  },
+  {
+    "id": "3-04",
+    "question": "What distinguishes effective attention from misleading clickbait?",
+    "choices": [
+      "Effective attention always generates more views",
+      "Clickbait never uses questions",
+      "Effective attention requires paid advertising",
+      "Effective attention makes truthful claims and delivers relevant value"
+    ],
+    "correctIndex": 3,
+    "explanation": "Effective attention is truthful and delivers relevant value."
+  },
+  {
+    "id": "3-05",
+    "question": "A video explaining the differences between standard hotel rooms and resort villas primarily belongs to which stage?",
+    "choices": [
+      "Attention",
+      "Education",
+      "Recommendation",
+      "Payment processing"
+    ],
+    "correctIndex": 1,
+    "explanation": "Comparing accommodations educates viewers."
+  },
+  {
+    "id": "3-06",
+    "question": "What should determine your product recommendation?",
+    "choices": [
+      "Which product pays the highest commission",
+      "Which product is easiest to sell",
+      "The customer's needs, preferences and circumstances",
+      "Whether the customer follows you on social media"
+    ],
+    "correctIndex": 2,
+    "explanation": "Recommendations reflect the prospect’s needs and circumstances."
+  },
+  {
+    "id": "3-07",
+    "question": "What should you do if your travel membership isn't a suitable fit for a prospect?",
+    "choices": [
+      "Honestly explain the limitations and recommend an appropriate alternative when possible",
+      "Pressure the prospect into purchasing",
+      "Hide the membership's costs",
+      "Stop communicating with the prospect permanently"
+    ],
+    "correctIndex": 0,
+    "explanation": "Honesty and suitability take priority over a sale."
+  },
+  {
+    "id": "3-08",
+    "question": "Which TPX tool is specifically designed to collect travel preferences and provide personalized results?",
+    "choices": [
+      "Mr. Prompterson",
+      "Brand Studio",
+      "Marketing Itinerary",
+      "Interactive Quiz Builder"
+    ],
+    "correctIndex": 3,
+    "explanation": "Interactive Quiz Builder collects preferences and offers relevant results."
+  },
+  {
+    "id": "3-09",
+    "question": "Your campaign receives many video views but very few website visits. What should you investigate first?",
+    "choices": [
+      "Increase membership prices",
+      "Improve the relevance of your message and call to action",
+      "Delete all existing leads",
+      "Create a completely unrelated product"
+    ],
+    "correctIndex": 1,
+    "explanation": "Investigate message and CTA when views do not become visits."
+  },
+  {
+    "id": "3-10",
+    "question": "A campaign generates 100 leads and 10 customers. What is its lead-to-customer conversion rate?",
+    "choices": [
+      "1%",
+      "5%",
+      "10%",
+      "100%"
+    ],
+    "correctIndex": 2,
+    "explanation": "10 customers / 100 leads × 100 = 10%."
+  }
+]

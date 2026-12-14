@@ -1,0 +1,122 @@
+[
+  {
+    "id": "2-01",
+    "question": "What best describes a personal brand?",
+    "choices": [
+      "A professionally designed logo",
+      "The reputation, identity and expectations people associate with you",
+      "The number of social media followers you have",
+      "The company whose products you sell"
+    ],
+    "correctIndex": 1,
+    "explanation": "A brand is reputation, identity and associated expectations, not just a logo."
+  },
+  {
+    "id": "2-02",
+    "question": "What is the primary purpose of market positioning?",
+    "choices": [
+      "To copy successful competitors",
+      "To promote as many products as possible",
+      "To establish how your target audience perceives your business",
+      "To eliminate the need for marketing"
+    ],
+    "correctIndex": 2,
+    "explanation": "Positioning defines how the audience perceives a business."
+  },
+  {
+    "id": "2-03",
+    "question": "Which is the strongest example of a clear positioning statement?",
+    "choices": [
+      "I help families find affordable resort vacations without sacrificing comfort",
+      "I sell everything related to travel",
+      "Join my company today",
+      "I have a website and social media account"
+    ],
+    "correctIndex": 0,
+    "explanation": "A specific audience and benefit make positioning clear."
+  },
+  {
+    "id": "2-04",
+    "question": "Why is developing an independent personal brand valuable?",
+    "choices": [
+      "It guarantees more commissions",
+      "It removes all corporate marketing requirements",
+      "It eliminates competition",
+      "It helps preserve your professional identity as your business evolves"
+    ],
+    "correctIndex": 3,
+    "explanation": "An independent brand preserves identity as business affiliations evolve."
+  },
+  {
+    "id": "2-05",
+    "question": "What is the most important principle of visual branding?",
+    "choices": [
+      "Using expensive graphic design software",
+      "Maintaining a consistent and recognizable identity",
+      "Changing your logo frequently",
+      "Using as many colors as possible"
+    ],
+    "correctIndex": 1,
+    "explanation": "Consistency makes visual identity recognizable."
+  },
+  {
+    "id": "2-06",
+    "question": "Which activity is the best example of building authority?",
+    "choices": [
+      "Purchasing thousands of followers",
+      "Making unsupported savings claims",
+      "Consistently providing accurate and useful travel education",
+      "Posting enrollment links without explanations"
+    ],
+    "correctIndex": 2,
+    "explanation": "Accurate useful education builds authority."
+  },
+  {
+    "id": "2-07",
+    "question": "How should you discuss a resort you have never personally visited?",
+    "choices": [
+      "Use credible research and clearly disclose that you have not personally visited",
+      "Pretend you visited to establish credibility",
+      "Avoid providing any information about it",
+      "Create a fictional customer testimonial"
+    ],
+    "correctIndex": 0,
+    "explanation": "Disclose lack of firsthand experience and rely on credible information."
+  },
+  {
+    "id": "2-08",
+    "question": "Which statement about faceless marketing is correct?",
+    "choices": [
+      "It cannot establish credibility",
+      "It always outperforms personality-led marketing",
+      "It does not require accurate information",
+      "It can build authority through consistent, valuable and trustworthy content"
+    ],
+    "correctIndex": 3,
+    "explanation": "Trustworthy content can establish authority without appearing on camera."
+  },
+  {
+    "id": "2-09",
+    "question": "What is the purpose of establishing content pillars?",
+    "choices": [
+      "To avoid educating customers",
+      "To create consistent themes that guide your content strategy",
+      "To guarantee that every video goes viral",
+      "To focus exclusively on selling"
+    ],
+    "correctIndex": 1,
+    "explanation": "Content pillars organize recurring themes."
+  },
+  {
+    "id": "2-10",
+    "question": "Two travel marketers promote the same membership. What can distinguish one from the other?",
+    "choices": [
+      "The corporate membership price alone",
+      "How frequently they change their company affiliation",
+      "Their personal brand, expertise and customer relationships",
+      "The number of unsupported claims they make"
+    ],
+    "correctIndex": 2,
+    "explanation": "Expertise, identity and relationships distinguish marketers selling the same product."
+  }
+]

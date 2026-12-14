@@ -1,0 +1,122 @@
+[
+  {
+    "id": "6-01",
+    "question": "What is the primary difference between a general website and a marketing funnel?",
+    "choices": [
+      "A marketing funnel cannot contain educational information",
+      "A marketing funnel guides visitors toward a specific marketing objective",
+      "A traditional website cannot generate leads",
+      "A marketing funnel must always require payment"
+    ],
+    "correctIndex": 1,
+    "explanation": "A funnel directs visitors toward a defined objective."
+  },
+  {
+    "id": "6-02",
+    "question": "What is the primary purpose of your personal marketing website when promoting a corporate travel product?",
+    "choices": [
+      "Replace all official corporate product information",
+      "Guarantee every visitor becomes a customer",
+      "Introduce your brand, educate prospects and prepare them for the next step",
+      "Prevent customers from accessing the corporate website"
+    ],
+    "correctIndex": 2,
+    "explanation": "A personal marketing website introduces the brand and educates prospects."
+  },
+  {
+    "id": "6-03",
+    "question": "Which factor should primarily determine your choice of website template?",
+    "choices": [
+      "Your target audience and marketing objective",
+      "Your favorite color",
+      "The template with the most photographs",
+      "The destination you personally visit most often"
+    ],
+    "correctIndex": 0,
+    "explanation": "Choose the template by audience and objective."
+  },
+  {
+    "id": "6-04",
+    "question": "What is the purpose of customizing a website template with your own branding?",
+    "choices": [
+      "Remove all educational content",
+      "Make every travel marketer's website identical",
+      "Guarantee higher search engine rankings",
+      "Establish a recognizable identity and communicate your unique value"
+    ],
+    "correctIndex": 3,
+    "explanation": "Brand customization creates recognition and communicates value."
+  },
+  {
+    "id": "6-05",
+    "question": "Which action is an example of a marketing conversion?",
+    "choices": [
+      "Changing your website background color",
+      "A visitor completing a travel qualification quiz",
+      "Purchasing a new website template",
+      "Creating an unrelated social media account"
+    ],
+    "correctIndex": 1,
+    "explanation": "Completing a quiz is an example of a defined conversion."
+  },
+  {
+    "id": "6-06",
+    "question": "A social media video promotes family resort vacations, but its link leads to a business recruiting page. Which design principle is being neglected?",
+    "choices": [
+      "Typography",
+      "Domain registration",
+      "Relevance",
+      "Website maintenance frequency"
+    ],
+    "correctIndex": 2,
+    "explanation": "The link destination should match the promise and audience."
+  },
+  {
+    "id": "6-07",
+    "question": "A website receives 1,000 visitors and generates 50 leads. What is its visitor-to-lead conversion rate?",
+    "choices": [
+      "5%",
+      "0.5%",
+      "20%",
+      "50%"
+    ],
+    "correctIndex": 0,
+    "explanation": "50 / 1,000 × 100 = 5%."
+  },
+  {
+    "id": "6-08",
+    "question": "When is creating an additional marketing funnel most appropriate?",
+    "choices": [
+      "Whenever a new template becomes available",
+      "Whenever your existing website receives one unsuccessful visit",
+      "Whenever a competitor changes their website",
+      "When you have a distinct audience, offer or marketing objective"
+    ],
+    "correctIndex": 3,
+    "explanation": "Additional funnels should serve distinct objectives or audiences."
+  },
+  {
+    "id": "6-09",
+    "question": "What should you do before promoting a newly published marketing website?",
+    "choices": [
+      "Immediately purchase advertising",
+      "Test the public website, links, quiz and lead capture process",
+      "Remove your contact information",
+      "Assume that the template guarantees everything works"
+    ],
+    "correctIndex": 1,
+    "explanation": "Test the complete public customer journey before promotion."
+  },
+  {
+    "id": "6-10",
+    "question": "What should you do when your travel company's pricing or product terms change?",
+    "choices": [
+      "Continue using the original information indefinitely",
+      "Wait until your next annual website redesign",
+      "Update affected website content and promotional claims promptly",
+      "Remove every marketing funnel from your business"
+    ],
+    "correctIndex": 2,
+    "explanation": "Keep information and claims current when terms change."
+  }
+]

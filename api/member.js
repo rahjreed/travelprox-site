@@ -1,6 +1,7 @@
 import {endpoint,body,HttpError} from '../server/http.js';
 import {authenticate} from '../server/identity.js';
 import {database} from '../server/firestore.js';
+import {trustedPreviewOrigin} from '../server/admin.js';
 import {journey} from '../server/journey.js';
 import {activity} from '../server/activity.js';
 import {readMemberState,saveMemberState,updateProfile,listLeads,updateLead,publishAsset,marketingAnalytics,listResponses} from '../server/member.js';
@@ -14,6 +15,12 @@ import {readFunnels,initializeFunnels,funnelAction} from '../server/funnels.js';
 import {managedAdapters,activateReservedDomains,managedEnabled,managedStatus} from '../server/managed-domains.js';
 export const createHandler=({identity=authenticate,connect=database,domainConfig=domainAutomationConfig,domainAdapters=domainVerificationAdapters}={})=>endpoint(['GET','POST'],async req=>{
   const user=await identity(req),db=await connect();
+  if(req.query?.action==='course'){
+    const {courseState,courseAction}=await import('../server/course.js');
+    if(req.method==='GET'){if(Object.keys(req.query).some(k=>!['action','version'].includes(k)))throw new HttpError(400,'invalid-course-action');return courseState(db,user.uid,req.query.version);}
+    if(!trustedPreviewOrigin(req.headers?.origin))throw new HttpError(403,'course-origin-denied');
+    return courseAction(db,user.uid,body(req,['version','operation','lessonId','sectionId','reset','requestId','attemptId','answers','revision','exerciseId','data'],65000));
+  }
   if(req.method==='GET') {
     if(req.query?.action==='funnels')return initializeFunnels(db,user.uid,req.query.id);
     if(req.query?.action==='domains')return readCustomDomain(db,user.uid,{automationEnabled:!!domainConfig()});

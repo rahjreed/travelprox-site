@@ -1,0 +1,18 @@
+{
+  "package": "TPX-Marketing-No-Crash-Course-Styled-v2.zip",
+  "sha256": "5d799489d34391b6e17fb946deb2a6131852e6faf79f4c7d4e508ed2a86a8c10",
+  "publicModules": [
+    "course.js",
+    "course.css",
+    "course-content.js",
+    "exercises.js"
+  ],
+  "excluded": [
+    "frontend/demo-answers.js",
+    "frontend/demo.js",
+    "frontend/index.html",
+    "OPEN-COURSE-DEMO.html",
+    "FINAL-EXAM-KEY.md"
+  ],
+  "sourceProvenance": "See source/README.md; reconstructed/editorially consolidated material retained for owner review."
+}

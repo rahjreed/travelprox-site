@@ -1,0 +1,122 @@
+[
+  {
+    "id": "5-01",
+    "question": "What is the most appropriate role of artificial intelligence in travel marketing?",
+    "choices": [
+      "Replace all customer relationships",
+      "Assist with content creation while the marketer maintains responsibility",
+      "Automatically guarantee profitable campaigns",
+      "Publish marketing claims without human review"
+    ],
+    "correctIndex": 1,
+    "explanation": "AI assists; the human marketer remains responsible."
+  },
+  {
+    "id": "5-02",
+    "question": "What generally improves the quality of an AI-generated marketing response?",
+    "choices": [
+      "Providing fewer instructions",
+      "Requesting unrelated content",
+      "Providing a clear audience, objective, context and desired format",
+      "Automatically accepting the first response"
+    ],
+    "correctIndex": 2,
+    "explanation": "Clear context, audience, objectives and format improve instructions."
+  },
+  {
+    "id": "5-03",
+    "question": "What is the primary purpose of TPX Prompt Studio?",
+    "choices": [
+      "Help prepare structured marketing instructions for AI-assisted content creation",
+      "Replace all social media platforms",
+      "Automatically process travel bookings",
+      "Manage customer payment information"
+    ],
+    "correctIndex": 0,
+    "explanation": "Prompt Studio helps structure prompts."
+  },
+  {
+    "id": "5-04",
+    "question": "What should you do after receiving an AI-generated video script?",
+    "choices": [
+      "Publish it immediately without reading it",
+      "Remove all educational information",
+      "Replace every sentence with sales language",
+      "Verify its accuracy and personalize it to match your brand"
+    ],
+    "correctIndex": 3,
+    "explanation": "Verify generated claims and personalize the draft."
+  },
+  {
+    "id": "5-05",
+    "question": "How does Mr. Prompterson assist travel marketers?",
+    "choices": [
+      "Automatically guarantees viral videos",
+      "Displays a prepared script while the user records their presentation",
+      "Creates travel membership accounts",
+      "Processes hotel reservations"
+    ],
+    "correctIndex": 1,
+    "explanation": "Mr. Prompterson displays scripts during recording."
+  },
+  {
+    "id": "5-06",
+    "question": "Which statement about faceless marketing is correct?",
+    "choices": [
+      "It cannot build customer trust",
+      "It permits fabricated travel experiences",
+      "It can provide authentic education through narration, graphics and authorized footage",
+      "It eliminates the need to verify information"
+    ],
+    "correctIndex": 2,
+    "explanation": "Faceless education can be authentic with authorized materials."
+  },
+  {
+    "id": "5-07",
+    "question": "What is content repurposing?",
+    "choices": [
+      "Adapting one educational topic into multiple appropriate content formats",
+      "Publishing unrelated advertisements every day",
+      "Copying competitors' content without permission",
+      "Deleting old content whenever a new campaign begins"
+    ],
+    "correctIndex": 0,
+    "explanation": "Repurposing adapts one topic into multiple formats."
+  },
+  {
+    "id": "5-08",
+    "question": "What is an inappropriate use of AI-generated travel imagery?",
+    "choices": [
+      "Illustrating a general vacation concept",
+      "Creating an educational graphic",
+      "Preparing an identified conceptual illustration",
+      "Presenting a fictional image as proof of an actual resort stay"
+    ],
+    "correctIndex": 3,
+    "explanation": "Fictional imagery cannot be presented as proof of a real stay."
+  },
+  {
+    "id": "5-09",
+    "question": "What should you do if AI generates an unsupported guaranteed savings claim?",
+    "choices": [
+      "Publish it because AI created it",
+      "Remove or revise the claim and use verifiable information",
+      "Increase the promised savings percentage",
+      "Use the claim only in paid advertisements"
+    ],
+    "correctIndex": 1,
+    "explanation": "Remove or substantiate unsupported claims."
+  },
+  {
+    "id": "5-10",
+    "question": "What best describes an effective AI-assisted marketing workflow?",
+    "choices": [
+      "Generate, publish and ignore the results",
+      "Automate every decision and customer interaction",
+      "Plan, generate, verify, personalize, publish and evaluate",
+      "Use AI only to increase the amount of promotional content"
+    ],
+    "correctIndex": 2,
+    "explanation": "Plan, generate, verify, personalize, publish and evaluate."
+  }
+]

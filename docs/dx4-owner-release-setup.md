@@ -38,6 +38,16 @@ Before authorizing launch, record the exact reviewed SHA, production owner, acco
 | Monitoring | Verify actual email delivery, independent outage coverage, quota warnings and an escalation path to Roger. The last observed approximate 2K reads/72 writes over 24 hours includes console use and establishes no headroom. |
 | Acceptance | Complete physical devices and owner-authorized new annual/First Class + Arcade/Private Jet sandbox acceptance after explicit configuration. Existing LR3B/RC1 evidence is reused; no live test payment is required or authorized here. |
 
+## Styled V2 Academy launch checklist — still open
+
+The owner approved the Styled V2 implementation merge into Preview. That approval does not close the following launch requirements:
+
+- [ ] Owner/editorial review of all twelve chapters, interactive examples, assessments and certificate wording, including reconstructed options/keys in section 4, recovered handoff section 8, consolidated sections 9–12 and newly written final exam. See the supplied [source provenance](course-v2/source/README.md) and [integration report](course-v2-integration.md). Verify product descriptions and restrictions before commercial publication.
+- [ ] Physical iPhone Safari and Android Chrome acceptance: lesson/tools touch and keyboard use, 8/10 and 20/25 assessment thresholds, missing-answer denial, save/resume/retake, feedback, light/dark mode, certificate name/print/save and legacy course/XP preservation. Record device/OS/browser versions, Preview SHA and results in the [physical-device checklist](dx4-physical-device-checklist.md). Responsive browser/emulator checks are completed evidence, not physical-device passes.
+- [ ] Complete remaining physical-printer/PDF export checks as documented in the course report; native one-page Chrome print preview was verified, but the automated run retained no exported PDF file.
+
+Existing XP is preserved with zero new course XP awards, as explicitly approved. All active membership tiers and authorized complimentary members retain education access without expanding commercial tool permissions. Transfer remains deferred. Coconut Escape 2.0 requires a separate owner-approved design package and assignment; no game/funnel changes accompany this merge. All production, billing/tax/domain, backup/recovery, monitoring and other go/no-go gates below remain open.
+
 ## Kit completion setup
 
 The dedicated DX4 Kit review branch supplies tenant-owned OAuth and consent-aware lead synchronization. The owner has now authorized merging the completed Kit code into stable Preview. Kit remains disabled; merging does not authorize OAuth configuration, enablement, real contact transfer or provider acceptance. Before activation, complete the branch-scoped OAuth app/credential, provider eligibility and disposable-account acceptance steps in [Kit owner setup](kit-integration.md#owner-setup-and-provider-acceptance-still-required). The Lead Studio panel reports setup pending until configured; CSV and lead capture remain independent. Real Kit OAuth/transfer, suppression, refresh and revocation acceptance are pending. Preserve the existing NTTS form/audience. No production credential, DNS, real account assignment, external notification or commercial launch is authorized by these instructions.
