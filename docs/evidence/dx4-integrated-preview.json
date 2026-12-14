@@ -1,0 +1,87 @@
+{
+  "repository": "rahjreed/travelprox-site",
+  "branch": "preview/multi-tenant-foundation",
+  "includedReviewCommit": "a592f14895e54238b8580d93fb162ce2e3aee877",
+  "mergeCommit": "53f34c5430e5d50b44e023cfa5c2c8808550bb77",
+  "mergeParents": [
+    "cf533b9e4025c3130128b8fbaeabecbb978fae67",
+    "a592f14895e54238b8580d93fb162ce2e3aee877"
+  ],
+  "remoteShaVerified": true,
+  "regression": {
+    "passed": 522,
+    "failed": 0,
+    "skipped": 0
+  },
+  "build": "passed; existing recorder chunk warning",
+  "runtimeMatchesReviewedDx4": true,
+  "deployment": {
+    "id": "dpl_HFyWMtpjNDHCWbxED6RVoe3vDrVh",
+    "state": "READY",
+    "commit": "53f34c5430e5d50b44e023cfa5c2c8808550bb77",
+    "url": "https://travelprox-3zgfgvhx6-roger-reeds-projects.vercel.app",
+    "target": null,
+    "previewAlias": "preview.travelprox.com",
+    "aliasDeploymentMatched": true
+  },
+  "protectedEvidenceAndSecurityAndCourseFilesUnchanged": true,
+  "launchBlockersPreserved": [
+    "hosted backups and restore",
+    "actual alert email/outage delivery",
+    "commercial hosting and quota confirmation; hosted capacity unverified",
+    "physical devices",
+    "owner setup and separately approved production/billing/tax/domain boundary"
+  ],
+  "courseAndTransferDeferred": true,
+  "automaticActivationPerformed": false,
+  "hostedSubscriberWrites": 0,
+  "realAccessGrants": 0,
+  "externalEmails": 0,
+  "billingOrDnsOrProductionChanges": false,
+  "hostedLoadTesting": false,
+  "smoke": {
+    "checkedAt": "2026-12-14T06:18:27.625Z",
+    "commit": "53f34c5430e5d50b44e023cfa5c2c8808550bb77",
+    "deploymentId": "dpl_HFyWMtpjNDHCWbxED6RVoe3vDrVh",
+    "origin": "https://preview.travelprox.com",
+    "scope": "Six sequential read-only deployment smoke requests; no identity, credentials, subscriber writes, notifications, billing or load",
+    "checks": [
+      {
+        "path": "/blog-editor/",
+        "status": 200,
+        "requestId": "cle1::s4csl-1797229102840-fdf8b12899ef",
+        "title": "Blog Editor | Travel Pro X"
+      },
+      {
+        "path": "/blog-editor/workspace.js",
+        "status": 200,
+        "requestId": "cle1::hpqk6-1797229103536-9b8634c48972",
+        "normalizedSha256": "ba950b3780263492a1259845bd57fafdce121b7bec173759ca64b704284851e6"
+      },
+      {
+        "path": "/api/admin?action=editor&operation=session",
+        "status": 401,
+        "requestId": "cle1::iad1::8q4hf-1797229103724-b7d3aa3e5800"
+      },
+      {
+        "path": "/api/public?resource=offers",
+        "status": 200,
+        "requestId": "cle1::iad1::dv7pp-1797229104688-b809de96c7f7",
+        "legacyFoundingMonthlyOffersRetained": true
+      },
+      {
+        "path": "/api/public?ntts=1",
+        "status": 404,
+        "requestId": "cle1::iad1::clftd-1797229105792-1917db874b4c"
+      },
+      {
+        "path": "/api/public?id=<approved-existing-public-site>",
+        "status": 200,
+        "requestId": "cle1::iad1::dv7pp-1797229106144-397476292255",
+        "kind": "site",
+        "readOnlySnapshotWithRealFirestore": true,
+        "contentSha256": "3189ddba54f8c745bb25f03cf5652affb68d370b90f830c598c5776c1883f0e1"
+      }
+    ]
+  }
+}
