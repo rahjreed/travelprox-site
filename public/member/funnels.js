@@ -13,6 +13,7 @@ const message=error=>problems[error.message]||error.message;
 export async function funnelLibrary(){
  document.title='My Funnels | Travel Pro X';const main=document.querySelector('main'),header=main.querySelector('header');main.replaceChildren(header);main.classList.add('funnel-library');
  const hero=el('section',undefined,main);hero.className='hero';el('div','YOUR MARKETING DESTINATIONS',hero).className='eyebrow';el('h1','My Funnels',hero);el('p','One address. Independent destinations. Your primary website stays at the root.',hero);
+ link('Arcade Campaign Studio','/dashboard/studio/arcade/',hero);
  const body=el('section',undefined,main);body.className='panel';const status=el('p','Loading your funnels…',body);status.role='status';
  let library,busy=false;
  let domains;
