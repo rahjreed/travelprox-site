@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-14T16:30:58.628Z",
+  "scope": "local verified Auth and Standard Firestore emulators; real member handler and server grader",
+  "lessons": 81,
+  "exerciseDefinitions": 36,
+  "assessmentQuestions": 145,
+  "allSectionsPassed": 12,
+  "concurrentDuplicateCertificateStable": true,
+  "certificateId": "TPX-FD17EB16-2C89-43B0-AE6F-B2A79DF1BB0F",
+  "legacyXpPreserved": true,
+  "otherTenantEmpty": true,
+  "externalRequests": 0,
+  "passed": true
+}

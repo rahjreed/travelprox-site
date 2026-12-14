@@ -1,0 +1,15 @@
+import {ready,request,logout} from '../client.js';
+import {mountCourse} from './course.js';
+import {createCourseAdapter} from './adapter.js';
+const root=document.getElementById('tpx-course'),status=document.getElementById('course-save-status');
+const messages={'course-save-conflict':'This draft changed in another tab. Reload before saving.','course-attempt-replaced':'Another tab started a new attempt. Reload this assessment.','course-final-locked':'Pass all twelve chapter assessments first.','course-use-fictional-examples':'Use fictional examples without email addresses or phone numbers.','course-answers-required':'Answer every question before submitting.','course-version-changed':'The course version changed. Reload this page.'};
+const call=async(...args)=>{try{return await request(...args);}catch(error){throw Error(messages[error.message]||error.message);}};
+try{
+ await ready;
+ const adapter=createCourseAdapter({call,themeApi:window.tpxWorkspaceTheme,onStatus:(text,error)=>{status.textContent=text;status.dataset.error=error?'true':'false';}});
+ document.getElementById('retry-course-save').onclick=async()=>{try{await adapter.retryExercises();status.textContent='Practice drafts saved.';}catch(error){status.textContent=error.message;}};
+ document.getElementById('course-logout').onclick=logout;
+ await mountCourse(root,{demo:false,theme:window.tpxWorkspaceTheme?.current()||'dark',api:adapter.api,exerciseStore:adapter.exerciseStore});
+ window.addEventListener('beforeunload',e=>{if(status.textContent.startsWith('Saving')||status.dataset.error==='true'){e.preventDefault();e.returnValue='';}});
+}catch(error){root.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Course unavailable: '+error.message}));}
+finally{document.documentElement.style.visibility='visible';}

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "8-01",
+    "question": "What best describes a marketing lead?",
+    "choices": [
+      "Anyone who watches a video",
+      "Someone who expresses interest and provides information creating an opportunity for communication",
+      "Every follower",
+      "Someone guaranteed to purchase"
+    ],
+    "correctIndex": 1,
+    "explanation": "A lead is an opportunity, not a guaranteed sale."
+  },
+  {
+    "id": "8-02",
+    "question": "What is the purpose of a value exchange?",
+    "choices": [
+      "Require every visitor to purchase",
+      "Collect as much personal information as possible",
+      "Provide something relevant and useful in exchange for information",
+      "Prevent customers exploring other options"
+    ],
+    "correctIndex": 2,
+    "explanation": "Give a meaningful reason to share information."
+  },
+  {
+    "id": "8-03",
+    "question": "What is the primary purpose of Lead Studio?",
+    "choices": [
+      "Organize prospect information and support customer relationship management",
+      "Guarantee travel sales",
+      "Replace personal communication",
+      "Process reservations"
+    ],
+    "correctIndex": 0,
+    "explanation": "It supports organization and management of marketing information."
+  },
+  {
+    "id": "8-04",
+    "question": "Which is a hot prospect?",
+    "choices": [
+      "Watched an unrelated video",
+      "No plans or interest",
+      "Accidental website visit",
+      "Specific travel need and requested booking assistance"
+    ],
+    "correctIndex": 3,
+    "explanation": "The prospect demonstrates readiness and relevant interest."
+  },
+  {
+    "id": "8-05",
+    "question": "Which is the most effective initial follow-up?",
+    "choices": [
+      "Are you ready to purchase yet?",
+      "Thanks for completing my quiz. I noticed your interest in family resorts. Are you planning a specific vacation?",
+      "Everyone needs this membership, including you.",
+      "Enroll before I answer questions."
+    ],
+    "correctIndex": 1,
+    "explanation": "Acknowledge interests and encourage relevant conversation."
+  },
+  {
+    "id": "8-06",
+    "question": "What if a prospect withdraws marketing consent?",
+    "choices": [
+      "Continue until purchase",
+      "Move to another list",
+      "Honor the decision and stop promotional communications",
+      "Contact from another account"
+    ],
+    "correctIndex": 2,
+    "explanation": "Respect opt-outs."
+  },
+  {
+    "id": "8-07",
+    "question": "Why is attribution important?",
+    "choices": [
+      "Identifies campaigns generating business opportunities",
+      "Guarantees qualified prospects",
+      "Eliminates service",
+      "Automatically increases commissions"
+    ],
+    "correctIndex": 0,
+    "explanation": "Understand which campaigns and destinations generate leads."
+  },
+  {
+    "id": "8-08",
+    "question": "What should you do if a prospect is not ready to purchase?",
+    "choices": [
+      "Pressure immediately",
+      "Repeat contact regardless of permission",
+      "Remove education",
+      "Provide appropriate education and respect the purchasing timeline"
+    ],
+    "correctIndex": 3,
+    "explanation": "Help according to readiness without pressure."
+  },
+  {
+    "id": "8-09",
+    "question": "A $200 campaign generates 100 leads. Cost per lead?",
+    "choices": [
+      "$0.50",
+      "$2.00",
+      "$20.00",
+      "$200.00"
+    ],
+    "correctIndex": 1,
+    "explanation": "$200 / 100 = $2."
+  },
+  {
+    "id": "8-10",
+    "question": "100 leads and 15 customers: lead-to-customer conversion?",
+    "choices": [
+      "5%",
+      "10%",
+      "15%",
+      "85%"
+    ],
+    "correctIndex": 2,
+    "explanation": "15 / 100 × 100 = 15%."
+  }
+]

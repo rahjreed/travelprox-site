@@ -1,0 +1,122 @@
+[
+  {
+    "id": "7-01",
+    "question": "What is the primary advantage of interactive quiz marketing?",
+    "choices": [
+      "It eliminates the need for customer relationships",
+      "It helps marketers understand prospects and provide personalized recommendations",
+      "It guarantees every participant will make a purchase",
+      "It automatically replaces every corporate website"
+    ],
+    "correctIndex": 1,
+    "explanation": "Quizzes support understanding and relevant recommendations."
+  },
+  {
+    "id": "7-02",
+    "question": "What should you determine before writing your quiz questions?",
+    "choices": [
+      "The background color of the quiz",
+      "The number of social media followers you want",
+      "The quiz's marketing objective and target audience",
+      "The most expensive product you can recommend"
+    ],
+    "correctIndex": 2,
+    "explanation": "Define purpose and audience before writing questions."
+  },
+  {
+    "id": "7-03",
+    "question": "Which is the strongest example of a neutral qualification question?",
+    "choices": [
+      "How often do you typically take vacations?",
+      "Wouldn't you love to stop wasting money?",
+      "Don't you agree that our membership is better?",
+      "Are you ready to purchase the best travel product available?"
+    ],
+    "correctIndex": 0,
+    "explanation": "A neutral question asks for actual travel habits without leading."
+  },
+  {
+    "id": "7-04",
+    "question": "Why should you avoid unnecessarily long marketing quizzes?",
+    "choices": [
+      "Long quizzes cannot collect information",
+      "Every quiz must contain exactly three questions",
+      "Additional questions always produce inaccurate answers",
+      "Unnecessary questions increase participant effort and may cause abandonment"
+    ],
+    "correctIndex": 3,
+    "explanation": "Unnecessary friction can increase abandonment."
+  },
+  {
+    "id": "7-05",
+    "question": "What is the purpose of a quiz scoring system?",
+    "choices": [
+      "Ensure every participant receives the same recommendation",
+      "Evaluate answers and identify potentially suitable results",
+      "Automatically increase membership prices",
+      "Determine how many advertisements a customer must watch"
+    ],
+    "correctIndex": 1,
+    "explanation": "Scoring identifies potentially suitable results."
+  },
+  {
+    "id": "7-06",
+    "question": "A participant scores highly for membership suitability but says they cannot afford recurring expenses. What should you do?",
+    "choices": [
+      "Ignore their budget because their score is high",
+      "Automatically recommend the most expensive membership",
+      "Consider their budget constraint and present a suitable alternative",
+      "Remove their quiz answers"
+    ],
+    "correctIndex": 2,
+    "explanation": "Consider affordability and fit rather than overriding the person’s constraints."
+  },
+  {
+    "id": "7-07",
+    "question": "What describes an appropriate value exchange in quiz marketing?",
+    "choices": [
+      "Providing useful personalized insights in exchange for relevant information",
+      "Collecting private information without explaining why",
+      "Requiring payment before revealing what the quiz does",
+      "Using quiz participation as automatic permission for all advertising"
+    ],
+    "correctIndex": 0,
+    "explanation": "The prospect receives useful insights in exchange for relevant information."
+  },
+  {
+    "id": "7-08",
+    "question": "What should a personalized quiz result page include?",
+    "choices": [
+      "Only a corporate enrollment link",
+      "The same generic congratulations message for everyone",
+      "An unrelated advertisement",
+      "A relevant result explanation, useful education and an appropriate next step"
+    ],
+    "correctIndex": 3,
+    "explanation": "A result explains fit, educates and offers an appropriate next step."
+  },
+  {
+    "id": "7-09",
+    "question": "Your quiz receives 500 starts and 350 completions. What is its completion rate?",
+    "choices": [
+      "50%",
+      "70%",
+      "35%",
+      "85%"
+    ],
+    "correctIndex": 1,
+    "explanation": "350 / 500 × 100 = 70%."
+  },
+  {
+    "id": "7-10",
+    "question": "Many visitors start your quiz but few finish it. What should you investigate?",
+    "choices": [
+      "Whether you should immediately create more social media accounts",
+      "Whether you should increase product prices",
+      "Question relevance, quiz length, usability and unnecessary friction",
+      "Whether you should recommend the same product to everyone"
+    ],
+    "correctIndex": 2,
+    "explanation": "Investigate relevance, length, usability and friction."
+  }
+]

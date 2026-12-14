@@ -29,21 +29,24 @@ export function createReadTransport({sockets=20,timeoutMs=20000,maxRequests=950,
 
 export async function runVisitors({users=100,durationMs=120000,rampMs=0,roundSpreadMs=0,rounds=[0,40000,80000,120000],visit,request,now=()=>performance.now(),sleep=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)))}={}){
   const started=now(),lifecycle=[],failures=[];let active=0,peakActive=0,allActiveAt=null,firstExitAt=null,stop=false;
+  let releaseArrivals;const arrivalsReady=new Promise(resolve=>{releaseArrivals=resolve;});
   const jobs=Array.from({length:users},(_,user)=>(async()=>{
     await sleep(started+rampMs*user/users-now());
     if(stop){failures.push({user,error:'visitor-run-stopped-before-arrival'});return;}
-    active++;peakActive=Math.max(peakActive,active);if(active===users)allActiveAt=now();
+    active++;peakActive=Math.max(peakActive,active);if(active===users){allActiveAt=now();releaseArrivals(allActiveAt);}
     const entry={user,startedMs:now()-started,rounds:0};lifecycle.push(entry);
     try{
       await visit(user);
+      // Hold/rounds start after the last actual arrival, not its planned time.
+      const holdStart=await arrivalsReady;if(stop||holdStart===null)throw Error('visitor-run-stopped');
       for(let round=0;round<rounds.length;round++){
         if(stop)throw Error('visitor-run-stopped');
-        await sleep(started+rampMs+rounds[round]+roundSpreadMs*user/users-now());
+        await sleep(holdStart+rounds[round]+roundSpreadMs*user/users-now());
         if(stop)throw Error('visitor-run-stopped');
         await request(user,round);entry.rounds++;
       }
-      await sleep(started+rampMs+durationMs-now());entry.complete=true;
-    }catch(error){stop=true;entry.error=error.message;failures.push({user,error:error.message});}
+      await sleep(holdStart+durationMs-now());entry.complete=true;
+    }catch(error){stop=true;releaseArrivals(null);entry.error=error.message;failures.push({user,error:error.message});}
     finally{entry.finishedMs=now()-started;firstExitAt??=now();active--;}
   })());
   await Promise.allSettled(jobs);

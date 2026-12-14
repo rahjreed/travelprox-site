@@ -1,0 +1,122 @@
+[
+  {
+    "id": "12-01",
+    "question": "What is gamified marketing?",
+    "choices": [
+      "Sell games exclusively",
+      "Replace customer service",
+      "Use game mechanics and interactive experiences to support marketing objectives",
+      "Require competition before purchase"
+    ],
+    "correctIndex": 2,
+    "explanation": "Interactive experiences encourage engagement and support business goals."
+  },
+  {
+    "id": "12-02",
+    "question": "Which AER stage can an entertaining arcade game primarily support?",
+    "choices": [
+      "Attention",
+      "Payment processing",
+      "Cancellation",
+      "Accounting"
+    ],
+    "correctIndex": 0,
+    "explanation": "Games can attract attention."
+  },
+  {
+    "id": "12-03",
+    "question": "What is the marketing purpose of Coconut Escape?",
+    "choices": [
+      "Guarantee every player buys",
+      "Replace every channel",
+      "Require paid subscriptions",
+      "Provide enjoyment that can introduce relevant travel opportunities"
+    ],
+    "correctIndex": 3,
+    "explanation": "The game earns engagement and a funnel develops opportunities."
+  },
+  {
+    "id": "12-04",
+    "question": "A person plays but does not consent to email marketing. What should you do?",
+    "choices": [
+      "Enroll them",
+      "Respect preferences and avoid unauthorized enrollment",
+      "Sell contact details",
+      "Prevent departure"
+    ],
+    "correctIndex": 1,
+    "explanation": "Game participation and marketing consent are separate."
+  },
+  {
+    "id": "12-05",
+    "question": "What should be verified before offering a promotional vacation certificate?",
+    "choices": [
+      "Only the destination appearance",
+      "Guaranteed sales",
+      "Provider terms, eligibility, costs, restrictions and promotion rules",
+      "Competitor prizes"
+    ],
+    "correctIndex": 2,
+    "explanation": "Understand and disclose material terms."
+  },
+  {
+    "id": "12-06",
+    "question": "Which claim is responsible when a hotel certificate includes applicable fees?",
+    "choices": [
+      "Promotional hotel stay certificate; activation fees, taxes and restrictions apply",
+      "Completely free with every expense included",
+      "Guaranteed luxury with no limitations",
+      "No costs of any kind"
+    ],
+    "correctIndex": 0,
+    "explanation": "Accurately disclose material expenses and restrictions."
+  },
+  {
+    "id": "12-07",
+    "question": "1,000 unique players and 250 offer visitors: interaction rate?",
+    "choices": [
+      "10%",
+      "50%",
+      "75%",
+      "25%"
+    ],
+    "correctIndex": 3,
+    "explanation": "250 / 1,000 × 100 = 25%."
+  },
+  {
+    "id": "12-08",
+    "question": "Why not evaluate arcade campaigns exclusively by scores and player counts?",
+    "choices": [
+      "Games should never collect data",
+      "Engagement does not necessarily become qualified leads or customers",
+      "Counts always determine profitability",
+      "Only paid ads produce data"
+    ],
+    "correctIndex": 1,
+    "explanation": "Measure leads, acquisitions, costs and business outcomes."
+  },
+  {
+    "id": "12-09",
+    "question": "Before launching a prize-based arcade competition?",
+    "choices": [
+      "Advertise without restrictions",
+      "Require paid entry regardless of promotion type",
+      "Verify official rules, eligibility, technical integrity and legal requirements",
+      "Assume all promotions have identical requirements"
+    ],
+    "correctIndex": 2,
+    "explanation": "Verify applicable rules and safeguards first."
+  },
+  {
+    "id": "12-10",
+    "question": "What is the ultimate objective of TPX gamified marketing?",
+    "choices": [
+      "Combine enjoyment, education, relevant recommendations and meaningful relationships",
+      "Eliminate communication",
+      "Maximize playing time at all costs",
+      "Replace travel services with games"
+    ],
+    "correctIndex": 0,
+    "explanation": "Entertainment attracts attention; trustworthy education and service remain central."
+  }
+]

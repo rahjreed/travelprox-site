@@ -1,0 +1,38 @@
+# Cody integration contract — design is fixed for review
+
+Use the supplied `course.js`, `course.css`, `course-content.js` and `exercises.js` as the starting point for the actual academy route. They are working presentation code, not loose design suggestions. Match the screenshots in `review/` and the approved `OPEN-COURSE-DEMO.html`: navy/gold flight theme, itinerary cards, reading sidebar and mobile lesson selector, live educational tools, knowledge checks, progress and certificate. Retain the authorized TPX wordmark and existing navigation. The sample aviation symbols are original inline SVG, not a replacement for the official brand mark. Do not substitute unrelated colors, layouts, external fonts, stock images or UI frameworks. Necessary adaptations for the existing shell, accessibility, factual accuracy and secure integration are allowed; document any visible deviations.
+
+## Actual integration (not present in the visual demo)
+
+1. Confirm current remote branch and create separate course-only review branch. Inspect actual academy route, build pipeline, `public/member/dashboard.js`, `public/member/missions.js`, `api/member.js`, `server/activity.js`, `server/journey.js`, `server/rewards.js`, `server/member.js`, Firebase rules, existing tests. Keep legacy six-topic Crash Course/itinerary and old XP records accessible; never auto-pass expanded sections based on legacy lessons. Add a versioned member course route or mount within existing authenticated academy without disrupting mission flow.
+2. Copy only these four UI modules to the member asset path. `course.css` is the tested standalone route stylesheet: it defines page background, tokens and component rules. Scope its root/body/global selectors to the academy mount or use an isolated full-page academy layout so no unrelated dashboard styles change; preserve existing TPX header/nav and theme preference. Keep its component styles and responsive breakpoints. Re-run visual tests after scoping. The current `mountCourse` writes the document theme; adapt that to the existing member theme API if necessary. Do not add demo-only scripts to any public build output, including preview assets. No external assets or package installs are needed for these modules.
+3. Use the verified member client and identity-derived workspace; use server transactions for progress, attempt receipts, certificate issuance and any approved XP award. Require currently entitled membership/authorized comp as appropriate. New versioned state must not overwrite historic accomplishment or journey documents. Keep assessment keys under server-only modules, not browser-readable Firestore documents or public files. Do not copy `frontend/demo-answers.js`, `frontend/demo.js`, `frontend/index.html`, `OPEN-COURSE-DEMO.html`, original assessment JSON, README, review evidence, or instructor keys to deployed public paths. Demo state and IDs are not real subscriber data. Do not log free text exercise content or accept PII in sample exercises.
+4. Bind the following interface to actual authenticated server endpoints; these function names describe the UI boundary, not existing API actions. Maintain the course version and server-owned attempt IDs; validate inputs and handle auth expiry. Keep network errors visible and avoid UI claiming a successful save before acknowledgment. Serialize/debounce draft/exercise persistence; use guarded revisions so out-of-order responses do not overwrite newer work. Exercise store must load only the current workspace/learner's drafts, then save through a secured adapter. No real marketing actions in exercises. Production adapter should never fall back to demo grading or localStorage as authoritative progress.
+
+```js
+import { mountCourse, VERSION } from './course.js';
+// Use the actual authenticated TPX request client; do not hardcode mock endpoints.
+await mountCourse(document.getElementById('tpx-course'), {
+  demo: false,
+  theme: existingMemberTheme,
+  api: {
+    getState,          // async -> {lessons: string[], passed: {[sectionId]: true}, best: {[id]: score}, certificate: null | {name,date,id}}
+    completeLesson,    // async (lessonId) -> confirmed state; valid course-version lesson ID only
+    getExam,           // async (sectionId, {reset}) -> {questions: [{id,question,choices}], answers: {[questionId]: index}, attemptId}; NO KEY
+    saveDraft,         // async (sectionId, answers) -> guarded server draft save for active attempt/version
+    submitExam,        // async (sectionId, answers) -> {score,passed,feedback:[{id,correctIndex,explanation}]}; grade server-side, then getState reflects result
+    setTheme          // optional existing member theme preference
+  },
+  exerciseStore: {get, set} // local in-memory mirror, scoped secure persistence; no external requests to Kit or marketing providers
+});
+```
+
+Maintain an attempt ID and course version within the adapter, not a caller-provided score. On submit, verify full set of known question IDs and valid choice IDs/indexes, course version, authenticated ownership, eligibility and server-computed score. Gate final on all twelve passed records on server, not only visual state. One idempotent certificate per version/learner, earned only after final pass; server-issued stable identifier/date, verified learner name. Enforce replay protection and duplicate-award prevention. Preserve existing XP policy; no invented award amounts. No public credential/verification endpoint by default. Adapt progress saving/retake semantics for cross-tab concurrency; visually reflect confirmed state. `mountCourse`'s demo flow is a UI reference, not security enforcement. Final result feedback is intentional only after a real submit; never include all keys in initial exam responses. Use versioned drafts, resume support, and test lost network responses.
+
+## Content and visual review
+
+The original 29 files are preserved unchanged. `course-content.js` compiles the manuscripts to safe HTML; flattened exported mock controls are replaced with working widgets; external images are not imported, and reference links are rendered as text. Diagrams are newly constructed educational visuals. Some manuscript examples and product descriptions still need factual/editorial review against current actual entitlements; condensed handoff wording and reconstructed options remain documented in original README. Do not make unsupported claims or turn planning tools into live actions. The template portfolio capacity example is instructional, not an entitlement check. Verify each lesson and chart; improve accidental export artifacts without changing the curriculum's meaning. `review/verification.json` documents the local visual/browser prototype checks, not integrated repo testing.
+
+## Acceptance
+
+Recheck source counts (12 sections, 81 lessons, 120 section questions, 25 final questions, 36 mounted interactive controls). Preserve existing progress/XP, course labels and all existing integrations. Verify all 81 lessons, 36 controls and 145 questions in integrated route; all tiers; 7/10 fail, 8/10 pass, 19/25 fail, 20/25 pass, no submit with missing answers, final lock, retakes, draft recovery, error/retry, zero denominators, invalid inputs, tenant isolation, unauthenticated denial, duplicate/concurrent attempts and certificate, no answer key in public assets; physical devices later. Verify light/dark, 320/390 widths, keyboard and actual print. Run full existing regression and build checks, push and verify exact separate review deployment. No production, live email, billing, game funnel, Kit activation, NTTS, Transfer, Kai's Life or paid infrastructure changes. Await review before stable Preview merge.

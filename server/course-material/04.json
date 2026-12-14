@@ -1,0 +1,122 @@
+[
+  {
+    "id": "4-01",
+    "question": "What is the primary business purpose of social media marketing?",
+    "choices": [
+      "Collect payment from every viewer",
+      "Distribute useful content and attract relevant prospects",
+      "Replace personal follow-up",
+      "Maximize follower count regardless of relevance"
+    ],
+    "correctIndex": 1,
+    "explanation": "Social media distributes useful content and attracts relevant prospects."
+  },
+  {
+    "id": "4-02",
+    "question": "What is a recommended approach when starting your social media strategy?",
+    "choices": [
+      "Begin on every platform at once",
+      "Change your niche every day",
+      "Choose a primary platform that fits your audience and resources",
+      "Publish only sales pitches"
+    ],
+    "correctIndex": 2,
+    "explanation": "Start with a platform you can serve consistently and that fits your audience."
+  },
+  {
+    "id": "4-03",
+    "question": "Which is an example of value-first travel marketing?",
+    "choices": [
+      "Explain how to avoid common resort booking mistakes",
+      "Invent a savings guarantee",
+      "Post an unrelated enrollment link",
+      "Pressure viewers to purchase"
+    ],
+    "correctIndex": 0,
+    "explanation": "Useful, accurate education is value-first marketing."
+  },
+  {
+    "id": "4-04",
+    "question": "What are the four components of the short-form video formula taught in this section?",
+    "choices": [
+      "Logo, hashtags, music, price",
+      "Price, offer, discount, purchase",
+      "Introduction, guarantee, payment, referral",
+      "Hook, context, value, call to action"
+    ],
+    "correctIndex": 3,
+    "explanation": "The taught formula is hook, context, value and call to action."
+  },
+  {
+    "id": "4-05",
+    "question": "What is the objective of a professional travel reaction video?",
+    "choices": [
+      "Mock the traveler",
+      "Add useful insight and explain what viewers can learn",
+      "Repost without adding context",
+      "Guarantee the property is unsuitable for everyone"
+    ],
+    "correctIndex": 1,
+    "explanation": "Professional reactions guide and educate rather than mock."
+  },
+  {
+    "id": "4-06",
+    "question": "Which statement about using third-party travel footage is correct?",
+    "choices": [
+      "All public videos are automatically free to reuse",
+      "Credit alone grants permission",
+      "Use original or authorized footage and respect applicable rights",
+      "Remove the creator’s name and reuse it"
+    ],
+    "correctIndex": 2,
+    "explanation": "Public availability or attribution does not automatically authorize reuse."
+  },
+  {
+    "id": "4-07",
+    "question": "Which call to action is most appropriate for a prospect who is evaluating different travel options?",
+    "choices": [
+      "Explore a relevant comparison guide or qualification quiz",
+      "Buy immediately without comparing",
+      "Share payment details publicly",
+      "Join an unrelated recruiting funnel"
+    ],
+    "correctIndex": 0,
+    "explanation": "Match the next step to the prospect’s stage and interests."
+  },
+  {
+    "id": "4-08",
+    "question": "What is the purpose of batch content creation?",
+    "choices": [
+      "Publish all videos on the same day regardless of strategy",
+      "Eliminate fact checking",
+      "Copy competitors’ scripts",
+      "Prepare multiple pieces of content efficiently in one work session"
+    ],
+    "correctIndex": 3,
+    "explanation": "Batching groups similar creation tasks for efficiency."
+  },
+  {
+    "id": "4-09",
+    "question": "Your videos generate many views but very few marketing link clicks. What should you investigate?",
+    "choices": [
+      "Your logo color first",
+      "The relevance of the message and clarity of the call to action",
+      "The number of unrelated accounts you own",
+      "Whether to remove the website"
+    ],
+    "correctIndex": 1,
+    "explanation": "Many views with few clicks suggest investigating message and CTA relevance."
+  },
+  {
+    "id": "4-10",
+    "question": "Which is the best measure of whether your social media strategy supports your business?",
+    "choices": [
+      "Follower count alone",
+      "How many hours you scroll",
+      "Relevant visits, qualified inquiries and customer outcomes",
+      "How often you change your profile picture"
+    ],
+    "correctIndex": 2,
+    "explanation": "Business outcomes and relevant engagement matter more than vanity metrics."
+  }
+]

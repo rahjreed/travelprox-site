@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-14T16:53:49.395Z",
+  "publicFileCount": 237,
+  "forbiddenDemoAndInstructorPathsAbsent": true,
+  "staticAnswerKeysAbsent": true,
+  "realAuthenticatedRoute": true,
+  "legacyCourseAndNavigationPreserved": true,
+  "sourceSha256": {
+    "api/member.js": "c166521230d817097a54b46eae3ed63cf34bd2f2f605dd7da8123466791aab56",
+    "server/course.js": "ef3548f1a2c3a0c1c59e90d8107099be0c2bbb81dfa95736e2ef40a9d140b7bd",
+    "server/course-key.js": "accba50d337877f13e5518dc16eb315b06c8c3e47cabee3eb2c7d2a67afc260b",
+    "public/member/course-v2/adapter.js": "0268664e942a54e82a588c93e7453f246da51eee82c05cdf0ba24c84657d8a18",
+    "public/member/course-v2/course.js": "48f02d13084d3a7e8d8290845c77cce46116ac25ec751736a373ef5dcad1627b",
+    "public/member/course-v2/course-content.js": "c58ebd53ad72ed98d03706d6059f01c0ede53096a1989f6ed63edace6cf0686d",
+    "public/member/course-v2/exercises.js": "9749a49721ab04d9ab15ec492b020395f5db90da6d7ad0c72aafae4260880d74",
+    "public/member/course-v2/course.css": "86f917e5b834c21115f09737768a89c581ea64d47f2d939769ee464b8257b1bc"
+  }
+}

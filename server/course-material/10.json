@@ -1,0 +1,122 @@
+[
+  {
+    "id": "10-01",
+    "question": "What is the primary purpose of marketing automation?",
+    "choices": [
+      "Eliminate all customer communication",
+      "Replace every human relationship",
+      "Perform repetitive marketing activities automatically",
+      "Guarantee purchases"
+    ],
+    "correctIndex": 2,
+    "explanation": "Automation frees time for meaningful relationships."
+  },
+  {
+    "id": "10-02",
+    "question": "What is a trigger in a marketing automation?",
+    "choices": [
+      "An event that starts a predefined workflow",
+      "The total cost of advertising",
+      "The final purchase price",
+      "An unsubscribe request in every case"
+    ],
+    "correctIndex": 0,
+    "explanation": "A trigger starts a workflow when a configured event occurs."
+  },
+  {
+    "id": "10-03",
+    "question": "A customer completes your TPX quiz but does not grant email marketing permission. What should happen?",
+    "choices": [
+      "Enroll them in every sequence",
+      "Sell their information",
+      "Send promotions until they respond",
+      "Respect preferences and do not enroll them in marketing emails"
+    ],
+    "correctIndex": 3,
+    "explanation": "Submitting an inquiry is not permission for unrelated marketing."
+  },
+  {
+    "id": "10-04",
+    "question": "What is the primary purpose of subscriber tags?",
+    "choices": [
+      "Increase prices",
+      "Organize subscribers by relevant interests or characteristics",
+      "Replace all customer information",
+      "Guarantee delivery"
+    ],
+    "correctIndex": 1,
+    "explanation": "Tags help personalize communication."
+  },
+  {
+    "id": "10-05",
+    "question": "What distinguishes an email sequence from a broadcast?",
+    "choices": [
+      "Sequences cannot educate",
+      "Broadcasts always require payment",
+      "A sequence delivers predetermined messages over time; a broadcast is a one-time send",
+      "Broadcasts cannot contain links"
+    ],
+    "correctIndex": 2,
+    "explanation": "Sequences are scheduled series; broadcasts are individual sends."
+  },
+  {
+    "id": "10-06",
+    "question": "What should your first welcome email primarily accomplish?",
+    "choices": [
+      "Establish expectations and begin building trust",
+      "Pressure a purchase",
+      "Promote every product",
+      "Request sensitive financial information"
+    ],
+    "correctIndex": 0,
+    "explanation": "Welcome emails introduce and provide initial value."
+  },
+  {
+    "id": "10-07",
+    "question": "Your connected email platform temporarily fails. What should happen to captured TPX leads?",
+    "choices": [
+      "Delete them",
+      "Transfer them to another subscriber",
+      "Mark them customers",
+      "Retain them in TPX for appropriate recovery and synchronization"
+    ],
+    "correctIndex": 3,
+    "explanation": "Primary lead records should be preserved independently of sync."
+  },
+  {
+    "id": "10-08",
+    "question": "What should happen when a subscriber unsubscribes?",
+    "choices": [
+      "Resubscribe them next day",
+      "Honor the request and stop applicable marketing emails",
+      "Continue through another sequence",
+      "Remove every other customer"
+    ],
+    "correctIndex": 1,
+    "explanation": "Respect unsubscribe preferences."
+  },
+  {
+    "id": "10-09",
+    "question": "What should you do before activating a new automation?",
+    "choices": [
+      "Send it to the entire contact list",
+      "Assume software guarantees it works",
+      "Test the complete workflow using appropriate test accounts",
+      "Disable preferences"
+    ],
+    "correctIndex": 2,
+    "explanation": "Verify behavior before real subscribers enter."
+  },
+  {
+    "id": "10-10",
+    "question": "When should automation transition into personal communication?",
+    "choices": [
+      "When someone needs individualized advice, assistance or a personal conversation",
+      "Never",
+      "Only after every email is opened",
+      "Only after an expensive purchase"
+    ],
+    "correctIndex": 0,
+    "explanation": "Human interaction is essential for personalized assistance."
+  }
+]

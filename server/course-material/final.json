@@ -1,0 +1,302 @@
+[
+  {
+    "id": "final-01",
+    "question": "A marketer lists a resort’s room count. Which revision best communicates a customer benefit?",
+    "choices": [
+      "The resort has 300 rooms.",
+      "Spacious villas give families room to relax together.",
+      "The resort opened in 2005.",
+      "The property has a reservation portal."
+    ],
+    "correctIndex": 1,
+    "explanation": "Benefits connect product features to the customer’s needs."
+  },
+  {
+    "id": "final-02",
+    "question": "Which activity best demonstrates marketing rather than closing a sale?",
+    "choices": [
+      "Taking a customer’s payment",
+      "Confirming a paid booking",
+      "Publishing a guide to help families compare vacation options",
+      "Processing a cancellation"
+    ],
+    "correctIndex": 2,
+    "explanation": "Marketing attracts attention and communicates value before a purchase decision."
+  },
+  {
+    "id": "final-03",
+    "question": "Two agents sell the same product. What best differentiates one sustainably?",
+    "choices": [
+      "A clear personal brand, useful expertise and reliable service",
+      "A larger unsupported savings promise",
+      "Changing company affiliation frequently",
+      "Using more enrollment links"
+    ],
+    "correctIndex": 0,
+    "explanation": "Brand and credibility distinguish the marketer beyond the shared product."
+  },
+  {
+    "id": "final-04",
+    "question": "You want to review a resort you have not visited. What should you do?",
+    "choices": [
+      "Claim firsthand experience",
+      "Use fabricated testimonials",
+      "Avoid all research",
+      "Use credible sources and disclose that you have not visited"
+    ],
+    "correctIndex": 3,
+    "explanation": "Authority is built through accurate, transparent information."
+  },
+  {
+    "id": "final-05",
+    "question": "A cruise video attracts attention with a common booking mistake. What should follow in an AER campaign?",
+    "choices": [
+      "Immediate payment request",
+      "Useful education, followed by a suitable recommendation",
+      "A promise every viewer will save money",
+      "An unrelated recruitment offer"
+    ],
+    "correctIndex": 1,
+    "explanation": "AER means Attention, Education, Recommendation."
+  },
+  {
+    "id": "final-06",
+    "question": "A prospect’s needs do not fit your travel membership. What is the appropriate recommendation?",
+    "choices": [
+      "The most profitable plan",
+      "The same plan anyway",
+      "Explain limitations and suggest a suitable alternative if possible",
+      "Conceal recurring costs"
+    ],
+    "correctIndex": 2,
+    "explanation": "The recommendation should fit the prospect, not the commission."
+  },
+  {
+    "id": "final-07",
+    "question": "Which short-form video structure is taught in the course?",
+    "choices": [
+      "Hook, context, value, call to action",
+      "Logo, price, payment, referral",
+      "Offer, urgency, guarantee, purchase",
+      "Hashtag, music, slogan, price"
+    ],
+    "correctIndex": 0,
+    "explanation": "The four-part formula earns attention, explains context, delivers value and guides the next step."
+  },
+  {
+    "id": "final-08",
+    "question": "Your family-resort reaction video generates interest. What is the best next step?",
+    "choices": [
+      "Mock the traveler",
+      "Send viewers to an unrelated recruiting page",
+      "Republish unlicensed footage without context",
+      "Offer relevant guidance and link to an appropriate family-travel resource"
+    ],
+    "correctIndex": 3,
+    "explanation": "Professional reactions add useful insight and direct interested viewers to a relevant destination."
+  },
+  {
+    "id": "final-09",
+    "question": "An AI-generated script promises guaranteed savings you cannot verify. What should you do?",
+    "choices": [
+      "Publish it immediately",
+      "Remove or revise the claim, fact-check and personalize",
+      "Increase the claimed savings",
+      "Use the claim only in paid ads"
+    ],
+    "correctIndex": 1,
+    "explanation": "The marketer remains responsible for accurate claims and human review."
+  },
+  {
+    "id": "final-10",
+    "question": "Which workflow uses AI and Mr. Prompterson responsibly?",
+    "choices": [
+      "Auto-publish every generated script",
+      "Invent travel experiences and read them on camera",
+      "Plan a topic, draft a script, verify it, personalize it and record",
+      "Skip review because the teleprompter displays the text"
+    ],
+    "correctIndex": 2,
+    "explanation": "Tools support production; they do not replace judgment or factual review."
+  },
+  {
+    "id": "final-11",
+    "question": "A video about family villas links to a business opportunity page. What should change first?",
+    "choices": [
+      "Send viewers to a family-vacation funnel aligned with the video",
+      "Change only the font",
+      "Increase ad spend",
+      "Remove every call to action"
+    ],
+    "correctIndex": 0,
+    "explanation": "Message-to-destination relevance makes the customer journey coherent."
+  },
+  {
+    "id": "final-12",
+    "question": "Before promoting a new TPX funnel, which check is most important?",
+    "choices": [
+      "Count template photos",
+      "Change the color palette again",
+      "Buy advertising",
+      "Test public links, mobile usability, the quiz and lead capture"
+    ],
+    "correctIndex": 3,
+    "explanation": "Preflight testing verifies the intended journey."
+  },
+  {
+    "id": "final-13",
+    "question": "A quiz recommends a recurring membership but the participant says the fee is unaffordable. What should happen?",
+    "choices": [
+      "Ignore the answer",
+      "Consider the constraint and offer a suitable alternative",
+      "Recommend a more expensive membership",
+      "Hide the price"
+    ],
+    "correctIndex": 1,
+    "explanation": "Budget and suitability matter more than a raw quiz score."
+  },
+  {
+    "id": "final-14",
+    "question": "A quiz has 400 starts and 280 completions. What is its completion rate?",
+    "choices": [
+      "28%",
+      "40%",
+      "70%",
+      "80%"
+    ],
+    "correctIndex": 2,
+    "explanation": "280 ÷ 400 × 100 = 70%."
+  },
+  {
+    "id": "final-15",
+    "question": "A lead requests help with a family vacation but declines marketing emails. What is appropriate?",
+    "choices": [
+      "Respond to the specific request through the permitted channel without enrolling them in promotional emails",
+      "Enroll them because they supplied an email",
+      "Ignore their request entirely",
+      "Send them unrelated promotions"
+    ],
+    "correctIndex": 0,
+    "explanation": "Contact permission and marketing consent are distinct."
+  },
+  {
+    "id": "final-16",
+    "question": "A lead has no immediate plans and is just exploring. What is the best follow-up?",
+    "choices": [
+      "Demand immediate enrollment",
+      "Send daily sales messages regardless of preferences",
+      "Delete the lead solely because they are not ready",
+      "Offer relevant education and respect their timing and permission"
+    ],
+    "correctIndex": 3,
+    "explanation": "Follow-up should reflect readiness, relevance and consent."
+  },
+  {
+    "id": "final-17",
+    "question": "A campaign costs $300 and produces 120 leads. What is its cost per lead?",
+    "choices": [
+      "$0.40",
+      "$2.50",
+      "$25.00",
+      "$36.00"
+    ],
+    "correctIndex": 1,
+    "explanation": "$300 ÷ 120 = $2.50."
+  },
+  {
+    "id": "final-18",
+    "question": "You receive many quiz starts but few completions. Which improvement should you investigate first?",
+    "choices": [
+      "Increase prices",
+      "Switch to every social platform",
+      "Reduce unnecessary quiz friction and test usability",
+      "Stop measuring results"
+    ],
+    "correctIndex": 2,
+    "explanation": "Diagnose the stage where prospects stop progressing."
+  },
+  {
+    "id": "final-19",
+    "question": "A consenting lead is saved in TPX, but Kit temporarily fails. What should happen?",
+    "choices": [
+      "Preserve the lead and retry appropriately after checking eligibility",
+      "Delete the lead",
+      "Create a new customer automatically",
+      "Send repeated duplicate emails"
+    ],
+    "correctIndex": 0,
+    "explanation": "TPX lead storage is independent of provider synchronization."
+  },
+  {
+    "id": "final-20",
+    "question": "What is the appropriate automation for an unsubscribed contact?",
+    "choices": [
+      "Add them to a new sequence",
+      "Reimport them as a new lead",
+      "Continue sending until they buy",
+      "Honor suppression and do not automatically reactivate them"
+    ],
+    "correctIndex": 3,
+    "explanation": "Unsubscribe and suppression preferences must be respected."
+  },
+  {
+    "id": "final-21",
+    "question": "During the first 30 days of a Flight Plan, which activity has priority?",
+    "choices": [
+      "Expand to every platform",
+      "Establish audience, brand, functioning funnel and initial content routine",
+      "Increase spending regardless of results",
+      "Prepare only the next course"
+    ],
+    "correctIndex": 1,
+    "explanation": "Takeoff establishes the foundation and begins consistent execution."
+  },
+  {
+    "id": "final-22",
+    "question": "At Day 90, what should you do with your actual results?",
+    "choices": [
+      "Ignore costs if views are high",
+      "Repeat every activity unchanged",
+      "Review acquisition, costs, customer quality and plan the next cycle",
+      "Stop communicating with customers"
+    ],
+    "correctIndex": 2,
+    "explanation": "Destination & Expansion focuses on effective processes and informed next steps."
+  },
+  {
+    "id": "final-23",
+    "question": "Coconut Escape attracts 800 unique players; 160 explore the featured offer. What is the offer interaction rate?",
+    "choices": [
+      "20%",
+      "16%",
+      "50%",
+      "80%"
+    ],
+    "correctIndex": 0,
+    "explanation": "160 ÷ 800 × 100 = 20%; this is engagement, not sales."
+  },
+  {
+    "id": "final-24",
+    "question": "A travel certificate has activation fees and restrictions. What must the promotion do?",
+    "choices": [
+      "Call it completely free",
+      "Reveal fees only after entry",
+      "Guarantee availability",
+      "Disclose material costs and terms and verify provider and promotion rules before launch"
+    ],
+    "correctIndex": 3,
+    "explanation": "Responsible incentives require accurate disclosures and verified rules."
+  },
+  {
+    "id": "final-25",
+    "question": "A marketer wants a repeatable customer acquisition system. Which plan best combines the entire course?",
+    "choices": [
+      "Post random offers and send unsolicited follow-ups",
+      "Attract a defined audience, educate, use a relevant funnel and consent-based automation, follow up personally, measure and improve",
+      "Build a game and judge success solely by scores",
+      "Purchase more software before deciding whom to serve"
+    ],
+    "correctIndex": 1,
+    "explanation": "The TPX approach combines AER, relevance, responsible lead capture, automation, personal relationships and continuous improvement."
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "11-01",
+    "question": "What should you establish before beginning your 90-day campaign?",
+    "choices": [
+      "Five social accounts",
+      "A defined audience and measurable primary objective",
+      "The most expensive advertising package",
+      "A fully automated business"
+    ],
+    "correctIndex": 1,
+    "explanation": "Audience and objective provide direction."
+  },
+  {
+    "id": "11-02",
+    "question": "What is the primary purpose of the first 30 days?",
+    "choices": [
+      "Expand into every channel",
+      "Purchase more software",
+      "Guarantee profitability",
+      "Establish the marketing foundation and enter the marketplace"
+    ],
+    "correctIndex": 3,
+    "explanation": "Takeoff establishes infrastructure and initial opportunities."
+  },
+  {
+    "id": "11-03",
+    "question": "Which activity belongs to Cruising Altitude?",
+    "choices": [
+      "Improve existing campaigns using performance information",
+      "Abandon the system weekly",
+      "Stop communicating",
+      "Change audience daily"
+    ],
+    "correctIndex": 0,
+    "explanation": "Days 31–60 emphasize consistency and evidence-based improvement."
+  },
+  {
+    "id": "11-04",
+    "question": "What should you prioritize during Days 61–90?",
+    "choices": [
+      "Remove customer records",
+      "Stop measuring",
+      "Develop repeatable processes, evaluate profitability and prepare expansion",
+      "Increase all ad expenses immediately"
+    ],
+    "correctIndex": 2,
+    "explanation": "Repeat effective activities and plan the next cycle."
+  },
+  {
+    "id": "11-05",
+    "question": "Why is constantly changing strategy potentially harmful?",
+    "choices": [
+      "Every strategy always succeeds",
+      "It makes meaningful performance information difficult to collect",
+      "Customers never change preferences",
+      "Strategies should never be adjusted"
+    ],
+    "correctIndex": 1,
+    "explanation": "Consistent execution provides data for improvement."
+  },
+  {
+    "id": "11-06",
+    "question": "A marketer has five hours each week. Best approach?",
+    "choices": [
+      "Spend it all on a logo",
+      "Stop until more time is available",
+      "Record videos and ignore customers",
+      "Allocate time to content, follow-up, system maintenance and review"
+    ],
+    "correctIndex": 3,
+    "explanation": "A sustainable schedule balances acquisition and relationships."
+  },
+  {
+    "id": "11-07",
+    "question": "150 leads at an assumed 10% conversion: estimated customers?",
+    "choices": [
+      "15",
+      "150",
+      "50",
+      "10"
+    ],
+    "correctIndex": 0,
+    "explanation": "150 × 10% = 15; a planning assumption."
+  },
+  {
+    "id": "11-08",
+    "question": "What should be done before promoting a new site or quiz?",
+    "choices": [
+      "Increase prices",
+      "Disable lead capture",
+      "Test links, mobile usability and lead capture",
+      "Email everyone"
+    ],
+    "correctIndex": 2,
+    "explanation": "Verify the intended customer journey."
+  },
+  {
+    "id": "11-09",
+    "question": "Many leads but few customers: what should you do?",
+    "choices": [
+      "Double ad spend",
+      "Investigate lead quality, follow-up and suitability",
+      "Delete analytics",
+      "Assume every lead buys"
+    ],
+    "correctIndex": 1,
+    "explanation": "Investigate why prospects are not converting."
+  },
+  {
+    "id": "11-10",
+    "question": "What happens after the initial Flight Plan?",
+    "choices": [
+      "Stop marketing",
+      "Assume growth without effort",
+      "Repeat everything regardless of results",
+      "Review results and establish the next objectives"
+    ],
+    "correctIndex": 3,
+    "explanation": "Growth is an ongoing improvement cycle."
+  }
+]
