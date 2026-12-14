@@ -1,3 +1,4 @@
+import {arcadeSlotsUsed} from './arcade-quota.js';
 import {answerPairs} from './answer-rows.js';
 import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';

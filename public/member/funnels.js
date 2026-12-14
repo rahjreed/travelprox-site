@@ -13,6 +13,7 @@ const message=error=>problems[error.message]||error.message;
 export async function funnelLibrary(){
  document.title='My Funnels | Travel Pro X';const main=document.querySelector('main'),header=main.querySelector('header');main.replaceChildren(header);main.classList.add('funnel-library');
  const hero=el('section',undefined,main);hero.className='hero';el('div','YOUR MARKETING DESTINATIONS',hero).className='eyebrow';el('h1','My Funnels',hero);el('p','One address. Independent destinations. Your primary website stays at the root.',hero);
+ link('Arcade Campaign Studio','/dashboard/studio/arcade/',hero);
  const body=el('section',undefined,main);body.className='panel';const status=el('p','Loading your funnels…',body);status.role='status';
  let library,busy=false;
  let domains;
@@ -36,6 +37,7 @@ export async function funnelLibrary(){
   const visible=library.items.filter(item=>!(item.emptyPrimary&&item.revision===0&&item.status==='draft'));
   if(!visible.length){el('h2','Create Your First Funnel',body);el('p','Start with your primary website and connected quiz. Nothing is published until you choose to publish it.',body);link('Create Your First Funnel','/dashboard/business/website/',body);return;}
   el('p',library.published+' / '+library.limit+' publishing slots · '+library.items.length+' / '+library.draftLimit+' saved funnels',body);
+  if(library.arcadePublished)el('p',library.websitePublished+' website funnels + '+library.arcadePublished+' arcade campaigns share this allowance. Manage game publications in Arcade Campaign Studio.',body);
   el('p','Drafts use no publishing slots. Publishing includes the website, quiz, results and calls to action together.',body);
   if(library.limit>0){link('Manage standalone quizzes','/dashboard/business/funnels/',body);el('span',' · ',body);}
   link('Domains & your TPX address','/dashboard/business/domains/',body);

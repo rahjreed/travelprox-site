@@ -19,8 +19,9 @@ export function observePublicStore(db,metrics){
 
 export function publicObservation(req,status,data,elapsed,metrics){
   let input=req.body;
-  if(typeof input==='string'&&Buffer.byteLength(input)<=16000){try{input=JSON.parse(input);}catch{input=null;}}
-  const action=req.method==='GET'?'read':['view','submit','initialize','close'].includes(input?.action)?input.action:'invalid';
+  if(typeof input==='string'&&Buffer.byteLength(input)<=(req.query?.resource==='arcade'?260000:16000)){try{input=JSON.parse(input);}catch{input=null;}}
+  const arcade=req.query?.resource==='arcade';
+  const action=arcade&&['start','finish','nickname','offer','share','lead'].includes(input?.operation)?'arcade-'+input.operation:req.method==='GET'?'read':['view','submit','initialize','close'].includes(input?.action)?input.action:'invalid';
   const error=typeof data?.error==='string'&&/^[a-z-]{1,80}$/.test(data.error)?data.error:null;
   if(req.query?.workload==='rc4')return {event:'tpx.public-visitor-load',fixture:true,action,status,error,durationMs:Math.max(0,Math.round(elapsed)),...metrics,...(data?.probe?{user:data.probe.user,round:data.probe.round}:{})};
   return {event:'tpx.public-write',fixture:req.query?.workload==='rc3',action,status,error,durationMs:Math.max(0,Math.round(elapsed)),...metrics};

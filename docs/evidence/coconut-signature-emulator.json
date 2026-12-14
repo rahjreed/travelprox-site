@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-14T19:46:46.946Z",
+  "scope": "local Firebase Auth and Standard Firestore emulators; original-engine replay; no hosted services",
+  "twoVerifiedSyntheticIdentities": true,
+  "serverVerifiedScore": 250,
+  "replayTicks": 3366,
+  "concurrentDuplicateLeadExactlyOnce": true,
+  "otherTenantBoardAndLeadsEmpty": true,
+  "externalRequests": 0,
+  "passed": true
+}

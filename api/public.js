@@ -1,3 +1,4 @@
+import {trustedPreviewOrigin} from '../server/admin.js';
 import {waitUntil} from '@vercel/functions';
 import {kitConfigured,syncKitPublication} from '../server/kit.js';
 import {createMarketingCoalescer} from '../server/public-coalesce.js';
@@ -27,6 +28,19 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     if(req.query.workload!=='rc3')throw new HttpError(404,'not-found');
     authorizePublicWorkload(req);
     return publicWorkload(await req.connect(),req,limitAttempts,now());
+  }
+  if(req.query?.resource==='arcade'){
+    if(!['preview.travelprox.com',process.env.VERCEL_URL,'127.0.0.1','localhost'].includes((req.headers?.host||'').split(':')[0]))throw new HttpError(404,'not-found');
+    const {arcadePublic,arcadeWrite,arcadeManifest}=await import('../server/arcade.js');
+    const db=await req.connect();
+    if(req.method==='GET'){
+      const publication=await arcadePublic(db,req.query.campaign,req.query.period||'week',now());
+      return req.query.manifest==='1'?arcadeManifest(req.query.campaign,req.query.hub==='1'):publication;
+    }
+    if(!trustedPreviewOrigin(req.headers?.origin))throw new HttpError(403,'arcade-origin-denied');
+    const input=body(req,['operation','campaign','requestId','visitorId','traveler','runId','token','ticks','inputs','score','level','nickname','name','email','interest','contactConsent','marketingConsent','revision'],260000);
+    const network=publicClientNetwork(req);limitAttempts(input.operation==='lead'?'submit':'view',network,now());
+    return arcadeWrite(db,input,{network,now:now()});
   }
   let budget,input;
   if(req.method==='POST'&&req.query?.resource!=='blog'){

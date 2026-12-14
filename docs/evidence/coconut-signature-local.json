@@ -1,0 +1,65 @@
+{
+  "at": "2026-12-14T19:52:49.868Z",
+  "baseline": "9536b43faafafc6cd1e537e73553fd194f9968b1",
+  "branch": "codex/coconut-signature-v1",
+  "packageSha256": "edc940cb2cd5119e42b729333ff079bc6a896a8ffc81832bd13d7fbdb1396ff6",
+  "suppliedCssSha256": "21c8196eb06a1cbcb6987e69966bc1bec9e7b4c6850c201621ac2b07d90914df",
+  "protectedGitNormalizedSha256": {
+    "engine.js": "a0b9b91b8484ae035a06d462b7431c4921ad63b4590cc16151ee95a3c453a4ff",
+    "maze.js": "a96ec41f635c9411983e26129448f99ff460791540658ed976617c9121984456",
+    "gamepad.js": "1a3e4d9f35ab7854c0d517fc9d870451cd3870fcfb3ea4c761fc4ac37db9078c",
+    "audio.js": "bb9ff5c7125feb5ebc784ece35bdf0c8c2a05960db093c7f54eb33af38bad7c3",
+    "game.js": "ca09ba25eb679d6ee5754faa286ec1d5d3572e3d3a1010bc37d1388a423069d7"
+  },
+  "regression": {
+    "command": "npm test",
+    "tests": 572,
+    "passed": 572,
+    "failed": 0,
+    "skipped": 0,
+    "notes": "A run concurrent with the build hit the existing public-visitors.test.js paced-arrival clock assertion. Standard npm test rerun alone passed all 572; no RC5 fixture, thresholds or timing harness were changed.",
+    "verifiedAt": "2026-12-14T20:07:05.037Z"
+  },
+  "build": {
+    "command": "npm run build",
+    "passed": true,
+    "existingLargePromptersonChunkWarning": true
+  },
+  "browser": {
+    "scope": "Cua Chromium browser, actual application and local Auth/Standard Firestore emulator handlers; no hosted writes",
+    "landingWidths": [
+      320,
+      390,
+      768,
+      1440
+    ],
+    "studioWidths": [
+      320,
+      390,
+      768,
+      1440
+    ],
+    "horizontalOverflow": false,
+    "originalTouchPadAndKeyboard": true,
+    "pauseResume": true,
+    "actualBrowserGameOverScore": 120,
+    "serverReplayConfirmed": true,
+    "verifiedNicknameAccepted": true,
+    "explicitInquiryConsentSaved": true,
+    "marketingDefaultUnchecked": true,
+    "replayMountedOriginalCabinet": true,
+    "privateSavePublishAndModeration": true,
+    "canonicalHubGameNavigation": true,
+    "nativeShareCompletion": "pending physical device; native share dispatch not completed in automated browser",
+    "physicalDeviceAcceptance": "pending",
+    "finalBrowserGameOverScore": 160,
+    "finalServerReplayConfirmed": true,
+    "pngDownloadVerified": true,
+    "copyLinkVerified": true,
+    "pngPath": "coconut-signature-score-example.png"
+  },
+  "cloudSubscriberWrites": 0,
+  "productionChanges": false,
+  "R2G2Changes": false,
+  "mergeApproved": false
+}
