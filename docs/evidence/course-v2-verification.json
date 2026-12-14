@@ -12,10 +12,10 @@
     "finalQuestions": 25
   },
   "tests": {
-    "passed": 556,
+    "passed": 557,
     "failed": 0,
     "skipped": 0,
-    "courseTests": 13,
+    "courseTests": 14,
     "finalSuiteConfirmed": true,
     "finalCommand": "npm test",
     "additionalVisitorRegressionTests": 2,
@@ -46,7 +46,9 @@
       "thresholdsUnchanged": true,
       "fix": "Hold starts at actual final arrival, with failure-safe arrival barrier; course parsing lazy-loaded for course requests only.",
       "subsequentStandardFullRunPassed": 556
-    }
+    },
+    "blankProfileNameCannotIssueGenericCertificate": true,
+    "subsequentProfileCorrectionCanResumeIssuance": true
   },
   "build": {
     "passed": true,

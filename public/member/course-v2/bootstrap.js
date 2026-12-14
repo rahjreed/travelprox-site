@@ -2,7 +2,7 @@ import {ready,request,logout} from '../client.js';
 import {mountCourse} from './course.js';
 import {createCourseAdapter} from './adapter.js';
 const root=document.getElementById('tpx-course'),status=document.getElementById('course-save-status');
-const messages={'course-save-conflict':'This draft changed in another tab. Reload before saving.','course-attempt-replaced':'Another tab started a new attempt. Reload this assessment.','course-final-locked':'Pass all twelve chapter assessments first.','course-use-fictional-examples':'Use fictional examples without email addresses or phone numbers.','course-answers-required':'Answer every question before submitting.','course-version-changed':'The course version changed. Reload this page.'};
+const messages={'course-profile-name-required':'Set your display name in Account, then submit again to issue your personalized certificate.','course-save-conflict':'This draft changed in another tab. Reload before saving.','course-attempt-replaced':'Another tab started a new attempt. Reload this assessment.','course-final-locked':'Pass all twelve chapter assessments first.','course-use-fictional-examples':'Use fictional examples without email addresses or phone numbers.','course-answers-required':'Answer every question before submitting.','course-version-changed':'The course version changed. Reload this page.'};
 const call=async(...args)=>{try{return await request(...args);}catch(error){throw Error(messages[error.message]||error.message);}};
 try{
  await ready;

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-14T16:53:49.395Z",
+  "at": "2026-12-14T16:57:49.003Z",
   "publicFileCount": 237,
   "forbiddenDemoAndInstructorPathsAbsent": true,
   "staticAnswerKeysAbsent": true,
@@ -7,7 +7,7 @@
   "legacyCourseAndNavigationPreserved": true,
   "sourceSha256": {
     "api/member.js": "c166521230d817097a54b46eae3ed63cf34bd2f2f605dd7da8123466791aab56",
-    "server/course.js": "ef3548f1a2c3a0c1c59e90d8107099be0c2bbb81dfa95736e2ef40a9d140b7bd",
+    "server/course.js": "ef95ea20afa4dcc0f27b1ad54d5a6ec5aa75bbd3dab4a1d95552e49c2c96da08",
     "server/course-key.js": "accba50d337877f13e5518dc16eb315b06c8c3e47cabee3eb2c7d2a67afc260b",
     "public/member/course-v2/adapter.js": "0268664e942a54e82a588c93e7453f246da51eee82c05cdf0ba24c84657d8a18",
     "public/member/course-v2/course.js": "48f02d13084d3a7e8d8290845c77cce46116ac25ec751736a373ef5dcad1627b",

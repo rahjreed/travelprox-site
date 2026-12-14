@@ -61,3 +61,7 @@ test('educational calculators handle zero/invalid cohorts without infinity or li
 test('browser integration preserves real authentication and excludes demo fallback, raw instructor material and local authority',async()=>{
  const files=await Promise.all(['public/member/course-v2/bootstrap.js','public/member/course-v2/adapter.js','public/member/course-v2/course.js'].map(f=>readFile(f,'utf8')));assert.ok(files[0].includes('await ready'));assert.ok(files[0].includes('demo:false'));assert.ok(!files.join('').includes('demo-answers'));assert.ok(!files.join('').includes('localStorage'));assert.ok(!files.join('').includes('examKeys'));assert.ok(files[2].includes('exam.result||null'));
 });
+
+test('certificate issuance requires a saved learner name and can resume after profile correction',async()=>{
+ const f=await integrationFixture();for(const c of chapters)await submit(f,c.id,10);f.db.docs.get('users/'+f.uid).name='';const exam=await start(f,'final',true),input={operation:'submit',sectionId:'final',attemptId:exam.attemptId,answers:answers('final',20)};await assert.rejects(action(f,input),/course-profile-name-required/);assert.equal((await courseState(f.db,f.uid,version)).certificate,null);f.db.docs.get('users/'+f.uid).name='Saved Learner Name';await action(f,input);assert.equal((await courseState(f.db,f.uid,version)).certificate.name,'Saved Learner Name');
+});

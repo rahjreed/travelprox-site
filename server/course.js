@@ -60,6 +60,7 @@ export async function courseAction(db,uid,input){
   const questions=examKeys[id],score=questions.reduce((sum,q)=>sum+(input.answers[q.id]===q.correctIndex?1:0),0),passed=score>=(id==='final'?20:8);
   const result={score,passed,feedback:questions.map(({id,correctIndex,explanation})=>({id,correctIndex,explanation}))},at=new Date().toISOString();
   s.best[id]=Math.max(s.best[id]||0,score);if(passed)s.passed[id]=true;
+  if(id==='final'&&passed&&!s.certificate&&!ctx.profile.name?.trim())throw new HttpError(409,'course-profile-name-required');
   if(id==='final'&&passed&&!s.certificate)s.certificate={name:ctx.profile.name?.trim()||'TPX Learner',date:at.slice(0,10),id:'TPX-'+randomUUID().toUpperCase(),version:COURSE_VERSION,issuedAt:at};
   tx.set(path,{...attempt,answers:input.answers,submitted:true,revision:attempt.revision+1,fingerprint:fingerprint(input.answers),result,submittedAt:at});tx.set(ctx.course,s);return result;
  });
