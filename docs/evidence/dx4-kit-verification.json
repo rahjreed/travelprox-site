@@ -1,14 +1,14 @@
 {
-  "at": "2026-12-14T14:10:19.934Z",
+  "at": "2026-12-14T14:18:35.049Z",
   "baseline": "fd4eb3dbdb6171bd5681fbe22ece038adbeff282",
   "branch": "codex/dx4-kit-integration",
   "regression": {
-    "tests": 540,
-    "passed": 540,
+    "tests": 541,
+    "passed": 541,
     "failures": 0,
     "skipped": 0
   },
-  "targetedKitTests": 18,
+  "targetedKitTests": 19,
   "build": {
     "passed": true,
     "existingWarning": "recorder chunk exceeds 500 kB"
@@ -40,6 +40,7 @@
     "minimumButtonHeight": 44,
     "selectedQuizConsentAndTagSaved": true,
     "disconnectStatusVerified": true,
+    "accountEntryOutsidePaidGate": true,
     "lightSelectText": "rgb(23, 38, 62)",
     "lightSelectBackground": "rgb(249, 250, 252)",
     "physicalDevicesVerified": false,
