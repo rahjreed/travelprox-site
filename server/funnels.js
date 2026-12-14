@@ -1,3 +1,4 @@
+import {arcadeSlotsUsed} from './arcade-quota.js';
 import {randomUUID,createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 import {memberContext,validateWebsite,validateQuizzes} from './member.js';
@@ -64,11 +65,11 @@ export async function readFunnels(db,uid,id){
  return db.runTransaction(async tx=>{
   const ctx=await context(tx,uid),manifest=await tx.get(ctx.path+'/publishing/current');
   if(!manifest){const legacy=await tx.get(ctx.path+'/state/website');return {migrationRequired:true,legacyPreviewAvailable:!!legacy?.data,items:[],limit:ctx.entitlements.funnels,draftLimit};}
-  const active=effectiveFunnelIds(manifest,ctx.entitlements),rows=await tx.list(ctx.path+'/funnels',{limit:draftLimit+1});
+  const active=effectiveFunnelIds(manifest,ctx.entitlements),arcadePublished=Math.min(await arcadeSlotsUsed(tx,ctx),Math.max(0,ctx.entitlements.funnels-active.length)),rows=await tx.list(ctx.path+'/funnels',{limit:draftLimit+1});
   if(rows.length>draftLimit)throw new HttpError(409,'funnel-migration-review-required');
   const items=rows.map(({id,data})=>{if(data.ownerUid!==uid||data.workspaceId!==ctx.workspaceId)throw new HttpError(409,'funnel-owner-mismatch');return {...data,id,active:active.includes(id),paused:manifest.publishedIds.includes(id)&&!active.includes(id),...publicIds(ctx,id)};});
   const selected=id?await owned(tx,ctx,id):null,draft=selected?await tx.get(base(ctx,id)+'/content/draft'):null;
-  return {migrationRequired:false,items,selected,draft,limit:ctx.entitlements.funnels,draftLimit,published:active.length,manifestRevision:manifest.revision};
+  return {migrationRequired:false,items,selected,draft,limit:ctx.entitlements.funnels,draftLimit,published:active.length+arcadePublished,websitePublished:active.length,arcadePublished,manifestRevision:manifest.revision};
  });
 }
 
@@ -119,7 +120,7 @@ export async function funnelAction(db,uid,input){
    if(input.outgoingId===input.id||publishedIds.includes(input.id)||!active.includes(input.outgoingId))throw new HttpError(409,'invalid-funnel-swap');outgoing=await owned(tx,ctx,input.outgoingId);revision(outgoing.revision,input.outgoingRevision);
    publishedIds=publishedIds.map(id=>id===input.outgoingId?input.id:id);
   }else if(!publishedIds.includes(input.id)){
-   const arcadeSlots=await tx.get(ctx.path+'/state/arcadeSlots');if(publishedIds.length+(arcadeSlots?.ids?.length||0)>=ctx.entitlements.funnels)throw new HttpError(409,'funnel-publishing-limit');publishedIds.push(input.id);
+   const arcadeCount=await arcadeSlotsUsed(tx,ctx);if(publishedIds.length+arcadeCount>=ctx.entitlements.funnels)throw new HttpError(409,'funnel-publishing-limit');publishedIds.push(input.id);
   }
   const current=await tx.get(base(ctx,input.id)+'/publications/current'),rewards=await rewardState(tx,ctx.path),ids=publicIds(ctx,input.id);
   award(rewards,'sitePublished',stamp);if(data.quiz)award(rewards,'quizPublished',stamp);
