@@ -51,5 +51,75 @@
   "hostedLoadTesting": false,
   "productionChanges": false,
   "courseAndTransferDeferred": true,
-  "existingLaunchGatesPreserved": true
+  "existingLaunchGatesPreserved": true,
+  "mergeCommit": "34d145228d1fb81f2677d15e6a12c724f77439a2",
+  "mergeParents": [
+    "fd4eb3dbdb6171bd5681fbe22ece038adbeff282",
+    "c16de61ede7dacefdda97ab16c7cd69c19824ba5"
+  ],
+  "remoteShaVerified": true,
+  "deployment": {
+    "id": "dpl_7xeLa5AWvv2og9wpVfKTZUNf8rf1",
+    "state": "READY",
+    "commit": "34d145228d1fb81f2677d15e6a12c724f77439a2",
+    "url": "https://travelprox-ljmp2ji5m-roger-reeds-projects.vercel.app",
+    "branch": "preview/multi-tenant-foundation",
+    "target": null,
+    "stablePreviewAlias": "preview.travelprox.com",
+    "aliasDeploymentMatched": true
+  },
+  "smoke": {
+    "at": "2026-12-14T14:36:05.395Z",
+    "commit": "34d145228d1fb81f2677d15e6a12c724f77439a2",
+    "deploymentId": "dpl_7xeLa5AWvv2og9wpVfKTZUNf8rf1",
+    "origin": "https://preview.travelprox.com",
+    "target": "Preview only",
+    "scope": "seven sequential read-only functional smoke requests; no workload or authenticated mutation",
+    "checks": [
+      {
+        "path": "/member/kit.js",
+        "status": 200,
+        "sha256": "582ac439dc8d374c47ea270672f437b8b828277d6994e5ce606101d222ae2444",
+        "committedSourceMatched": true
+      },
+      {
+        "path": "/member/kit.css",
+        "status": 200,
+        "sha256": "14f4bd503d65d15d88cd23909f2f99b23cd26ffcd9d8ac222b57d090e379424b",
+        "committedSourceMatched": true
+      },
+      {
+        "path": "/member/profile.js",
+        "status": 200,
+        "sha256": "e6f1193dbd7f2756841051f737f3ea70b50d9c3ef9df1c9aeabe4db5b82d58e9",
+        "committedSourceMatched": true
+      },
+      {
+        "path": "/dashboard/business/leads/",
+        "status": 200,
+        "sha256": "cfddb93ef3a875497b4892a919affeb83752616a59c7bd42abac486ccbdecc1d",
+        "committedSourceMatched": false
+      },
+      {
+        "path": "/api/kit",
+        "status": 401,
+        "sha256": "152e877579cb1d630efe5e0bccdb2777c0f7d422aa3bb2c722edb9c86d462fad",
+        "committedSourceMatched": false
+      },
+      {
+        "path": "/api/public?ntts=1",
+        "status": 404,
+        "sha256": "b6ca486b77c8d4d7a5db52594514b4ee50a327cf1ca4db024d6c7ffc5d8eccd7",
+        "committedSourceMatched": false
+      },
+      {
+        "path": "/api/public?resource=offers",
+        "status": 200,
+        "sha256": "90b840fca1aab21b0f177a02b704894babf4240bdd84731fee0d2bd685874251",
+        "committedSourceMatched": false
+      }
+    ],
+    "kitEnabled": false,
+    "configurationChanged": false
+  }
 }
