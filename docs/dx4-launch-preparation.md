@@ -47,3 +47,12 @@ Real sandbox annual/First Class + Arcade enrollment and custom Private Jet fundi
 5. **Owner setup and production boundary:** review this branch, authorize integration, then complete [owner/release setup](dx4-owner-release-setup.md). A production launch is not a mechanical merge: existing API/runtime guards and datastore/identity/billing bindings remain Preview/dev-specific. A separately authorized production boundary, live account/Price/webhook configuration, tax decision, domain/TLS scope and explicit release approval are required before commercial activation. No production configuration was changed.
 
 Course expansion remains deferred until the complete approved curriculum is ready; Transfer remains deferred until requirements are confirmed. Existing Crash Course/checks/XP/progress, Coconut Escape, security rules, existing roles, billing settings, DNS, original RC5 evidence and unrelated RC1 WIP are preserved. Supplemental improvements are broader reporting and the existing recorder bundle warning, not additional development phases.
+
+
+## Verified review deployment
+
+Implementation commit **`c564cc340b0313fc1855482039bd0292ff4dae22`** was pushed and verified on `origin/codex/dx4-launch-preparation`. Exact-commit Vercel deployment **`dpl_3To2FSoBYjnkJGAaeG49mSpaSuRL`** reported **READY**, matching repository/branch/SHA with a null production target. [DX4 Preview](https://travelprox-lze461xso-roger-reeds-projects.vercel.app) · [deployment smoke evidence](evidence/dx4-preview-verification.json).
+
+Six sequential read-only checks confirmed editor HTML and matching module hash, 401 for anonymous editorial access, unchanged legacy founding offers, disabled NTTS binding, and 200 for one existing approved subscriber’s public site through the new read-only Firestore snapshot path. The public response is recorded by content hash rather than copied into evidence. This verifies functional provider reads, not hosted throughput. No hosted subscriber, role, billing, offer, alert or DNS mutation occurred.
+
+The closing checkpoint changes documentation/evidence only; its final remote SHA and exact Preview readiness are checked at completion. DX4 implementation is ready for owner review. Integration, remaining owner actions and the documented commercial release gates remain open; this is not launch approval.

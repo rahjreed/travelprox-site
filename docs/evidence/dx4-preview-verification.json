@@ -1,0 +1,70 @@
+{
+  "repository": "rahjreed/travelprox-site",
+  "branch": "codex/dx4-launch-preparation",
+  "implementationCommit": "c564cc340b0313fc1855482039bd0292ff4dae22",
+  "remoteShaVerified": true,
+  "deployment": {
+    "id": "dpl_3To2FSoBYjnkJGAaeG49mSpaSuRL",
+    "commit": "c564cc340b0313fc1855482039bd0292ff4dae22",
+    "state": "READY",
+    "target": null,
+    "url": "https://travelprox-lze461xso-roger-reeds-projects.vercel.app"
+  },
+  "regression": {
+    "passed": 522,
+    "failed": 0,
+    "skipped": 0
+  },
+  "productionBuild": "passed",
+  "localCapacity": "passed Standard-edition emulators with original targets; hosted capacity unverified",
+  "localRecoveryAndEditorial": "passed actual Auth/Firestore emulators",
+  "emailAdapter": "mock verified; no external delivery",
+  "integrationOrProductionReleaseAuthorized": false,
+  "ownerSetupActivated": false,
+  "physicalDevices": "pending",
+  "smoke": {
+    "checkedAt": "2026-12-14T05:59:32.851Z",
+    "commit": "c564cc340b0313fc1855482039bd0292ff4dae22",
+    "deploymentId": "dpl_3To2FSoBYjnkJGAaeG49mSpaSuRL",
+    "origin": "https://travelprox-lze461xso-roger-reeds-projects.vercel.app",
+    "scope": "Six sequential read-only deployment smoke requests; no identity, credentials, subscriber writes, notifications, billing or load",
+    "checks": [
+      {
+        "path": "/blog-editor/",
+        "status": 200,
+        "requestId": "cle1::7cbgn-1797227968184-50eee26beeea",
+        "title": "Blog Editor | Travel Pro X"
+      },
+      {
+        "path": "/blog-editor/workspace.js",
+        "status": 200,
+        "requestId": "cle1::kqmk8-1797227968840-278e2e6cb374",
+        "normalizedSha256": "ba950b3780263492a1259845bd57fafdce121b7bec173759ca64b704284851e6"
+      },
+      {
+        "path": "/api/admin?action=editor&operation=session",
+        "status": 401,
+        "requestId": "cle1::iad1::d7h55-1797227969041-f6b518a05f29"
+      },
+      {
+        "path": "/api/public?resource=offers",
+        "status": 200,
+        "requestId": "cle1::iad1::86krh-1797227969880-6c8e235cfb31",
+        "legacyFoundingMonthlyOffersRetained": true
+      },
+      {
+        "path": "/api/public?ntts=1",
+        "status": 404,
+        "requestId": "cle1::iad1::kqmk8-1797227970911-05fe82a99f20"
+      },
+      {
+        "path": "/api/public?id=<approved-existing-public-site>",
+        "status": 200,
+        "requestId": "cle1::iad1::d8njf-1797227971364-d0f23c060991",
+        "kind": "site",
+        "readOnlySnapshotWithRealFirestore": true,
+        "contentSha256": "3189ddba54f8c745bb25f03cf5652affb68d370b90f830c598c5776c1883f0e1"
+      }
+    ]
+  }
+}
