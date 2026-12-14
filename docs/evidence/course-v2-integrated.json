@@ -62,5 +62,121 @@
   "hostedLoadTesting": false,
   "productionChanges": false,
   "existingLaunchGatesPreserved": true,
-  "transferDeferred": true
+  "transferDeferred": true,
+  "mergeCommit": "a7112c6a9ab9b8d28635085ca50ad69fec9bee37",
+  "mergeParents": [
+    "1b4a2a1e075f02ce951af5afbb898ab012072c78",
+    "e4a7b93b3c6dc9e9fa5d548381559c015c0a5fe6"
+  ],
+  "remoteShaVerified": true,
+  "deployment": {
+    "id": "dpl_Ag8faCsAeQ7fix4ptLU92uFGuT89",
+    "state": "READY",
+    "sha": "a7112c6a9ab9b8d28635085ca50ad69fec9bee37",
+    "target": null,
+    "url": "https://travelprox-75lyxeupp-roger-reeds-projects.vercel.app",
+    "stableAlias": "preview.travelprox.com",
+    "aliasDeploymentMatched": true
+  },
+  "smoke": {
+    "at": "2026-12-14T17:33:13.955Z",
+    "sha": "a7112c6a9ab9b8d28635085ca50ad69fec9bee37",
+    "deploymentId": "dpl_Ag8faCsAeQ7fix4ptLU92uFGuT89",
+    "origin": "https://preview.travelprox.com",
+    "scope": "Sequential read-only functional Preview checks, no hosted load or subscriber writes",
+    "checks": [
+      {
+        "path": "/member/course-v2/course.js",
+        "status": 200,
+        "committedSourceMatched": true,
+        "sha256": "99554ffb033d02d9f8f6ced4baa01f3f4311ac24b7b6267a0bcd0d8179a36733"
+      },
+      {
+        "path": "/member/course-v2/adapter.js",
+        "status": 200,
+        "committedSourceMatched": true,
+        "sha256": "0268664e942a54e82a588c93e7453f246da51eee82c05cdf0ba24c84657d8a18"
+      },
+      {
+        "path": "/member/course-v2/bootstrap.js",
+        "status": 200,
+        "committedSourceMatched": true,
+        "sha256": "37ecb111eb77c26958008b972474d2faff5bfbcbdb3cb8c04a861ac9cb5394f7"
+      },
+      {
+        "path": "/member/course-v2/course-content.js",
+        "status": 200,
+        "committedSourceMatched": true,
+        "sha256": "56104d753ac47ed298828f4d65d56125456ae86ead2b885824b95c00eb3dd5f1"
+      },
+      {
+        "path": "/member/course-v2/exercises.js",
+        "status": 200,
+        "committedSourceMatched": true,
+        "sha256": "eb6f06795847ec03318fc17d118dabf581d6445fd40a4d5ad3f249392b46411c"
+      },
+      {
+        "path": "/member/course-v2/course.css",
+        "status": 200,
+        "committedSourceMatched": true,
+        "sha256": "86f917e5b834c21115f09737768a89c581ea64d47f2d939769ee464b8257b1bc"
+      },
+      {
+        "path": "/member/course-v2/integration.css",
+        "status": 200,
+        "committedSourceMatched": true,
+        "sha256": "d218508902e0faba4338b85db9b9f9a568e06ecda50d5395bf55b7506f59a422"
+      },
+      {
+        "path": "/dashboard/studio/academy/course/",
+        "status": 200,
+        "sha256": "5f29ac544a539c3d3d3f8c23cdfb4fec5eef7cd8f31028b69b8f00704b529658"
+      },
+      {
+        "path": "/dashboard/studio/academy/",
+        "status": 200,
+        "sha256": "17bcf633c34929c6787409ab083340f694851c4dd7d7920a1fe1bd548d62b129"
+      },
+      {
+        "path": "/api/member?action=course&version=tpx-no-crash-2026-12-v1",
+        "status": 401,
+        "sha256": "152e877579cb1d630efe5e0bccdb2777c0f7d422aa3bb2c722edb9c86d462fad"
+      },
+      {
+        "path": "/member/course-v2/demo-answers.js",
+        "status": 404,
+        "sha256": "4351a7695487110b0db8c23d00f5bc727827bd8eab1a92972ed7cae3abefd9a4"
+      },
+      {
+        "path": "/server/course-key.js",
+        "status": 404,
+        "sha256": "45030009840ea349c2bce0683fd09b17450a0c6e74e99712de5f001154a2012e"
+      },
+      {
+        "path": "/api/kit",
+        "status": 401,
+        "sha256": "152e877579cb1d630efe5e0bccdb2777c0f7d422aa3bb2c722edb9c86d462fad"
+      },
+      {
+        "path": "/api/admin?action=editor&operation=session",
+        "status": 401,
+        "sha256": "152e877579cb1d630efe5e0bccdb2777c0f7d422aa3bb2c722edb9c86d462fad"
+      },
+      {
+        "path": "/api/public?ntts=1",
+        "status": 404,
+        "sha256": "b6ca486b77c8d4d7a5db52594514b4ee50a327cf1ca4db024d6c7ffc5d8eccd7"
+      },
+      {
+        "path": "/api/public?resource=offers",
+        "status": 200,
+        "sha256": "90b840fca1aab21b0f177a02b704894babf4240bdd84731fee0d2bd685874251"
+      },
+      {
+        "path": "/coconut-escape/game.js",
+        "status": 200,
+        "sha256": "ca09ba25eb679d6ee5754faa286ec1d5d3572e3d3a1010bc37d1388a423069d7"
+      }
+    ]
+  }
 }
