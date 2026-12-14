@@ -8,6 +8,7 @@ export const ROLES = ['Manager','Supervisor','Executive','Director'];
 const CORNERS = [{x:23,y:-2},{x:-1,y:-2},{x:23,y:24},{x:-1,y:24}];
 const WAVES = Object.freeze([12,10,12,10,12,10,12,10].map(s=>s*HZ));
 const RATES = Object.freeze({player:.8,powered:.9,boss:.336,scared:.224,tunnel:.1792,scaredTunnel:.1792});
+export const bossSpeedMultiplier = level => 1 + Math.min(6, Math.max(0, Math.floor((level-1)/10))) * .05;
 const POWER_TICKS = 10 * HZ;
 export const POWER_WARNING_TICKS = 3 * HZ;
 export const FRUITS=Object.freeze([
@@ -193,7 +194,7 @@ export class Game {
       b.state='exiting';
     }
     const tunnel=b.y===TUNNEL && (b.x<5||b.x>COLS-6);
-    let rate=this.rates.boss;
+    let rate=this.rates.boss*bossSpeedMultiplier(this.level);
     if(b.state==='returning') rate=1.65;
     else if(tunnel) rate=b.scared?this.rates.scaredTunnel:this.rates.tunnel;
     else if(b.scared) rate=this.rates.scared;
