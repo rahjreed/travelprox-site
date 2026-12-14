@@ -1,0 +1,148 @@
+{
+  "dateLocal": "2026-12-13",
+  "timezone": "America/Indianapolis",
+  "status": "DX3 implementation and authorized Preview integration closed",
+  "repository": "rahjreed/travelprox-site",
+  "branch": "preview/multi-tenant-foundation",
+  "previousPreviewCommit": "ce8c537fe11c3be74362f132b86dac97f66c275c",
+  "includedDx3Commit": "8dcd40aa55c7b8338f433ba89cacd2b3ca7b2fb5",
+  "mergeCommit": "6786ba54e7bf26bbe57b9ac0fb32ac4025fbefa6",
+  "remoteShaVerified": true,
+  "mergeParents": [
+    "ce8c537fe11c3be74362f132b86dac97f66c275c",
+    "8dcd40aa55c7b8338f433ba89cacd2b3ca7b2fb5"
+  ],
+  "deployment": {
+    "id": "dpl_2F97vtESKKD3r9oU5mJ8VeiiLT8c",
+    "url": "https://travelprox-g09afyttr-roger-reeds-projects.vercel.app",
+    "state": "READY",
+    "commit": "6786ba54e7bf26bbe57b9ac0fb32ac4025fbefa6",
+    "target": null,
+    "previewAlias": "preview.travelprox.com",
+    "aliasDeploymentMatched": true
+  },
+  "regression": {
+    "command": "npm test",
+    "passed": 509,
+    "failed": 0,
+    "skipped": 0
+  },
+  "build": {
+    "command": "npm run build",
+    "status": "passed",
+    "existingWarning": "Mr. Prompterson chunk exceeds 500 kB"
+  },
+  "preservation": {
+    "baseline": "ce8c537fe11c3be74362f132b86dac97f66c275c",
+    "unchangedGitScopes": [
+      "docs/launch-readiness-rc5.md",
+      "docs/evidence/rc5*",
+      "firebase.json",
+      "firestore.rules",
+      "server/gcp-preview.js",
+      "public/dashboard-preview/studio/academy",
+      "prompterson/src"
+    ],
+    "sourceRuntimeMatchesVerifiedDx3": true,
+    "subscriberMutationRequests": 0,
+    "hostedFirebaseConfigurationWrites": 0,
+    "stripeMutations": 0,
+    "permissionsChanged": false,
+    "billingSettingsChanged": false,
+    "productionChanged": false,
+    "hostedLoadTesting": false,
+    "unfinishedRc1AndPrivateJetWipIsolated": true
+  },
+  "ownerSetup": "docs/dx3-owner-setup.md",
+  "deferred": [
+    "Approved 12-section course material incomplete; preserve existing course/checks/XP/progress",
+    "Transfer business requirements unconfirmed"
+  ],
+  "remainingOwnerActions": [
+    "Review and explicitly bind/select/activate sandbox membership offers",
+    "Designate an unused verified NTTS account, redeem private assignment, explicitly enable Preview collection",
+    "Configure an independent custom paid sandbox Private Jet contract and verify funding; approved team invitations and provider-backed acceptance"
+  ],
+  "existingLaunchGates": "RC5 capacity and schema/edition compatibility; hosted capacity unverified/test suspended; physical devices, quota/alerts, recovery rehearsal, separately approved production release",
+  "smoke": {
+    "checkedAt": "2026-12-14T00:00:43.533Z",
+    "origin": "https://preview.travelprox.com",
+    "commit": "6786ba54e7bf26bbe57b9ac0fb32ac4025fbefa6",
+    "method": "Five sequential read-only smoke requests, no authorization/cookies, no writes or workload",
+    "checks": [
+      {
+        "path": "/",
+        "status": 200,
+        "requestId": "cle1:cle1:cle1::j2q76-1797206439986-9a88d3674412",
+        "scriptAssets": [
+          "/assets/main-Bt27om2o.js"
+        ],
+        "title": "Travel Pro X | Independent Travel Marketing Technology"
+      },
+      {
+        "path": "/ntts-preview/",
+        "status": 200,
+        "requestId": "cle1::27qsw-1797206440958-99f49079e925",
+        "scriptAssets": [
+          "/assets/ntts-C-HXmQrz.js"
+        ],
+        "title": "No Time to Share — TPX Preview"
+      },
+      {
+        "path": "/super-admin/command.js",
+        "status": 200,
+        "requestId": "cle1::p4cr2-1797206441255-bc1ee7a1ae74",
+        "normalizedSha256": "9f1600982ab712015613b0a223b4f107f23352f93006d7ae07dc2d59dfd04f9b"
+      },
+      {
+        "path": "/api/public?resource=offers",
+        "status": 200,
+        "requestId": "cle1::iad1::sh786-1797206441370-5b0e8199b3ea",
+        "data": {
+          "interval": "month",
+          "availableIntervals": [
+            "month"
+          ],
+          "plans": [
+            {
+              "id": "launch",
+              "label": "Launch",
+              "amount": 700,
+              "interval": "month",
+              "cohort": "founding"
+            },
+            {
+              "id": "economy",
+              "label": "Economy",
+              "amount": 1900,
+              "interval": "month",
+              "cohort": "founding"
+            },
+            {
+              "id": "business",
+              "label": "Business Class",
+              "amount": 3900,
+              "interval": "month",
+              "cohort": "founding"
+            },
+            {
+              "id": "first",
+              "label": "First Class",
+              "amount": 5900,
+              "interval": "month",
+              "cohort": "founding"
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/public?ntts=1",
+        "status": 404,
+        "requestId": "cle1::iad1::gnk8j-1797206442566-6f87a183a2e5",
+        "data": {
+          "error": "ntts-preview-not-enabled"
+        }
+      }
+    ]
+  }
+}
