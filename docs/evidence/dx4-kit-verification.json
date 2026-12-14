@@ -1,0 +1,77 @@
+{
+  "at": "2026-12-14T14:18:35.049Z",
+  "baseline": "fd4eb3dbdb6171bd5681fbe22ece038adbeff282",
+  "branch": "codex/dx4-kit-integration",
+  "regression": {
+    "tests": 541,
+    "passed": 541,
+    "failures": 0,
+    "skipped": 0
+  },
+  "targetedKitTests": 19,
+  "build": {
+    "passed": true,
+    "existingWarning": "recorder chunk exceeds 500 kB"
+  },
+  "browser": {
+    "fixture": "built Lead Studio HTML/CSS and actual Kit control module, synthetic injected data only",
+    "viewports": [
+      {
+        "theme": "dark",
+        "width": 1280,
+        "documentWidth": 1265
+      },
+      {
+        "theme": "dark",
+        "width": 390,
+        "documentWidth": 375
+      },
+      {
+        "theme": "dark",
+        "width": 320,
+        "documentWidth": 305
+      },
+      {
+        "theme": "light",
+        "width": 390,
+        "documentWidth": 375
+      }
+    ],
+    "minimumButtonHeight": 44,
+    "selectedQuizConsentAndTagSaved": true,
+    "disconnectStatusVerified": true,
+    "accountEntryOutsidePaidGate": true,
+    "lightSelectText": "rgb(23, 38, 62)",
+    "lightSelectBackground": "rgb(249, 250, 252)",
+    "physicalDevicesVerified": false,
+    "consoleNote": "Browser listener/message-channel diagnostics observed; no claim of a clean browser-wide console."
+  },
+  "provider": {
+    "realKitRequests": 0,
+    "contactsTransferred": 0,
+    "emailsSent": 0,
+    "actualOAuthVerified": false,
+    "actualRefreshOrRevocationVerified": false,
+    "configurationChanged": false,
+    "blocker": "Preview review-branch metadata has no Kit OAuth client/encryption/enable variables; approved disposable Kit account/recipient and actual provider consent are not established."
+  },
+  "preserved": {
+    "stablePreviewBaseline": true,
+    "rc5EvidenceAndLaunchGates": true,
+    "nttsRepositoryCommit": "fefe11b9578cb70b32a49b53bd83e624d04bd0a9",
+    "nttsOptInSha256": "362c5c80ba3a78ded7e1a703f44856e2b9ddcc3e4b2efa3e46ba1dd5da9d25e0",
+    "liveNttsForm": "9404800",
+    "existingSubscriberData": true,
+    "production": true,
+    "courseAndTransferDeferrals": true
+  },
+  "hostedLoadTesting": false,
+  "sourceSha256": {
+    "server/kit.js": "1f410a37369abcd1f22f74507aa8ae72d6c4dea99e3c108c3f282457495ff615",
+    "server/kit-provider.js": "241c255b90dae982f4aa200fe68be246a30948819eb20b6e2f50ed84f2deb357",
+    "server/kit-queue.js": "429a28f550ad75c14cb1a1970f571f505ef84d7bf6eee6e6564f66c9db17a7ff",
+    "server/public-marketing.js": "a235fdcfa220ba556c0af48feddcede6bc983ed0615035ebb5f22b1d235f0e4e",
+    "api/kit.js": "00632c9b7ac1aba47274d4703b09764e432473d79d11176ee276f767c1e6d780",
+    "api/public.js": "e46d6a18ae424504361606514ecae775b49b7725a050e0d397f5ee38b7600074"
+  }
+}

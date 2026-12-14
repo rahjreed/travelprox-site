@@ -38,6 +38,10 @@ Before authorizing launch, record the exact reviewed SHA, production owner, acco
 | Monitoring | Verify actual email delivery, independent outage coverage, quota warnings and an escalation path to Roger. The last observed approximate 2K reads/72 writes over 24 hours includes console use and establishes no headroom. |
 | Acceptance | Complete physical devices and owner-authorized new annual/First Class + Arcade/Private Jet sandbox acceptance after explicit configuration. Existing LR3B/RC1 evidence is reused; no live test payment is required or authorized here. |
 
+## Kit completion setup
+
+The dedicated DX4 Kit review branch supplies tenant-owned OAuth and consent-aware lead synchronization. The owner has now authorized merging the completed Kit code into stable Preview. Kit remains disabled; merging does not authorize OAuth configuration, enablement, real contact transfer or provider acceptance. Before activation, complete the branch-scoped OAuth app/credential, provider eligibility and disposable-account acceptance steps in [Kit owner setup](kit-integration.md#owner-setup-and-provider-acceptance-still-required). The Lead Studio panel reports setup pending until configured; CSV and lead capture remain independent. Real Kit OAuth/transfer, suppression, refresh and revocation acceptance are pending. Preserve the existing NTTS form/audience. No production credential, DNS, real account assignment, external notification or commercial launch is authorized by these instructions.
+
 ## Incident response / rollback
 
 Roger records environment, exact SHA, time and sanitized request/provider IDs, pauses campaign growth, and preserves evidence. Check provider status/logs, quota, receipts and publication IDs before attempting recovery. Never create another charge/trial, delete a reservation or overwrite a subscriber grant merely to clear an error.

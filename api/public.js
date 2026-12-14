@@ -1,3 +1,5 @@
+import {waitUntil} from '@vercel/functions';
+import {kitConfigured,syncKitPublication} from '../server/kit.js';
 import {createMarketingCoalescer} from '../server/public-coalesce.js';
 import {readSnapshot} from '../server/firestore.js';
 import {publicOffers} from '../server/offer-runtime.js';
@@ -53,7 +55,9 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     return readPublication(db,req.query?.id);
   }
   const visitor=req.headers?.authorization?await identity(req):null;
-  return coalesce(JSON.stringify([scoped.scopeKey||'platform',visitor?.uid||null]),input,()=>recordMarketing(db,input,visitor,budget));
+  const result=await coalesce(JSON.stringify([scoped.scopeKey||'platform',visitor?.uid||null]),input,()=>recordMarketing(db,input,visitor,budget));
+  if(input.action==='submit'&&kitConfigured())waitUntil(syncKitPublication(db,input.id).catch(()=>console.warn('TPX Kit sync deferred')));
+  return result;
  });
  return async (req,res)=>{
    for(const [key,value] of Object.entries(customerCacheHeaders))res.setHeader(key,value);

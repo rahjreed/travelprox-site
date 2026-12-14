@@ -1,5 +1,7 @@
 import {request} from './client.js';
 import {leadCsv} from './lead-export.js';
+import {mountKit} from './kit.js';
+const kitStyle=document.createElement('link');kitStyle.rel='stylesheet';kitStyle.href='/member/kit.css';document.head.append(kitStyle);
 const $=id=>document.getElementById(id);let rows=[],next='',generation=0;
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const funnelFilter=el('select');funnelFilter.ariaLabel='Filter leads by funnel';const all=el('option','All funnels and legacy leads');all.value='';funnelFilter.append(all);const funnelIndex=await request('/api/member?action=funnels');for(const f of funnelIndex.items){const option=el('option',f.name);option.value=f.id;funnelFilter.append(option);}$('search').before(funnelFilter);
@@ -58,3 +60,5 @@ for(const id of['search','type','filter'])$(id).oninput=render;
 $('export').onclick=()=>{const data=leadCsv(rows);const url=URL.createObjectURL(new Blob([data],{type:'text/csv'})),link=el('a');link.href=url;link.download='travelprox-consented-leads.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 funnelFilter.onchange=()=>load({reset:true});
 await load();
+document.querySelectorAll('p').forEach(p=>{if(p.textContent.includes('No provider is connected here.'))p.textContent='Optional email marketing connections are managed below. CSV export preserves each lead’s separate marketing consent.';});
+await mountKit();

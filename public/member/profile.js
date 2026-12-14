@@ -1,4 +1,6 @@
 import {request,ready,logout} from './client.js';
+import {mountKit} from './kit.js';
+let kitControls=null;
 import {renderAccount} from './account-view.js';
 import {createNativeBilling} from './native-billing.js';
 import {showUpgrade} from './upgrade.js';
@@ -33,11 +35,16 @@ async function loadAccount(operation,attempt=0){
     }
     displayedOperation=operation??displayedOperation;
     const native=billing.nativeAvailable?createNativeBilling({main,billing,call:request,refresh:loadAccount}):null;
+    kitControls?.dispose();kitControls=null;
     renderAccount(main,{account,billing,native,refreshBilling:loadAccount,billingOperation:displayedOperation,saveProfile:fields=>request('/api/member',{action:'profile',...fields}),openPortal:async purpose=>{
       const result=await request('/api/billing',{action:'portal',purpose}),url=new URL(result.url);
       if(result.mode!=='test'||url.protocol!=='https:'||url.hostname!=='billing.stripe.com'||url.username||url.password)throw Error('Secure billing could not be opened.');
       location.assign(url.href);
     },logout});
+    // Connection teardown must remain reachable after Economy access expires.
+    const kitArea=document.createElement('section'),kitButton=document.createElement('button');
+    kitArea.className='panel';kitButton.type='button';kitButton.textContent='Manage Kit connection';kitArea.append(kitButton);main.append(kitArea);
+    kitButton.onclick=async()=>{kitButton.disabled=true;const control=await mountKit({container:kitArea,send:request});if(!kitArea.isConnected)control.dispose();else kitControls=control;};
     if(billing.verified&&billing.upgradePending){
       try{const result=await request('/api/billing',{action:'claim-upgrade'});showUpgrade(result.upgrade);}catch{/* The receipt remains available on the next refresh. */}
     }

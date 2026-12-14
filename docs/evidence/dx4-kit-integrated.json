@@ -1,0 +1,55 @@
+{
+  "at": "2026-12-14T14:31:07.793Z",
+  "repository": "rahjreed/travelprox-site",
+  "destinationBranch": "preview/multi-tenant-foundation",
+  "baseline": "fd4eb3dbdb6171bd5681fbe22ece038adbeff282",
+  "review": "c16de61ede7dacefdda97ab16c7cd69c19824ba5",
+  "regression": {
+    "tests": 541,
+    "passed": 541,
+    "failures": 0,
+    "skipped": 0
+  },
+  "productionBuild": {
+    "passed": true,
+    "existingWarning": "recorder chunk exceeds 500 kB"
+  },
+  "applicationMatchesApprovedReview": true,
+  "protectedPathsUnchanged": [
+    "firestore.rules",
+    "server/identity.js",
+    "server/accounts.js",
+    "server/billing*",
+    "server/ntts*",
+    "docs/evidence/rc5*",
+    "docs/launch-readiness-rc5.md",
+    "public/dashboard-preview/academy",
+    "public/ntts-preview"
+  ],
+  "kit": {
+    "enabled": false,
+    "configurationChanged": false,
+    "reason": "Read-only Vercel project environment metadata inspection returned zero TPX_KIT variables across 39 visible environment entries, including general and branch-scoped Preview configuration.",
+    "requiredVariablesAbsent": [
+      "TPX_KIT_CONNECT_ENABLED",
+      "TPX_KIT_CLIENT_ID",
+      "TPX_KIT_CLIENT_SECRET",
+      "TPX_KIT_TOKEN_KEY"
+    ],
+    "metadataInspectedAt": "2026-12-14T14:28:54.558Z",
+    "realProviderAcceptance": "pending owner-authorized OAuth setup and disposable Kit account/recipient",
+    "realKitRequests": 0,
+    "contactsTransferred": 0
+  },
+  "reusedEvidence": [
+    "dx4-kit-verification.json",
+    "dx4-kit-emulator.json"
+  ],
+  "noRepeatedProviderOrCapacityCycles": true,
+  "externalEmailsSent": 0,
+  "liveBilling": false,
+  "hostedLoadTesting": false,
+  "productionChanges": false,
+  "courseAndTransferDeferred": true,
+  "existingLaunchGatesPreserved": true
+}

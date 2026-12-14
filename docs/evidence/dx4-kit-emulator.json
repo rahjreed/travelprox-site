@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-14T14:06:34.780Z",
+  "scope": "local Standard Firestore emulator and mocked Kit only",
+  "realKitRequests": 0,
+  "hostedRequests": 0,
+  "sourceSha256": {
+    "server/kit.js": "1f410a37369abcd1f22f74507aa8ae72d6c4dea99e3c108c3f282457495ff615",
+    "server/kit-provider.js": "241c255b90dae982f4aa200fe68be246a30948819eb20b6e2f50ed84f2deb357",
+    "server/kit-queue.js": "429a28f550ad75c14cb1a1970f571f505ef84d7bf6eee6e6564f66c9db17a7ff",
+    "server/public-marketing.js": "a235fdcfa220ba556c0af48feddcede6bc983ed0615035ebb5f22b1d235f0e4e",
+    "api/kit.js": "00632c9b7ac1aba47274d4703b09764e432473d79d11176ee276f767c1e6d780",
+    "api/public.js": "e46d6a18ae424504361606514ecae775b49b7725a050e0d397f5ee38b7600074"
+  },
+  "duplicateSubmissions": 4,
+  "durableJobs": 1,
+  "providerCreates": 1,
+  "mockedProviderWrites": 1,
+  "concurrentWorkerLease": true,
+  "otherTenantRecordsPreserved": 5,
+  "otherTenantChecksum": "6441b4900ac0d2bfdfd07fd67868b5685855498ba88c5b91b4cf61d1565c0290",
+  "browserCredentialAndJobReadsDenied": true,
+  "disconnectPreservesLead": true,
+  "revocationMockVerified": true,
+  "passed": true
+}

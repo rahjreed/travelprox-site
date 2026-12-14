@@ -23,9 +23,9 @@ test('provider-neutral CSV retains quoting and spreadsheet formula protection',(
   assert.ok(csv.includes('"Cruise, ""style"""'));
   assert.equal(leadCsv([]),'name,email,quiz,result,source,marketingConsent,consentAt,createdAt');
 });
-test('email handoff has no Kit connection prerequisite or automatic transfer controls',async()=>{
+test('CSV has no Kit prerequisite and public demo does not mount authenticated Kit controls',async()=>{
   const [client,page]=await Promise.all([readFile('public/member/leads.js','utf8'),readFile('public/dashboard-preview/business/leads/index.html','utf8')]);
-  assert.ok(!client.includes('/api/kit'));assert.ok(!client.includes('tpx-kit-'));
+  assert.ok(client.includes('mountKit'));assert.ok(client.includes('leadCsv(rows)'));
   assert.ok(!page.includes('kit-settings.js'));assert.ok(!page.includes('id="kitSettings"'));
   assert.ok(page.includes('marketingConsent'));assert.ok(page.includes('No provider is connected here.'));
 });
