@@ -2,6 +2,10 @@
 
 Date: December 14, 2026, America/Indianapolis. Repository `rahjreed/travelprox-site`; review branch `codex/dx4-launch-preparation`; integrated baseline `cf533b9e4025c3130128b8fbaeabecbb978fae67`. DX4 is the final consolidated development assignment. This review checkpoint does not authorize production or commercial launch. There is no DX5.
 
+## DX4 Kit completion review
+
+The owner requested an audit of tenant-isolated Kit email marketing after the integrated checkpoint. The baseline contained only an OAuth scaffold and CSV handoff; actual Kit synchronization was omitted. The separate `codex/dx4-kit-integration` review branch completes the application implementation without changing this verified Preview baseline. [Implementation, security, controls, local evidence and pending provider setup](kit-integration.md). The historical DX3 Kit deferral is superseded for this DX4 requirement only. All existing launch blockers, course/Transfer deferrals and production restrictions remain in effect. No real Kit audience or NTTS integration was changed.
+
 ## Completed application work
 
 - **Firestore compatibility:** new lead responses and marketing-event answers use arrays of `{question,answer}` maps. APIs continue returning the original answer pairs for both legacy and new records. Explicit lead edits convert legacy pairs safely; there is no bulk rewrite of hosted data. The existing course/progress model is unchanged. Read-only Firebase Console inspection confirmed development database `(default)` is **Standard / Firestore Native, location `nam5`**. The fix passed actual Standard-edition emulators; no edition upgrade is needed. See [supported data types](https://firebase.google.com/docs/firestore/manage-data/data-types).

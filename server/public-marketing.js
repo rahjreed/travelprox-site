@@ -1,3 +1,4 @@
+import {prepareKitLead} from './kit-queue.js';
 import {storedAnswers} from './answer-rows.js';
 import {effectiveEntitlements} from './accounts.js';
 import {readSnapshot} from './firestore.js';
@@ -68,7 +69,9 @@ export async function recordMarketing(db,input,visitor=null,budget=null) {
       const [receipt,identityReceipt,ledger]=await Promise.all([tx.get(receiptPath),tx.get(path+'/activityReceipts/visitor-'+digest(visitor.uid)),rewardState(tx,path)]);
       if(!receipt&&!identityReceipt&&award(ledger,'lead',now,{repeat:true}))rewards=ledger;
     }
+    const enqueueKit=await prepareKitLead(tx,context,lead,input.eventId);
     reserve?.();
+    enqueueKit();
     if(rewards){tx.set(receiptPath,{at:now,kind:'lead'});tx.set(path+'/activityReceipts/visitor-'+digest(visitor.uid),{at:now,kind:'lead'});tx.set(path+'/state/accomplishments',rewards);}
     if(lead)tx.set(path+'/members/'+asset.ownerUid+'/leads/'+input.eventId,lead,true);
     tx.set(path+'/state/analytics',{data:stats,updatedAt:now});
