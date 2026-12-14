@@ -13,8 +13,8 @@
   },
   "regression": {
     "command": "npm test",
-    "tests": 570,
-    "passed": 570,
+    "tests": 571,
+    "passed": 571,
     "failed": 0,
     "skipped": 0
   },
