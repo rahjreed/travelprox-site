@@ -1,0 +1,200 @@
+{
+  "at": "2026-12-14T20:12:47.560Z",
+  "commit": "3ee52eec78910fc30de55755541df76138192fdd",
+  "origin": "https://travelprox-2pxwph2vs-roger-reeds-projects.vercel.app",
+  "scope": "sequential read-only exact-commit Preview smoke; no subscriber writes or hosted load",
+  "passed": true,
+  "checks": [
+    {
+      "route": "/signature/signature.css",
+      "status": 200,
+      "sha256": "21c8196eb06a1cbcb6987e69966bc1bec9e7b4c6850c201621ac2b07d90914df",
+      "requestId": "cle1::gn7g5-1797279157220-1f1f52066a6e"
+    },
+    {
+      "route": "/signature/app.js",
+      "status": 200,
+      "sha256": "ed7da6977db5454c2620fad34c7f49f170d40f091df1936abfe8430f195bc474",
+      "requestId": "cle1::hm9pq-1797279158039-1ad031c9a7fe"
+    },
+    {
+      "route": "/signature/studio.js",
+      "status": 200,
+      "sha256": "90e6c7542d0af0b6bad2ae128ba766330e2058beb14332be5aea0f5000b9a335",
+      "requestId": "cle1::4rlxw-1797279158362-e59c81703d46"
+    },
+    {
+      "route": "/signature/registry.js",
+      "status": 200,
+      "sha256": "120a7d37cbcd161c2b62db9e2ed4dd4fbe2831004f7fe226b47ac704f3ef3ae9",
+      "requestId": "cle1::qksz8-1797279158631-39edb91e59ca"
+    },
+    {
+      "route": "/signature/runtime/engine.js",
+      "status": 200,
+      "sha256": "a0b9b91b8484ae035a06d462b7431c4921ad63b4590cc16151ee95a3c453a4ff",
+      "requestId": "cle1::p5rpb-1797279158990-70113577acb1"
+    },
+    {
+      "route": "/signature/runtime/maze.js",
+      "status": 200,
+      "sha256": "a96ec41f635c9411983e26129448f99ff460791540658ed976617c9121984456",
+      "requestId": "cle1::blgfr-1797279159235-4a431ed98439"
+    },
+    {
+      "route": "/signature/runtime/gamepad.js",
+      "status": 200,
+      "sha256": "1a3e4d9f35ab7854c0d517fc9d870451cd3870fcfb3ea4c761fc4ac37db9078c",
+      "requestId": "cle1::qksz8-1797279159458-dbc6feac3e36"
+    },
+    {
+      "route": "/signature/runtime/audio.js",
+      "status": 200,
+      "sha256": "bb9ff5c7125feb5ebc784ece35bdf0c8c2a05960db093c7f54eb33af38bad7c3",
+      "requestId": "cle1::vwzv8-1797279159794-5ca8c741c235"
+    },
+    {
+      "route": "/signature/runtime/game.js",
+      "status": 200,
+      "sha256": "ca09ba25eb679d6ee5754faa286ec1d5d3572e3d3a1010bc37d1388a423069d7",
+      "requestId": "cle1::r7snj-1797279160110-0b8c9fd2194a"
+    },
+    {
+      "route": "/signature/runtime/bridge.js",
+      "status": 200,
+      "sha256": "6cf13c8384e45e441aeb9e3acdf82073809f1003fe35715a90ad2092a3020e49",
+      "requestId": "cle1::xdfc8-1797279160347-a00a05a63434"
+    },
+    {
+      "route": "/signature/icons/icon-180.png",
+      "status": 200,
+      "sha256": "c4673b36ab6d62f4c17e103b1b171f790809c0204af55a0f99218f917c5bcf93",
+      "requestId": "cle1::s6jmr-1797279160611-e54990937a29"
+    },
+    {
+      "route": "/dashboard/studio/arcade/",
+      "status": 200,
+      "sha256": "4bb698d8042a32697316d9a608eee2833af5a4ae0c49f9da5a67d0fee2e3a3b0",
+      "requestId": "cle1::2k5g7-1797279160883-c12767671599"
+    },
+    {
+      "route": "/dashboard/studio/",
+      "status": 200,
+      "sha256": "d4650cd1ff3b8fb300b6ecaa8d20e1990430bec1fcce4f1f96a162368bcce52a",
+      "requestId": "cle1::s6jmr-1797279161006-bc4245572786"
+    },
+    {
+      "route": "/dashboard/business/funnels/",
+      "status": 200,
+      "sha256": "1dd09b842da4ce2b97cf63744a39572a4d7582543a3ea89412ce626dbf62cca4",
+      "requestId": "cle1::s6jmr-1797279161123-5588f0e487de"
+    },
+    {
+      "route": "/member/funnels.js",
+      "status": 200,
+      "sha256": "25ed42d2bf611a2095cf9ceec142160b0a8186bc729035a1b2734cbf8441e5fd",
+      "requestId": "cle1::xdfc8-1797279161231-d3b334d42819"
+    },
+    {
+      "route": "/api/member?action=arcade",
+      "status": 401,
+      "sha256": "152e877579cb1d630efe5e0bccdb2777c0f7d422aa3bb2c722edb9c86d462fad",
+      "requestId": "cle1::iad1::d9z5h-1797279161438-785f1b72a304"
+    },
+    {
+      "route": "/api/public?resource=arcade&campaign=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": 404,
+      "sha256": "22b4c184d5ff6cfc84de1fe741a2c9ccc770f60f68aa05cfbb4c82d82b6e9d07",
+      "requestId": "cle1::iad1::kx8p6-1797279162158-b96d8da1c2b2"
+    },
+    {
+      "route": "/arcade/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/",
+      "status": 200,
+      "sha256": "3751c676e00194d2e43c4c67f4db8a5ba69f4490f63a2ed880b98a32a4e155a6",
+      "requestId": "cle1::6p9mm-1797279163405-6c949e6e7351"
+    },
+    {
+      "route": "/arcade/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/coconut-escape/",
+      "status": 200,
+      "sha256": "3751c676e00194d2e43c4c67f4db8a5ba69f4490f63a2ed880b98a32a4e155a6",
+      "requestId": "cle1::dhzdj-1797279163539-2108e2d8a7af"
+    },
+    {
+      "route": "/arcade/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/coconut-escape/runtime/engine.js",
+      "status": 200,
+      "sha256": "a0b9b91b8484ae035a06d462b7431c4921ad63b4590cc16151ee95a3c453a4ff",
+      "requestId": "cle1::hm9pq-1797279163639-ed9bd3cf268e"
+    },
+    {
+      "route": "/arcade/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/coconut-escape/sw.js",
+      "status": 200,
+      "sha256": "f2fb1c3126241c951466a71aba8e212ab70d7f15e43f21f4b4eb9ec0aebac3f3",
+      "requestId": "cle1::gn7g5-1797279163819-be6473968214"
+    },
+    {
+      "route": "/arcade/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/coconut-escape/manifest.webmanifest",
+      "status": 404,
+      "sha256": "22b4c184d5ff6cfc84de1fe741a2c9ccc770f60f68aa05cfbb4c82d82b6e9d07",
+      "requestId": "cle1::iad1::8d66v-1797279163959-753dbb5a5512"
+    },
+    {
+      "route": "/signature/demo-only.js",
+      "status": 404,
+      "sha256": "46994ad2ee5fd2b85ed9b3fd43b62f1a1419dc749d5f0fa83969c8347ea76e4a",
+      "requestId": "cle1::bjfd6-1797279164452-ee7fffd27a3e"
+    },
+    {
+      "route": "/signature/OPEN-ARCADE-DEMO.html",
+      "status": 404,
+      "sha256": "08188d63159a1f45e9db83b49677bb9c0ee8157491442411d5c95c53c8a8c404",
+      "requestId": "cle1:cle1:cle1::t6hmm-1797279164534-179fe01084a3"
+    },
+    {
+      "route": "/api/kit?action=status",
+      "status": 401,
+      "sha256": "152e877579cb1d630efe5e0bccdb2777c0f7d422aa3bb2c722edb9c86d462fad",
+      "requestId": "cle1::iad1::8d66v-1797279164730-5b9fa57c65ec"
+    },
+    {
+      "route": "/api/public?ntts=1",
+      "status": 404,
+      "sha256": "b6ca486b77c8d4d7a5db52594514b4ee50a327cf1ca4db024d6c7ffc5d8eccd7",
+      "requestId": "cle1::iad1::2k5g7-1797279165239-d5a1ccb96b37"
+    },
+    {
+      "route": "/api/member?action=course&version=tpx-no-crash-2026-12-v1",
+      "status": 401,
+      "sha256": "152e877579cb1d630efe5e0bccdb2777c0f7d422aa3bb2c722edb9c86d462fad",
+      "requestId": "cle1::iad1::llg6v-1797279165679-4ed05b8397d6"
+    },
+    {
+      "route": "/dashboard/studio/academy/course/",
+      "status": 200,
+      "sha256": "5f29ac544a539c3d3d3f8c23cdfb4fec5eef7cd8f31028b69b8f00704b529658",
+      "requestId": "cle1::bjfd6-1797279165806-2c9ed4fd3e7d"
+    },
+    {
+      "route": "/coconut-escape/game.js",
+      "status": 200,
+      "sha256": "ca09ba25eb679d6ee5754faa286ec1d5d3572e3d3a1010bc37d1388a423069d7",
+      "requestId": "cle1::nrjtx-1797279165906-57b4a9008291"
+    },
+    {
+      "route": "/api/public?resource=offers",
+      "status": 200,
+      "sha256": "90b840fca1aab21b0f177a02b704894babf4240bdd84731fee0d2bd685874251",
+      "requestId": "cle1::iad1::nrjtx-1797279166106-fa76d4021c49"
+    }
+  ],
+  "repository": "rahjreed/travelprox-site",
+  "branch": "codex/coconut-signature-v1",
+  "remoteShaVerified": true,
+  "deploymentId": "dpl_7GweNrcvwrm55t1vfzQg6svGHVtb",
+  "readyState": "READY",
+  "target": null,
+  "stablePreview": {
+    "sha": "9536b43faafafc6cd1e537e73553fd194f9968b1",
+    "deploymentId": "dpl_GFCkfZHxmxLaP43MvTRWrP919Ga9",
+    "changed": false
+  }
+}
