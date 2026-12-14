@@ -71,6 +71,8 @@ async function buildDigest(directory){
 try{
   evidence.emulators={firebaseCli:'15.39.0',firestoreVersion:'1.22.0',firestoreEdition:JSON.parse(await readFile('firebase.capacity.json','utf8')).emulators.firestore.edition||'standard',auth:'Firebase Auth Emulator',identitySignature:'unsigned emulator tokens; production signature verification not measured'};
   evidence.sourceCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  evidence.sourceWorkingTree=execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim()?'modified DX4 worktree; source hashes below':'clean';
+  evidence.sourceHashes={};for(const file of ['server/firestore.js','server/answer-rows.js','server/public-coalesce.js','server/public-marketing.js','server/member.js','server/public-observation.js','server/domain-routing.js','api/public.js','scripts/capacity/run.mjs','scripts/capacity/adapters.mjs','firebase.capacity.json'])evidence.sourceHashes[file]=createHash('sha256').update(await readFile(file)).digest('hex');
   const dist=resolve('dist');assert.ok((await stat(resolve(dist,'q/index.html'))).isFile());evidence.build=await buildDigest(dist);
   const accounts=[];for(let i=0;i<10;i++)accounts.push(await account(i));
   evidence.setupPhase='ready';
@@ -193,7 +195,7 @@ finally{
   const slow=Object.entries(evidence.latency).filter(([key,row])=>['visitor','burst','creator','lead','duplicate','view'].includes(key)&&row.p95Ms>5000);
   if(slow.length){evidence.passed=false;evidence.failure||='local-capacity-p95-over-5-seconds';process.exitCode=1;}
   evidence.finishedAt=new Date().toISOString();
-  await writeFile('docs/evidence/rc5-local-capacity-2026-12-13.json',JSON.stringify(evidence,null,2)+'\n');
+  await writeFile('docs/evidence/dx4-local-capacity.json',JSON.stringify(evidence,null,2)+'\n');
   networkAbort.abort();if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}globalThis.fetch=nativeFetch;
   console.log(JSON.stringify({passed:evidence.passed||false,failure:evidence.failure,errorRate:evidence.errorRate,visitors:evidence.visitors?.peakActive,creators:evidence.creators?.peakActive,leadWindow:evidence.leadWindow,latency:evidence.latency}));
 }

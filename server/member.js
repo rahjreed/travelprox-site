@@ -1,3 +1,5 @@
+import {answerPairs} from './answer-rows.js';
+import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
 import {effectiveEntitlements,requireWorkspace} from './accounts.js';
 import {validId} from './admin.js';
@@ -32,7 +34,7 @@ export function validateWebsite(value,entitlements) {
   return value.domain?{...value,domain:normalizeCustomDomain(value.domain)}:value;
 }
 export async function readMemberState(db,uid) {
-  return db.runTransaction(async tx=>{
+  return readSnapshot(db,async tx=>{
     const context=await memberContext(tx,uid);
     const [website,quizzes,links,kit,progress]=await Promise.all(['website','quizzes','links','kit','progress'].map(key=>tx.get(context.path+'/state/'+key)));
     const ids=['site',...(quizzes?.data||[]).map(q=>q.id)];
@@ -76,7 +78,7 @@ export async function listLeads(db,uid,after='',funnelId='') {
     const {path}=await memberContext(tx,uid,true);
     await reportingFunnel(tx,path,uid,funnelId);
     const rows=await tx.list(path+'/members/'+uid+'/leads',{limit:51,after});
-    return {leads:rows.slice(0,50).filter(row=>!funnelId||row.data.funnelId===funnelId).map(row=>({...row.data,id:row.id})),next:rows.length>50?rows[49].id:null};
+    return {leads:rows.slice(0,50).filter(row=>!funnelId||row.data.funnelId===funnelId).map(row=>({...row.data,...(row.data.responses?{responses:answerPairs(row.data.responses)}:{}),id:row.id})),next:rows.length>50?rows[49].id:null};
   });
 }
 export async function updateLead(db,uid,input) {
@@ -85,7 +87,7 @@ export async function updateLead(db,uid,input) {
     const {path}=await memberContext(tx,uid,true),target=path+'/members/'+uid+'/leads/'+input.id,current=await tx.get(target);
     if(!current)throw new HttpError(404,'lead-not-found');
     if((current.revision||0)!==input.revision)throw new HttpError(409,'save-conflict');
-    const lead={...current,status:input.status,notes:input.notes,follow:input.follow,revision:input.revision+1,updatedAt:new Date().toISOString()};tx.set(target,lead);return {lead:{...lead,id:input.id}};
+    const lead={...current,...(current.responses?{responses:current.responses.map(row=>Array.isArray(row)?{question:row[0],answer:row[1]}:row)}:{}),status:input.status,notes:input.notes,follow:input.follow,revision:input.revision+1,updatedAt:new Date().toISOString()};tx.set(target,lead);return {lead:{...lead,...(lead.responses?{responses:answerPairs(lead.responses)}:{}),id:input.id}};
   });
 }
 export async function publishAsset(db,uid,{type,quizId,publish}) {
@@ -106,9 +108,9 @@ export async function publishAsset(db,uid,{type,quizId,publish}) {
   });
 }
 export async function marketingAnalytics(db,uid,funnelId='') {
-  return db.runTransaction(async tx=>{const {path}=await memberContext(tx,uid,true);await reportingFunnel(tx,path,uid,funnelId);const stats=await tx.get(funnelId?path+'/funnelStats/'+funnelId:path+'/state/analytics');return (funnelId?stats:stats?.data)||{views:0,submissions:0,leads:0,sources:{}};});
+  return readSnapshot(db,async tx=>{const {path}=await memberContext(tx,uid,true);await reportingFunnel(tx,path,uid,funnelId);const stats=await tx.get(funnelId?path+'/funnelStats/'+funnelId:path+'/state/analytics');return (funnelId?stats:stats?.data)||{views:0,submissions:0,leads:0,sources:{}};});
 }
 export async function listResponses(db,uid,after='',funnelId='') {
   if(after&&!validId(after))throw new HttpError(400,'invalid-cursor');
-  return db.runTransaction(async tx=>{const {path}=await memberContext(tx,uid,true);await reportingFunnel(tx,path,uid,funnelId);const rows=await tx.list(path+'/marketingEvents',{limit:51,after});return {responses:rows.slice(0,50).filter(row=>row.data.type==='submit'&&(!funnelId||row.data.funnelId===funnelId)).map(({id,data})=>({id,quiz:data.quiz,answers:data.answers,result:data.result.result,source:data.source,createdAt:data.createdAt,funnelId:data.funnelId||null,entryPath:data.entryPath||null})),next:rows.length>50?rows[49].id:null};});
+  return db.runTransaction(async tx=>{const {path}=await memberContext(tx,uid,true);await reportingFunnel(tx,path,uid,funnelId);const rows=await tx.list(path+'/marketingEvents',{limit:51,after});return {responses:rows.slice(0,50).filter(row=>row.data.type==='submit'&&(!funnelId||row.data.funnelId===funnelId)).map(({id,data})=>({id,quiz:data.quiz,answers:answerPairs(data.answers),result:data.result.result,source:data.source,createdAt:data.createdAt,funnelId:data.funnelId||null,entryPath:data.entryPath||null})),next:rows.length>50?rows[49].id:null};});
 }

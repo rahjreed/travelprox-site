@@ -35,3 +35,8 @@ test('hosted workload CLIs are suspended before accepting any destination',()=>{
     assert.throws(()=>execFileSync(process.execPath,[script],{stdio:'pipe'}),error=>error.status===1&&error.stderr.toString().includes('Hosted load testing is suspended'));
   }
 });
+
+test('batched emulator reads map both request and response resource names without changing snapshots',async t=>{
+ const keys=['FIRESTORE_EMULATOR_HOST','FIREBASE_AUTH_EMULATOR_HOST','GCLOUD_PROJECT'],previous=keys.map(k=>process.env[k]);t.after(()=>keys.forEach((k,i)=>{if(previous[i]===undefined)delete process.env[k];else process.env[k]=previous[i];}));Object.assign(process.env,{FIRESTORE_EMULATOR_HOST:'127.0.0.1:8087',FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9097',GCLOUD_PROJECT:project});
+ const {db}=emulatorAdapters(async(url,o)=>{const b=JSON.parse(o.body);assert.equal(b.transaction,'snapshot');assert.ok(b.documents.every(n=>n.startsWith('projects/demo-tpx-capacity/')));return Response.json(b.documents.map(name=>name.endsWith('/missing')?{missing:name}:{found:{name,fields:{ok:{booleanValue:true}}}}));});assert.deepEqual(await db.getMany(['test/a','test/missing'],'snapshot'),[{ok:true},null]);
+});

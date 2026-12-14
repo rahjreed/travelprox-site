@@ -1,3 +1,6 @@
+import {preparedSandboxPrices} from './prepared-offers.js';
+import {operationsControl} from './operations.js';
+import {editorialAccess} from './blog-access.js';
 import {organizationAdmin} from './private-jet.js';
 import {nttsQuiz} from './ntts-quiz.js';
 import {configureNttsPreview} from './ntts.js';
@@ -56,9 +59,11 @@ export async function redeemInvitation(db,identity,token){
  });
 }
 export async function ownerCommand(db,identity,input,adapters){
+ if(input.operation==='operations')return operationsControl(db,identity,input.data);
+ if(input.operation==='editorial')return editorialAccess(db,identity,input.data);
  if(input.operation==='overview')return ownerOverview(db,identity.uid,adapters);
  if(input.operation==='organization-read')return organizationAdmin(db,identity.uid,{...input.data,operation:'read'},adapters);
- if(input.operation==='offers')return offerSettings(db,identity.uid);
+ if(input.operation==='offers')return {...await offerSettings(db,identity.uid),preparedPrices:preparedSandboxPrices};
  if(input.operation==='invitations')return db.runTransaction(async tx=>{await requireSuperAdmin(tx,identity.uid);const rows=await tx.list('platformInvitations',{limit:101});return {items:rows.slice(0,100).map(r=>({...r.data,id:r.id})),truncated:rows.length>100};});
  recentOwner(identity);
  if(input.operation==='organization-contract'||input.operation==='organization-verify')return organizationAdmin(db,identity.uid,{...input.data,operation:input.operation==='organization-contract'?'contract':'verify'},adapters);

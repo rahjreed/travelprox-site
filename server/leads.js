@@ -1,3 +1,4 @@
+import {answerPairs} from './answer-rows.js';
 import {randomUUID} from 'node:crypto';
 import {effectiveEntitlements} from './accounts.js';
 import {HttpError} from './http.js';
@@ -13,7 +14,7 @@ export async function privateLead(db, uid, input, write = false) {
     if (!write) {
       const lead = await tx.get(path);
       if (!lead) throw new HttpError(404,'lead-not-found');
-      return {id,...lead};
+      return {id,...lead,...(lead.responses?{responses:answerPairs(lead.responses)}:{})};
     }
     const lead = {ownerUid:uid,name:input.name.trim(),email:input.email.trim(),notes:input.notes || '',createdAt:new Date().toISOString()};
     tx.set(path,lead,true);

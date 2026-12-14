@@ -59,7 +59,7 @@ async function loadDirectory(){
 async function showSection(value){
   section=value;after='';next=null;$('postEditor').hidden=true;$('directory').hidden=value==='grants';$('grantPanel').hidden=value!=='grants';
   document.querySelectorAll('[data-section]').forEach(button=>{if(button.dataset.section===value)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
-  const command=['overview','offers','invitations','ntts','private-jet'].includes(value);$('ownerTools').hidden=!command;
+  const command=['overview','offers','invitations','ntts','private-jet','editorial','operations'].includes(value);$('ownerTools').hidden=!command;
   if(command){$('directory').hidden=true;$('grantPanel').hidden=true;const {renderCommand}=await import('./command.js');await renderCommand($('ownerTools'),value,{api,run,status});return;}
   if(value==='grants'){status('Load a workspace membership to review it.');return;}
   $('directoryTitle').textContent=labels[value];$('newPost').hidden=value!=='posts';await loadDirectory();

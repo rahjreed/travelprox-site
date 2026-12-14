@@ -1,3 +1,4 @@
+import {scheduleOperationalAlert} from '../server/operation-report.js';
 import {loadOfferConfig} from '../server/offer-runtime.js';
 import {organizationWebhook} from '../server/private-jet.js';
 import {endpoint,body,HttpError} from '../server/http.js';
@@ -29,6 +30,7 @@ export const createHandler=({identity=authenticate,connect=database,configuratio
     const stripe=client(config),event=verifiedStripeEvent(await rawRequest(req),req.headers['stripe-signature'],config,stripe);
     const db=await connect();config=await loadOfferConfig(db,config);const organization=await organizationWebhook(db,event,{config,stripe});
     const result=organization||await processStripeEvent(db,event,{config,stripe});
+    if(event.type==='invoice.payment_failed'&&!['ignored','duplicate','protected'].includes(result.outcome))scheduleOperationalAlert({kind:'payment-failure',code:'sandbox-invoice-payment-failed'},async()=>db);
     console.info('TPX sandbox webhook',event.id,result.outcome);return {received:true,...result};
   }
   const user=await identity(req);

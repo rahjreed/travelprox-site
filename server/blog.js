@@ -1,5 +1,6 @@
 import {HttpError} from './http.js';
-import {requireSuperAdmin,audit} from './admin.js';
+import {requireBlogEditor} from './blog-access.js';
+import {audit} from './admin.js';
 
 export const validSlug = value => typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 90 && !['index','admin','api'].includes(value);
 const text = (value,min,max) => typeof value === 'string' && value.trim().length >= min && value.length <= max;
@@ -21,7 +22,7 @@ export async function readBlog(db, slug, after = '') {
 export async function readDraft(db, uid, slug) {
   if (!validSlug(slug)) throw new HttpError(400,'invalid-slug');
   return db.runTransaction(async tx => {
-    await requireSuperAdmin(tx,uid);
+    await requireBlogEditor(tx,uid);
     const post = await tx.get('blogDrafts/' + slug);
     if (!post) throw new HttpError(404,'post-not-found');
     return {post};
@@ -30,7 +31,7 @@ export async function readDraft(db, uid, slug) {
 export async function saveDraft(db,uid,input) {
   if (!validSlug(input.slug) || !text(input.title,3,140) || !text(input.excerpt,10,300) || !text(input.body,20,16000) || !text(input.author,2,100) || !text(input.category,2,60) || !Number.isSafeInteger(input.revision) || input.revision < 0) throw new HttpError(400,'invalid-post');
   return db.runTransaction(async tx => {
-    await requireSuperAdmin(tx,uid);
+    await requireBlogEditor(tx,uid);
     const path = 'blogDrafts/' + input.slug, current = await tx.get(path);
     if ((current?.revision || 0) !== input.revision) throw new HttpError(409,'post-conflict');
     const now = new Date().toISOString();
@@ -43,7 +44,7 @@ export async function saveDraft(db,uid,input) {
 export async function publishDraft(db,uid,{slug,revision,publish}) {
   if (!validSlug(slug) || !Number.isSafeInteger(revision) || typeof publish !== 'boolean') throw new HttpError(400,'invalid-post');
   return db.runTransaction(async tx => {
-    await requireSuperAdmin(tx,uid);
+    await requireBlogEditor(tx,uid);
     const path = 'blogDrafts/' + slug,current = await tx.get(path);
     if (!current) throw new HttpError(404,'post-not-found');
     if (current.revision !== revision) throw new HttpError(409,'post-conflict');

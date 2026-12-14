@@ -7,10 +7,10 @@ import {ensureDomainFresh} from './domain-maintenance.js';
 // before each public operation. No host->tenant cache or browser override.
 export function hostPublicationStore(db,req,{env=process.env}={}){
   const destination=requestDestination(req,env);
-  if(destination.platform)return {db,custom:false};
+  if(destination.platform)return {db,custom:false,scopeKey:destination.hostname};
   const scope=customRoutingScope(env);
   if(!scope)throw new HttpError(404,'publication-unavailable');
-  const scoped={runTransaction:async fn=>{
+  const scoped={runTransaction:async (fn,options)=>{
    if(!await ensureDomainFresh(db,destination.hostname,{env}))throw new HttpError(404,'publication-unavailable');
    return db.runTransaction(async tx=>{
     let route;
@@ -26,7 +26,7 @@ export function hostPublicationStore(db,req,{env=process.env}={}){
       return value;
     }};
     return fn(guarded,route);
-   });
+   },options);
   }};
-  return {db:scoped,custom:true};
+  return {db:scoped,custom:true,scopeKey:destination.hostname};
 }
