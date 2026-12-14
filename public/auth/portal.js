@@ -10,6 +10,7 @@ for(const link of section.querySelectorAll('a[data-carry-plan]')){
  const target=new URL(link.href);
  const refreshLink=()=>{
   const plan=selectedPlan();
+  if(['super-admin','blog-editor'].includes(query.get('next')))target.searchParams.set('next',query.get('next'));
   if(validPlan(plan))target.searchParams.set('plan',plan);
   if(['month','year'].includes(query.get('interval')))target.searchParams.set('interval',query.get('interval'));
   link.href=target.href;
@@ -41,6 +42,7 @@ const email=()=>$('email').value.trim();
 function password(){const p=$('password');if(!p.value)throw {code:'auth/invalid-credential'};return p.value}
 async function done(user){
  const plan=selectedPlan();
+ if(query.get('next')==='blog-editor'){location.assign('/blog-editor/');return;}
  if(query.get('next')==='super-admin'){location.assign('/super-admin/');return;}
  const checkpoint='/auth/account/'+(validPlan(plan)?'?plan='+plan:'')+(['month','year'].includes(query.get('interval'))?(validPlan(plan)?'&':'?')+'interval='+query.get('interval'):'');
  // Returning verified members can skip provisioning/checkpoint UI, but only

@@ -1,0 +1,4 @@
+import {createHash} from 'node:crypto';
+// Concurrent exact retries share only their in-flight operation, never a cached receipt.
+// Cross-instance correctness and conflicting payloads still use the durable transaction.
+export function createMarketingCoalescer(maxPending=256){const pending=new Map();return async(scope,input,fn)=>{const key=JSON.stringify([scope,input.id,input.eventId]),fingerprint=createHash('sha256').update(JSON.stringify(input)).digest('hex'),existing=pending.get(key);if(existing){if(existing.fingerprint===fingerprint)return structuredClone(await existing.promise);try{await existing.promise;}catch{}return fn();}if(pending.size>=maxPending)return fn();const promise=Promise.resolve().then(fn),entry={fingerprint,promise};pending.set(key,entry);try{return await promise;}finally{if(pending.get(key)===entry)pending.delete(key);}};}

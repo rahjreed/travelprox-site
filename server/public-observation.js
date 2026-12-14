@@ -2,7 +2,7 @@
 export function observePublicStore(db,metrics){
   return {
     get:(...args)=>{metrics.reads++;return db.get(...args);},list:(...args)=>{metrics.queries++;return db.list(...args);},
-    runTransaction:fn=>{
+    runTransaction:(fn,options)=>{
       let attempts=0;
       return db.runTransaction(tx=>{
         metrics.transactions++;if(attempts++)metrics.retries++;
@@ -12,7 +12,7 @@ export function observePublicStore(db,metrics){
           set:(...args)=>{metrics.writeAttempts++;return tx.set(...args);},
           delete:(...args)=>{metrics.writeAttempts++;return tx.delete(...args);}
         });
-      });
+      },options);
     }
   };
 }

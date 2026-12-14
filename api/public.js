@@ -1,3 +1,5 @@
+import {createMarketingCoalescer} from '../server/public-coalesce.js';
+import {readSnapshot} from '../server/firestore.js';
 import {publicOffers} from '../server/offer-runtime.js';
 import {nttsPublication} from '../server/ntts.js';
 import {endpoint,body,HttpError} from '../server/http.js';
@@ -13,7 +15,7 @@ import {authorizePublicWorkload,publicWorkload} from '../server/public-workload.
 import {observePublicStore,publicObservation} from '../server/public-observation.js';
 import {authorizeVisitorLoad,visitorLoad} from '../server/public-visitor-load.js';
 export const createHandler=({connect=database,identity=authenticate,now=Date.now,observe=value=>console.info(JSON.stringify(value))}={})=>{
- const limitAttempts=createPublicAttemptLimiter();
+ const limitAttempts=createPublicAttemptLimiter(),coalesce=createMarketingCoalescer();
  const handler=endpoint(['GET','POST'],async req=>{
   if(req.query?.workload!==undefined){
     if(req.query.workload==='rc4'){
@@ -42,7 +44,7 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     if(req.query?.ntts==='1'){if(scoped.custom)throw new HttpError(404,'publication-unavailable');return nttsPublication(db);}
     if(req.query?.linkId)return resolveSmartLink(db,req.query.id,req.query.linkId);
     if(scoped.custom&&!req.query?.id){
-      return db.runTransaction(async(tx,route)=>{
+      return readSnapshot(db,async(tx,route)=>{
         const publicationId=await funnelPublicationForPath(tx,route,req.query?.slug||'',req.query?.funnelQuiz==='true');
         const result=await readPublication({runTransaction:fn=>fn(tx)},publicationId);
         return {...result,publicationId};
@@ -51,7 +53,7 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     return readPublication(db,req.query?.id);
   }
   const visitor=req.headers?.authorization?await identity(req):null;
-  return recordMarketing(db,input,visitor,budget);
+  return coalesce(JSON.stringify([scoped.scopeKey||'platform',visitor?.uid||null]),input,()=>recordMarketing(db,input,visitor,budget));
  });
  return async (req,res)=>{
    for(const [key,value] of Object.entries(customerCacheHeaders))res.setHeader(key,value);

@@ -1,3 +1,6 @@
+import {storedAnswers} from './answer-rows.js';
+import {effectiveEntitlements} from './accounts.js';
+import {readSnapshot} from './firestore.js';
 import {createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 import {validId} from './admin.js';
@@ -10,11 +13,11 @@ export async function publicContext(tx,id) {
   if(!validId(id))throw new HttpError(400,'invalid-public-id');
   const asset=await tx.get('published/'+id);
   if(!asset)throw new HttpError(404,'publication-unavailable');
-  try {const context=await memberContext(tx,asset.ownerUid,true);if(context.workspaceId!==asset.workspaceId)throw new Error('owner-mismatch');if(asset.funnelId)return {...context,...await resolveFunnelPublication(tx,asset,context)};if(asset.type==='quiz'){const drafts=await tx.get(context.path+'/state/quizzes');if(!drafts?.data?.slice(0,context.entitlements.funnels).some(q=>q.id===asset.data.id))throw new Error('slot-unavailable');}return {asset,...context};}
+  try {const [profile,entitlements]=await Promise.all([tx.get('users/'+asset.ownerUid),effectiveEntitlements(tx,asset.ownerUid,asset.workspaceId)]);if(!profile||profile.personalWorkspaceId!==asset.workspaceId||!entitlements.active||entitlements.funnels<1)throw new Error('owner-mismatch');const context={profile,workspaceId:asset.workspaceId,entitlements,path:'workspaces/'+asset.workspaceId};if(asset.funnelId)return {...context,...await resolveFunnelPublication(tx,asset,context)};if(asset.type==='quiz'){const drafts=await tx.get(context.path+'/state/quizzes');if(!drafts?.data?.slice(0,context.entitlements.funnels).some(q=>q.id===asset.data.id))throw new Error('slot-unavailable');}return {asset,...context};}
   catch(error){if(error.status===503||error.message?.startsWith('firestore:'))throw error;throw new HttpError(404,'publication-unavailable');}
 }
 export async function readPublication(db,id) {
-  return db.runTransaction(async tx=>{
+  return readSnapshot(db,async tx=>{
     const ctx=await publicContext(tx,id),{asset,workspaceId,entitlements}=ctx;
     if(asset.type==='site')return {type:'site',data:{...asset.data,whiteLabel:entitlements.whiteLabel&&asset.data.whiteLabel},quizId:asset.funnelId?ctx.quizId:asset.data.quiz?workspaceId+'_'+asset.data.quiz:null,...(asset.funnelId?{funnelId:ctx.funnelId,publicationRevision:ctx.publicationRevision,entryPath:ctx.entryPath}:{})};
     const q=asset.data;
@@ -33,9 +36,9 @@ export async function recordMarketing(db,input,visitor=null,budget=null) {
     const fingerprint=createHash('sha256').update(JSON.stringify(input)).digest('hex'),eventPath=path+'/marketingEvents/'+input.eventId;
     const previous=await tx.get(eventPath);
     if(previous){if(previous.fingerprint!==fingerprint)throw new HttpError(409,'event-conflict');return previous.result;}
-    const reserve=budget&&await publicWriteBudget(tx,path,input.id,input.action,budget);
-    const summary=await tx.get(path+'/state/analytics'),stats=summary?.data||{views:0,submissions:0,leads:0,sources:{}};
-    const funnelStats=asset.funnelId?(await tx.get(path+'/funnelStats/'+context.funnelId)||{views:0,submissions:0,leads:0,sources:{}}):null;
+    const [reserve,summary,funnelSummary]=await Promise.all([budget?publicWriteBudget(tx,path,input.id,input.action,budget):null,tx.get(path+'/state/analytics'),asset.funnelId?tx.get(path+'/funnelStats/'+context.funnelId):null]);
+    const stats=summary?.data||{views:0,submissions:0,leads:0,sources:{}};
+    const funnelStats=asset.funnelId?(funnelSummary||{views:0,submissions:0,leads:0,sources:{}}):null;
     const now=new Date().toISOString(),source=(input.source||'direct').trim()||'direct';
     const result={ok:true};let lead=null;
     if(input.action==='submit') {
@@ -47,7 +50,7 @@ export async function recordMarketing(db,input,visitor=null,budget=null) {
       if(!input.contactConsent)throw new HttpError(400,'contact-consent-required');
       if(typeof input.name!=='string'||!input.name.trim()||input.name.length>150||typeof input.email!=='string'||input.email.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim()))throw new HttpError(400,'invalid-contact');
       {
-        lead={ownerUid:asset.ownerUid,name:input.name.trim(),email:input.email.trim(),phone:'',type:q.type==='business'?'Business prospect':'Traveler',quiz:q.title,result:response.title,quizId:q.id,status:'New',notes:'',follow:'',revision:0,createdAt:now,date:now.slice(0,10),source,consent:['Email'],contactConsent:true,marketingConsent:input.marketingConsent===true,consentAt:now,noticeVersion:'tpx-contact-v1',responses:input.answers.map((answer,i)=>[q.questions[i].text,q.questions[i].options[answer].text]),...(asset.funnelId?{funnelId:context.funnelId,publicationRevision:context.publicationRevision,entryPath:context.entryPath}:{})};
+        lead={ownerUid:asset.ownerUid,name:input.name.trim(),email:input.email.trim(),phone:'',type:q.type==='business'?'Business prospect':'Traveler',quiz:q.title,result:response.title,quizId:q.id,status:'New',notes:'',follow:'',revision:0,createdAt:now,date:now.slice(0,10),source,consent:['Email'],contactConsent:true,marketingConsent:input.marketingConsent===true,consentAt:now,noticeVersion:'tpx-contact-v1',responses:storedAnswers(q.questions,input.answers),...(asset.funnelId?{funnelId:context.funnelId,publicationRevision:context.publicationRevision,entryPath:context.entryPath}:{})};
       }
       stats.submissions++;if(lead)stats.leads++;
     } else stats.views++;
@@ -70,13 +73,13 @@ export async function recordMarketing(db,input,visitor=null,budget=null) {
     if(lead)tx.set(path+'/members/'+asset.ownerUid+'/leads/'+input.eventId,lead,true);
     tx.set(path+'/state/analytics',{data:stats,updatedAt:now});
     if(funnelStats)tx.set(path+'/funnelStats/'+context.funnelId,funnelStats);
-    tx.set(eventPath,{fingerprint,result,type:input.action,quiz:asset.type==='quiz'?asset.data.title:null,answers:input.action==='submit'?input.answers.map((answer,i)=>[asset.data.questions[i].text,asset.data.questions[i].options[answer].text]):[],source,createdAt:now,...(asset.funnelId?{funnelId:context.funnelId,publicationRevision:context.publicationRevision,entryPath:context.entryPath}:{})},true);
+    tx.set(eventPath,{fingerprint,result,type:input.action,quiz:asset.type==='quiz'?asset.data.title:null,answers:input.action==='submit'?storedAnswers(asset.data.questions,input.answers):[],source,createdAt:now,...(asset.funnelId?{funnelId:context.funnelId,publicationRevision:context.publicationRevision,entryPath:context.entryPath}:{})},true);
     return result;
   });
 }
 export async function resolveSmartLink(db,id,linkId) {
   if(!validId(linkId))throw new HttpError(400,'invalid-link');
-  return db.runTransaction(async tx=>{
+  return readSnapshot(db,async tx=>{
     const context=await publicContext(tx,id),links=await tx.get(context.path+'/state/links'),link=links?.data?.find(item=>item.id===linkId);
     if(!link)throw new HttpError(404,'link-unavailable');
     const target=link.type==='funnel'?link.publicationId:context.workspaceId+(link.type==='site'?'_site':'_'+link.quizId);

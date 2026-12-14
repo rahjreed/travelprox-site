@@ -20,6 +20,7 @@ export function emulatorAdapters(request){
     const resource=value=>{if(!value.startsWith(root+'/'))throw Error('capacity-foreign-resource-rejected');return localRoot+value.slice(root.length);};
     if(options.body){
       const body=JSON.parse(options.body);
+      if(body.documents)body.documents=body.documents.map(resource);
       for(const write of body.writes||[]){if(write.update)write.update.name=resource(write.update.name);if(write.delete)write.delete=resource(write.delete);}
       for(const value of body.structuredQuery?.startAt?.values||[])if(value.referenceValue)value.referenceValue=resource(value.referenceValue);
       options={...options,body:JSON.stringify(body)};
@@ -34,7 +35,13 @@ export function emulatorAdapters(request){
       const rows=await response.json(),found=rows.find(row=>row.found)?.found;
       return new Response(JSON.stringify(found||{}),{status:found?200:404,headers:{'content-type':'application/json'}});
     }
-    return request(local.href,options);
+    const response=await request(local.href,options);
+    if(local.pathname.endsWith(':batchGet')&&response.ok){
+      const rows=await response.json(),restore=value=>{if(!value.startsWith(localRoot+'/'))throw Error('capacity-foreign-resource-rejected');return root+value.slice(localRoot.length);};
+      for(const row of rows){if(row.found)row.found.name=restore(row.found.name);if(row.missing)row.missing=restore(row.missing);}
+      return new Response(JSON.stringify(rows),{status:response.status,headers:{'content-type':'application/json'}});
+    }
+    return response;
   });
   const identity=createIdentityVerifier({verify:async token=>{
     const payload=decodeJwt(token);

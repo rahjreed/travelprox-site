@@ -1,3 +1,4 @@
+import {editorialSession,editorialPosts,redeemEditorial} from '../server/blog-access.js';
 import {ownerCommand} from '../server/owner-command.js';
 import {billingConfig} from '../server/billing.js';
 import {stripeClient} from '../server/stripe.js';
@@ -21,7 +22,15 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
  const funnelValidationHandler=createFunnelValidationHandler({identity,connect});
  const adminHandler=endpoint(['GET','POST'],async req => {
   const user = await identity(req), db = await connect();
+  if(req.query?.action==='editor'){
+    if(req.method==='GET'){const op=req.query.operation||'session';if(op==='session')return editorialSession(db,user);if(op==='posts')return editorialPosts(db,user.uid,req.query.after);if(op==='draft')return readDraft(db,user.uid,req.query.slug);throw new HttpError(400,'invalid-editor-operation');}
+    if(!trustedPreviewOrigin(req.headers.origin))throw new HttpError(403,'editor-origin-denied');
+    const input=body(req,['operation','invitation','slug','title','excerpt','body','author','category','revision','publish'],24000);
+    const fields={redeem:['operation','invitation'],save:['operation','slug','title','excerpt','body','author','category','revision'],publish:['operation','slug','revision','publish']};if(!Object.hasOwn(fields,input.operation)||Object.keys(input).some(k=>!fields[input.operation].includes(k)))throw new HttpError(400,'invalid-editor-operation');
+    if(input.operation==='redeem')return redeemEditorial(db,user,input.invitation);if(input.operation==='save')return saveDraft(db,user.uid,input);return publishDraft(db,user.uid,input);
+  }
   if(req.query?.action==='command'){
+
     if(req.method==='POST'&&!trustedPreviewOrigin(req.headers.origin))throw new HttpError(403,'admin-origin-denied');
     const input=req.method==='GET'?{operation:req.query.operation||'overview'}:body(req,['operation','data'],24000);
     const config=billingConfig();return ownerCommand(db,user,input,{config,stripe:stripeClient(config)});

@@ -1,0 +1,39 @@
+{
+  "startedAt": "2026-12-14T05:30:56.513Z",
+  "scope": "demo Firebase emulators only",
+  "project": "demo-tpx-capacity",
+  "providerBackupVerified": false,
+  "externalEmailsSent": 0,
+  "editorial": {
+    "verifiedAuthEmulatorIdentity": true,
+    "noPaidMembershipRequired": true,
+    "createdAndPublished": true,
+    "subscriberAndCommandCenterDenied": true,
+    "revocationEnforced": true,
+    "publishedArticlePreserved": true
+  },
+  "alerts": {
+    "categories": [
+      "critical-system",
+      "payment-failure",
+      "lead-failure",
+      "database-quota",
+      "service-outage"
+    ],
+    "queuedLocally": true,
+    "deliveryDisabled": true,
+    "inboxDeliveryVerified": false
+  },
+  "recovery": {
+    "documents": 13,
+    "snapshotSha256": "78266e963b623c093fdac4d0ec53cafe198d78c58ed51453a40d4a5078253b8e",
+    "localRecoveryMs": 1670,
+    "replayIdempotent": true,
+    "newerWritesProtected": true,
+    "unrelatedRecordUnchanged": true,
+    "originalPublicationIdsContentLeadsProgressAndXpRetained": true,
+    "cloudRpoRtoVerified": false
+  },
+  "passed": true,
+  "finishedAt": "2026-12-14T05:31:04.834Z"
+}

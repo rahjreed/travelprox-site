@@ -1,0 +1,32 @@
+{
+  "observedLocalDate": "2026-12-14",
+  "timezone": "America/Indianapolis",
+  "source": "Read-only Firebase Console and Vercel connector inspection",
+  "firebase": {
+    "project": "travel-pro-x-dev",
+    "database": "(default)",
+    "edition": "Standard",
+    "configuration": "Firestore Native",
+    "location": "nam5",
+    "scheduledBackups": "Disabled",
+    "approximateUsageLast24Hours": {
+      "reads": "2K",
+      "writes": 72,
+      "deletes": "No data"
+    },
+    "usageIncludesConsole": true,
+    "quotaHeadroomVerified": false,
+    "settingsChanged": false
+  },
+  "vercel": {
+    "project": "prj_Aq1TPI8o96wpIBAJkATXtw4LOgPn",
+    "team": "team_4DmeYQFJsRmDgmNg1LLsxfid",
+    "nodeVersion": "24.x",
+    "activePlan": "Not exposed by connector; browser inspection timed out",
+    "commercialEligibilityVerified": false,
+    "planOrProtectionChanged": false
+  },
+  "externalNotificationsSent": 0,
+  "hostedLoadTest": false,
+  "notes": "CLI metadata lookup initially lacked authentication; read-only Firebase UI established the edition. No completed fixture was rerun or edited."
+}
