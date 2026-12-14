@@ -143,3 +143,17 @@ prompt=prompt.slice(0,promptStart)+"const {prompt}=await window.tpxGeneratePromp
 prompt=prompt.replace("addEventListener('submit',e=>{e.preventDefault();","addEventListener('submit',async e=>{e.preventDefault();const submit=e.submitter||$('promptForm').querySelector('button[type=submit]');submit.disabled=true;try{");
 prompt=prompt.replace(";show(prompt)});",";show(prompt)}catch{document.getElementById('result').hidden=false;document.getElementById('status').textContent='Prompt generation unavailable. Please try again.';}finally{submit.disabled=false;}});");
 await writeFile(target+'/studio/prompts/prompt.js',prompt);
+
+// TPX-only Signature edition wraps the unchanged original engine. Never ship the demo runtime.
+const signatureRuntime='dist/signature/runtime';await mkdir(signatureRuntime,{recursive:true});
+for(const file of arcadeFiles)await cp(arcadeSource+'/'+file,signatureRuntime+'/'+file);
+let signatureGame=await readFile(signatureRuntime+'/index.html','utf8');
+signatureGame=signatureGame.replace('<script type="module" src="game.js"></script>','<script type="module" src="bridge.js"></script>').replace('<script type="module" src="./game.js"></script>','<script type="module" src="./bridge.js"></script>');
+signatureGame=signatureGame.replace(/<a class="back"[^>]*>[\s\S]*?<\/a>/,'<span class="back">TPX SIGNATURE EDITION</span>').replace('</head>','<style>body{min-width:0}.page{padding:4px}footer{display:none}</style></head>');
+await writeFile(signatureRuntime+'/index.html',signatureGame);
+await cp('public/signature/bridge.js',signatureRuntime+'/bridge.js');
+await mkdir(target+'/studio/arcade',{recursive:true});await cp('public/arcade-studio/index.html',target+'/studio/arcade/index.html');
+const signatureHash=createHash('sha256');async function signatureFiles(dir){let files=[];for(const e of await readdir(dir,{withFileTypes:true})){const f=dir+'/'+e.name;files.push(...(e.isDirectory()?await signatureFiles(f):[f]));}return files;}for(const f of [...await signatureFiles('public/signature'),...arcadeFiles.map(f=>arcadeSource+'/'+f)].sort()){signatureHash.update(f);signatureHash.update(await readFile(f));}
+await writeFile('dist/signature/sw.js',(await readFile('public/signature/sw.js','utf8')).replace('__SIGNATURE_REVISION__',signatureHash.digest('hex').slice(0,20)));
+
+for(const relative of ['studio/index.html','business/funnels/index.html']){const file=target+'/'+relative;let text=await readFile(file,'utf8');text=text.replace('<main>','<main><section class="panel"><h2>Arcade Campaign Studio</h2><p>Subscriber-branded game funnels, verified scores and consented travel inquiries. First Class + Arcade access required.</p><a class="textlink" href="/dashboard/studio/arcade/">Open Arcade Campaign Studio →</a></section>');await writeFile(file,text);}

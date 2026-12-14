@@ -119,7 +119,7 @@ export async function funnelAction(db,uid,input){
    if(input.outgoingId===input.id||publishedIds.includes(input.id)||!active.includes(input.outgoingId))throw new HttpError(409,'invalid-funnel-swap');outgoing=await owned(tx,ctx,input.outgoingId);revision(outgoing.revision,input.outgoingRevision);
    publishedIds=publishedIds.map(id=>id===input.outgoingId?input.id:id);
   }else if(!publishedIds.includes(input.id)){
-   if(publishedIds.length>=ctx.entitlements.funnels)throw new HttpError(409,'funnel-publishing-limit');publishedIds.push(input.id);
+   const arcadeSlots=await tx.get(ctx.path+'/state/arcadeSlots');if(publishedIds.length+(arcadeSlots?.ids?.length||0)>=ctx.entitlements.funnels)throw new HttpError(409,'funnel-publishing-limit');publishedIds.push(input.id);
   }
   const current=await tx.get(base(ctx,input.id)+'/publications/current'),rewards=await rewardState(tx,ctx.path),ids=publicIds(ctx,input.id);
   award(rewards,'sitePublished',stamp);if(data.quiz)award(rewards,'quizPublished',stamp);

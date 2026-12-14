@@ -1,6 +1,41 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    {"source": "/api/blog", "destination": "/api/public?resource=blog"}
+    {
+      "source": "/arcade/:campaign/coconut-escape/runtime/:file*",
+      "destination": "/signature/runtime/:file*"
+    },
+    {
+      "source": "/arcade/:campaign/manifest.webmanifest",
+      "destination": "/api/public?resource=arcade&campaign=:campaign&manifest=1&hub=1"
+    },
+    {
+      "source": "/arcade/:campaign/coconut-escape/manifest.webmanifest",
+      "destination": "/api/public?resource=arcade&campaign=:campaign&manifest=1"
+    },
+    {
+      "source": "/arcade/:campaign/sw.js",
+      "destination": "/signature/sw.js"
+    },
+    {
+      "source": "/arcade/:campaign/coconut-escape/sw.js",
+      "destination": "/signature/sw.js"
+    },
+    {
+      "source": "/arcade/:campaign/runtime/:file*",
+      "destination": "/signature/runtime/:file*"
+    },
+    {
+      "source": "/arcade/:campaign/coconut-escape",
+      "destination": "/signature/index.html"
+    },
+    {
+      "source": "/arcade/:campaign",
+      "destination": "/signature/index.html"
+    },
+    {
+      "source": "/api/blog",
+      "destination": "/api/public?resource=blog"
+    }
   ]
 }

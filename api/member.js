@@ -15,6 +15,12 @@ import {readFunnels,initializeFunnels,funnelAction} from '../server/funnels.js';
 import {managedAdapters,activateReservedDomains,managedEnabled,managedStatus} from '../server/managed-domains.js';
 export const createHandler=({identity=authenticate,connect=database,domainConfig=domainAutomationConfig,domainAdapters=domainVerificationAdapters}={})=>endpoint(['GET','POST'],async req=>{
   const user=await identity(req),db=await connect();
+  if(req.query?.action==='arcade'){
+    const {arcadeStudio,arcadeCampaignAction,arcadeMetrics,arcadeModerate}=await import('../server/arcade.js');
+    if(req.method==='GET')return req.query.id?arcadeMetrics(db,user.uid,req.query.id):arcadeStudio(db,user.uid);
+    if(!trustedPreviewOrigin(req.headers?.origin))throw new HttpError(403,'arcade-origin-denied');
+    const input=body(req,['operation','id','revision','data','requestId','runId'],12000);return input.operation==='moderate'?arcadeModerate(db,user.uid,input):arcadeCampaignAction(db,user.uid,input);
+  }
   if(req.query?.action==='course'){
     const {courseState,courseAction}=await import('../server/course.js');
     if(req.method==='GET'){if(Object.keys(req.query).some(k=>!['action','version'].includes(k)))throw new HttpError(400,'invalid-course-action');return courseState(db,user.uid,req.query.version);}
