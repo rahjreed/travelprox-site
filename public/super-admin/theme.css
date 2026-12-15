@@ -1,0 +1,19 @@
+/* Owner-only theme; public corporate styles remain untouched. */
+#ownerThemeToggle{min-height:44px;white-space:nowrap}
+html[data-owner-theme="dark"]{color-scheme:dark;background:#081322;color:#e6edf7}
+html[data-owner-theme="dark"] body{background:#081322;color:#e6edf7}
+html[data-owner-theme="dark"] header,html[data-owner-theme="dark"] .panel,html[data-owner-theme="dark"] .card,html[data-owner-theme="dark"] .owner-nav-group{background:#111f32;border-color:#30435b;color:#e6edf7}
+html[data-owner-theme="dark"] .adminhero{background:#101d31}
+html[data-owner-theme="dark"] .owner-command h2,html[data-owner-theme="dark"] .owner-metrics strong,html[data-owner-theme="dark"] .owner-setup-details>summary{color:#f0d18c}
+html[data-owner-theme="dark"] .owner-nav-group>span,html[data-owner-theme="dark"] .meta,html[data-owner-theme="dark"] .status,html[data-owner-theme="dark"] footer{color:#b6c5d8}
+html[data-owner-theme="dark"] .notice,html[data-owner-theme="dark"] pre,html[data-owner-theme="dark"] th{background:#0b1729;color:#cbd7e7;border-color:#30435b}
+html[data-owner-theme="dark"] td,html[data-owner-theme="dark"] footer{border-color:#30435b}
+html[data-owner-theme="dark"] input,html[data-owner-theme="dark"] select,html[data-owner-theme="dark"] textarea{background:#0a1628;color:#e6edf7;border-color:#40536c}
+html[data-owner-theme="dark"] input::placeholder,html[data-owner-theme="dark"] textarea::placeholder{color:#9eafc5}
+html[data-owner-theme="dark"] .secondary{background:#1c3048;color:#e6edf7;border-color:#40536c}
+html[data-owner-theme="dark"] .secondary:hover:not(:disabled){background:#29415d}
+html[data-owner-theme="dark"] .danger{background:#3b202c;color:#ffc4c9;border-color:#b35b6a}
+html[data-owner-theme="dark"] .status[data-error=true]{color:#ffb3b9}
+html[data-owner-theme="dark"] .category,html[data-owner-theme="dark"] .brand span{color:#f5c66a}
+html[data-owner-theme="dark"] .owner-nav button[aria-current="page"],html[data-owner-theme="dark"] .tabs button[aria-current="page"]{background:#f0ce83;color:#101b2d;border-color:#f0ce83}
+html[data-owner-theme="dark"] input[type=checkbox]{accent-color:#f0ce83}
