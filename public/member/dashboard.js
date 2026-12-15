@@ -132,14 +132,15 @@ try {
     const blog=new URLSearchParams(location.search).get('workspace')==='blog';
     if(grid&&!blog){
       const tile=document.createElement('a');tile.className='tile tool';tile.href='/dashboard/studio/?workspace=blog';
-      tile.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3h12l4 4v14H4z M8 11h8 M8 15h8"/></svg></span><h3>Blog Studio</h3><p>Publish travel stories and turn readers into leads.</p><span class="tag">Optional upgrade · $19.97/mo</span>';
+      tile.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3h12l4 4v14H4z M8 11h8 M8 15h8"/></svg></span><h3>Blog Studio</h3><p>Publish travel stories and turn readers into leads.</p><span class="tag">Free preview access</span>';
       grid.append(tile);
     }else if(blog){
       const main=document.querySelector('main'),header=main.querySelector(':scope>header');
       const root=document.createElement('section');root.id='blog-studio';
-      root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>Blog Pro · $19.97/month (proposed)</strong><p>Interactive design preview. No charges, uploads, persistent saves or public publishing.</p><button type="button" disabled>Activate Blog Pro</button></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
+      root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>Complimentary preview access</strong><p>Explore and save your blog without payment. Future add-on: $19.97/month. Public publishing is not connected yet.</p></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
       main.replaceChildren(...[header,root].filter(Boolean));
       const tools=root.querySelector('#blog-tools'),view=root.querySelector('#blog-view');
+      const {connectBlogStudio}=await import('./subscriber-blog.js');
       const screens=[
         ['New Article','Write your next story','M4 3h12l4 4v14H4z M8 12h8 M8 16h8','<label>Article title <input maxlength="140"></label><label>Category <input></label><label>Article <textarea rows="8"></textarea></label><label>Featured image <input type="file" accept="image/*"></label><label>SEO description <textarea maxlength="160"></textarea></label><label>Travel offer button text <input></label><label>Travel offer URL <input type="url"></label><button type="button" disabled>Save draft</button> <button type="button" disabled>Publish article</button>'],
         ['My Articles','Drafts and published posts','M4 4h13v17H4z M8 2h12v16 M7 9h7 M7 13h7','<p>No articles yet. Your drafts and published stories will appear here once storage is connected.</p>'],
@@ -157,6 +158,7 @@ try {
         button.onclick=()=>{view.replaceChildren(panel);view.hidden=false;for(const b of tools.children)b.setAttribute('aria-pressed',String(b===button));panel.querySelector('h2').focus();view.scrollIntoView({block:'nearest'});};
         tools.append(button);
       }
+      await connectBlogStudio({root,tools,view,panels,request});
     }
   }
   mountDesktopShell(account,logout);
