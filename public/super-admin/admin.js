@@ -69,7 +69,7 @@ async function loadDirectory(){
 async function showSection(value,query=''){
   section=value;after='';next=null;memberQuery=value==='users'?String(query).trim().toLowerCase():'';$('memberSearch').hidden=value!=='users';$('memberQuery').value=query;$('postEditor').hidden=true;$('directory').hidden=value==='grants';$('grantPanel').hidden=value!=='grants';
   document.querySelectorAll('[data-section]').forEach(button=>{if(button.dataset.section===value)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
-  const command=['overview','offers','invitations','ntts','private-jet','editorial','operations'].includes(value);$('ownerTools').hidden=!command;
+  const command=['corporate-leads','overview','offers','invitations','ntts','private-jet','editorial','operations'].includes(value);$('ownerTools').hidden=!command;
   if(command){$('directory').hidden=true;$('grantPanel').hidden=true;const {renderCommand}=await import('./command.js');await renderCommand($('ownerTools'),value,{api,run,status,openMembers:query=>showSection('users',query)});return;}
   if(value==='grants'){status('Load a workspace membership to review it.');return;}
   $('directoryTitle').textContent=labels[value];$('newPost').hidden=value!=='posts';await loadDirectory();

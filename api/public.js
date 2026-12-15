@@ -1,3 +1,4 @@
+import {captureCorporateLead} from '../server/corporate-leads.js';
 import {trustedPreviewOrigin} from '../server/admin.js';
 import {waitUntil} from '@vercel/functions';
 import {kitConfigured,syncKitPublication} from '../server/kit.js';
@@ -28,6 +29,16 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     if(req.query.workload!=='rc3')throw new HttpError(404,'not-found');
     authorizePublicWorkload(req);
     return publicWorkload(await req.connect(),req,limitAttempts,now());
+  }
+  if(req.query?.resource==='corporate-flight'){
+    if(req.method!=='POST')throw new HttpError(405,'method-not-allowed');
+    const host=req.headers?.host;
+    if(!trustedPreviewOrigin(req.headers?.origin)||req.headers.origin!=='https://'+host)throw new HttpError(403,'corporate-flight-origin-denied');
+    const input=body(req,['eventId','name','email','answers','contactConsent'],12000);
+    const budget={network:publicClientNetwork(req),now:now()};limitAttempts('submit',budget.network,budget.now);
+    const scoped=hostPublicationStore(await req.connect(),req);
+    if(scoped.custom)throw new HttpError(404,'not-found');
+    return captureCorporateLead(scoped.db,input,budget);
   }
   if(req.query?.resource==='arcade'){
     if(!['preview.travelprox.com',process.env.VERCEL_URL,'127.0.0.1','localhost'].includes((req.headers?.host||'').split(':')[0]))throw new HttpError(404,'not-found');

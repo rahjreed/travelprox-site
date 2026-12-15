@@ -4,6 +4,7 @@ function field(form,title,{type='text',value='',options,required=true}={}){const
 function button(parent,text,action){const b=el('button',text,parent);b.type='button';b.onclick=action;return b;}
 function form(parent,title,submit,run){const box=el('section',undefined,parent);box.className='panel';el('h2',title,box);const f=el('form',undefined,box);f.onsubmit=e=>{e.preventDefault();if(f.reportValidity())run(()=>submit());};return f;}
 export async function renderCommand(main,section,{api,run,status,openMembers}){
+ if(section==='corporate-leads'){const {renderCorporateLeads}=await import('./corporate-leads.js');return renderCorporateLeads(main,{api,run,status});}
  main.replaceChildren();main.className='owner-command';
  const call=(operation,data)=>api('?action=command',{operation,data});
  const refresh=()=>renderCommand(main,section,{api,run,status,openMembers});
