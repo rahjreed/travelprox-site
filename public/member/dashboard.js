@@ -124,18 +124,39 @@ try {
 
     }
   }
+  // Blog Studio preview: separate full-screen workspace, no billing or database writes.
+  const palette='M12 3a9 9 0 1 0 0 18h1.5a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.6H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z M7.5 10h.01 M10 6.5h.01 M15 7h.01 M17.5 11h.01';
+  document.querySelectorAll('body>nav a[href="/dashboard/studio/"] svg path').forEach(p=>{p.setAttribute('d',palette);p.setAttribute('stroke-width','2');});
   if(location.pathname.replace(/\/$/,'')==='/dashboard/studio'){
     const grid=document.querySelector('main .grid');
-    if(grid){
-      const tile=document.createElement('section');tile.className='tile tool';
-      const title=document.createElement('h3');title.textContent='Blog Studio';
-      const desc=document.createElement('p');desc.textContent='Publish travel stories and turn readers into leads.';
-      const price=document.createElement('p');price.textContent='Optional upgrade · $19.97/month (proposed)';
-      const button=document.createElement('button');button.type='button';button.textContent='Preview Blog Studio';
-      const panel=document.createElement('section');panel.className='panel';panel.hidden=true;
-      panel.innerHTML='<h2>Blog Pro — customer preview</h2><p>Design demo only. No billing, saving or publishing is connected.</p><label>Blog name <input type="text" value="My Travel Journal" maxlength="100"></label><label>Layout <select><option>Magazine</option><option>Classic</option><option>Grid</option></select></label><label>Article title <input type="text" placeholder="Your next travel story"></label><label>Category <input type="text" placeholder="Cruises"></label><label>Article <textarea rows="6" placeholder="Start writing…"></textarea></label><label>Featured image <input type="file" accept="image/*"></label><label>SEO description <textarea rows="2" maxlength="160"></textarea></label><label>Travel offer button text <input type="text" placeholder="Explore travel deals"></label><p><button type="button" disabled>Activate Blog Pro — $19.97/mo</button> <button type="button" disabled>Publish article</button></p>';
-      button.onclick=()=>{panel.hidden=!panel.hidden;button.textContent=panel.hidden?'Preview Blog Studio':'Close preview';if(!panel.hidden)panel.scrollIntoView({block:'nearest'});};
-      tile.append(title,desc,price,button);grid.append(tile);grid.after(panel);
+    const blog=new URLSearchParams(location.search).get('workspace')==='blog';
+    if(grid&&!blog){
+      const tile=document.createElement('a');tile.className='tile tool';tile.href='/dashboard/studio/?workspace=blog';
+      tile.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3h12l4 4v14H4z M8 11h8 M8 15h8"/></svg></span><h3>Blog Studio</h3><p>Publish travel stories and turn readers into leads.</p><span class="tag">Optional upgrade · $19.97/mo</span>';
+      grid.append(tile);
+    }else if(blog){
+      const main=document.querySelector('main'),header=main.querySelector(':scope>header');
+      const root=document.createElement('section');root.id='blog-studio';
+      root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>Blog Pro · $19.97/month (proposed)</strong><p>Interactive design preview. No charges, uploads, persistent saves or public publishing.</p><button type="button" disabled>Activate Blog Pro</button></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
+      main.replaceChildren(...[header,root].filter(Boolean));
+      const tools=root.querySelector('#blog-tools'),view=root.querySelector('#blog-view');
+      const screens=[
+        ['New Article','Write your next story','M4 3h12l4 4v14H4z M8 12h8 M8 16h8','<label>Article title <input maxlength="140"></label><label>Category <input></label><label>Article <textarea rows="8"></textarea></label><label>Featured image <input type="file" accept="image/*"></label><label>SEO description <textarea maxlength="160"></textarea></label><label>Travel offer button text <input></label><label>Travel offer URL <input type="url"></label><button type="button" disabled>Save draft</button> <button type="button" disabled>Publish article</button>'],
+        ['My Articles','Drafts and published posts','M4 4h13v17H4z M8 2h12v16 M7 9h7 M7 13h7','<p>No articles yet. Your drafts and published stories will appear here once storage is connected.</p>'],
+        ['Blog Designer','Customize your appearance',palette,'<label>Blog name <input value="My Travel Journal"></label><label>Layout <select><option>Magazine</option><option>Classic</option><option>Grid</option></select></label><label>Accent color <input type="color" value="#b9914c"></label><button type="button" disabled>Save design</button>'],
+        ['Publishing Calendar','Schedule your content','M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18','<p>No scheduled articles yet.</p><label>Publication date <input type="datetime-local"></label><button type="button" disabled>Schedule article</button>'],
+        ['Blog Analytics','Track readership','M3 3v18h18 M6 16l5-6 4 3 6-8','<p>Analytics are not connected in this preview.</p><p>Article views · — &nbsp; Leads · — &nbsp; Clicks · —</p>'],
+        ['View My Blog','See your public website','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2c-6 6-6 14 0 20 6-6 6-14 0-20','<p>Sample public blog appearance — not published.</p><h2>My Travel Journal</h2><p>Travel inspiration, destination guides and vacation tips.</p><article><h3>Explore your next adventure</h3><p>Your published articles will appear here.</p></article>']
+      ];
+      const panels=new Map();
+      for(const [name,desc,icon,html] of screens){
+        const button=document.createElement('button');button.type='button';button.className='tile tool';button.style.textAlign='left';
+        button.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon+'"/></svg></span><h3>'+name+'</h3><p>'+desc+'</p><span class="tag">Explore →</span>';
+        const panel=document.createElement('div');panel.innerHTML='<h2 tabindex="-1">'+name+'</h2>'+html;panels.set(name,panel);
+        button.setAttribute('aria-pressed','false');
+        button.onclick=()=>{view.replaceChildren(panel);view.hidden=false;for(const b of tools.children)b.setAttribute('aria-pressed',String(b===button));panel.querySelector('h2').focus();view.scrollIntoView({block:'nearest'});};
+        tools.append(button);
+      }
     }
   }
   mountDesktopShell(account,logout);
