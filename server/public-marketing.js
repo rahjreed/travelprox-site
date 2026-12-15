@@ -69,7 +69,10 @@ export async function recordMarketing(db,input,visitor=null,budget=null) {
       const [receipt,identityReceipt,ledger]=await Promise.all([tx.get(receiptPath),tx.get(path+'/activityReceipts/visitor-'+digest(visitor.uid)),rewardState(tx,path)]);
       if(!receipt&&!identityReceipt&&award(ledger,'lead',now,{repeat:true}))rewards=ledger;
     }
-    const enqueueKit=await prepareKitLead(tx,context,lead,input.eventId);
+    // NTTS Preview promises private TPX collection without external email transfer.
+    const nttsBinding=lead?.quizId==='ntts-flight-plan'?await tx.get('platformWorkspaces/ntts'):null;
+    const privateNtts=nttsBinding?.ownerUid===asset.ownerUid&&nttsBinding?.workspaceId===context.workspaceId;
+    const enqueueKit=privateNtts?()=>{}:await prepareKitLead(tx,context,lead,input.eventId);
     reserve?.();
     enqueueKit();
     if(rewards){tx.set(receiptPath,{at:now,kind:'lead'});tx.set(path+'/activityReceipts/visitor-'+digest(visitor.uid),{at:now,kind:'lead'});tx.set(path+'/state/accomplishments',rewards);}
