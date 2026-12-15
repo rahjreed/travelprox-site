@@ -124,6 +124,20 @@ try {
 
     }
   }
+  if(location.pathname.replace(/\/$/,'')==='/dashboard/studio'){
+    const grid=document.querySelector('main .grid');
+    if(grid){
+      const tile=document.createElement('section');tile.className='tile tool';
+      const title=document.createElement('h3');title.textContent='Blog Studio';
+      const desc=document.createElement('p');desc.textContent='Publish travel stories and turn readers into leads.';
+      const price=document.createElement('p');price.textContent='Optional upgrade · $19.97/month (proposed)';
+      const button=document.createElement('button');button.type='button';button.textContent='Preview Blog Studio';
+      const panel=document.createElement('section');panel.className='panel';panel.hidden=true;
+      panel.innerHTML='<h2>Blog Pro — customer preview</h2><p>Design demo only. No billing, saving or publishing is connected.</p><label>Blog name <input type="text" value="My Travel Journal" maxlength="100"></label><label>Layout <select><option>Magazine</option><option>Classic</option><option>Grid</option></select></label><label>Article title <input type="text" placeholder="Your next travel story"></label><label>Category <input type="text" placeholder="Cruises"></label><label>Article <textarea rows="6" placeholder="Start writing…"></textarea></label><label>Featured image <input type="file" accept="image/*"></label><label>SEO description <textarea rows="2" maxlength="160"></textarea></label><label>Travel offer button text <input type="text" placeholder="Explore travel deals"></label><p><button type="button" disabled>Activate Blog Pro — $19.97/mo</button> <button type="button" disabled>Publish article</button></p>';
+      button.onclick=()=>{panel.hidden=!panel.hidden;button.textContent=panel.hidden?'Preview Blog Studio':'Close preview';if(!panel.hidden)panel.scrollIntoView({block:'nearest'});};
+      tile.append(title,desc,price,button);grid.append(tile);grid.after(panel);
+    }
+  }
   mountDesktopShell(account,logout);
   const {mountWorkspace}=await import('./workspace.js');mountWorkspace();
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
