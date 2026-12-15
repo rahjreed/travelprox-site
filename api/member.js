@@ -15,6 +15,12 @@ import {readFunnels,initializeFunnels,funnelAction} from '../server/funnels.js';
 import {managedAdapters,activateReservedDomains,managedEnabled,managedStatus} from '../server/managed-domains.js';
 export const createHandler=({identity=authenticate,connect=database,domainConfig=domainAutomationConfig,domainAdapters=domainVerificationAdapters}={})=>endpoint(['GET','POST'],async req=>{
   const user=await identity(req),db=await connect();
+  if(req.query?.action==='subscriber-blog'){
+    const {readBlog,changeBlog}=await import('../server/subscriber-blog.js');
+    if(req.method==='GET')return readBlog(db,user.uid);
+    if(!trustedPreviewOrigin(req.headers?.origin))throw new HttpError(403,'blog-origin-denied');
+    return changeBlog(db,user.uid,body(req,['operation','revision','data'],300000));
+  }
   if(req.query?.action==='arcade'){
     const {arcadeStudio,arcadeCampaignAction,arcadeMetrics,arcadeModerate}=await import('../server/arcade.js');
     if(req.method==='GET')return req.query.id?arcadeMetrics(db,user.uid,req.query.id):arcadeStudio(db,user.uid);
