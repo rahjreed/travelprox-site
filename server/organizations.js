@@ -27,12 +27,17 @@ export async function provisionOrganization(db, actor, input) {
   });
 }
 
+export function organizationFunded(org, now=Date.now()) {
+  const sub=org?.subscription;
+  return org?.status==='active'&&sub?.status==='active'&&sub.plan===privateJetIncludedPlan&&Number.isSafeInteger(sub.seatCapacity)&&sub.seatCapacity>0&&Number.isFinite(Date.parse(sub.validUntil))&&Date.parse(sub.validUntil)>now;
+}
+
 export async function organizationSummary(db, uid, id) {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id || '')) throw new HttpError(400,'invalid-organization');
   return db.runTransaction(async tx => {
     const [org, member] = await Promise.all([tx.get('organizations/' + id),tx.get('organizations/' + id + '/members/' + uid)]);
     if (!org || org.status !== 'active' || !member || member.active !== true) throw new HttpError(403,'organization-access-denied');
-    return {organizationId:id,name:org.name,branding:org.branding,role:member.role,subscriptionStatus:org.subscription.status,seatCapacity:org.subscription.seatCapacity,assignedSeats:org.assignedSeats};
+    return {organizationId:id,name:org.name,branding:org.branding,role:member.role,subscriptionStatus:org.subscription.status,managementActive:organizationFunded(org),seatCapacity:org.subscription.seatCapacity,assignedSeats:org.assignedSeats};
   });
 }
 
@@ -41,6 +46,7 @@ export async function organizationTools(db,uid,id,input) {
   return db.runTransaction(async tx=>{
     const path='organizations/'+id,[org,member]=await Promise.all([tx.get(path),tx.get(path+'/members/'+uid)]);
     if(!org||org.status!=='active'||!member?.active)throw new HttpError(403,'organization-access-denied');
+    if(!organizationFunded(org))throw new HttpError(403,'organization-subscription-required');
     if(!input)return {branding:org.branding,sharedTemplates:org.sharedTemplates||[],role:member.role};
     if(!['owner','admin'].includes(member.role))throw new HttpError(403,'organization-access-denied');
     if(input.action==='roster'){const rows=await tx.list(path+'/members',{limit:50,fields:['uid','role','active','seatId']});return {members:rows.map(row=>row.data)};}
