@@ -35,7 +35,7 @@ export function celebrate(journey){
   dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
   reduced.addEventListener('change',motionChanged);
   if(!reduced.matches){const count=innerWidth<600?18:32;for(let i=0;i<count;i++){const piece=document.createElement('i');piece.style.setProperty('--x',((i*37)%100)+'%');piece.style.setProperty('--delay',((i%8)*.09)+'s');piece.style.setProperty('--turn',((i%2?1:-1)*(140+i*17))+'deg');find('.achievement-stars').append(piece);}}
-  document.body.append(dialog);dialog.showModal();next.focus();render(award.fromXP);
+  document.body.append(dialog);dialog.showModal();find('[data-close]').focus({preventScroll:true});dialog.scrollTop=0;render(award.fromXP);
   if(reduced.matches)finish();else{started=performance.now();frame=requestAnimationFrame(tick);chime();}
   // Avoid orphaned audio or animation frames during tool navigation.
   window.addEventListener('pagehide',close,{once:true});
