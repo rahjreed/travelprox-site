@@ -2,7 +2,7 @@ import {request} from './client.js';
 import {itineraryExperience} from './itinerary.js';
 export async function missionExperience(){
   const journey=await itineraryExperience();
-  if(location.pathname.includes('/studio/academy/'))await academy(journey);
+  if(location.pathname.includes('/studio/marketing-checkpoint/'))await academy(journey);
 }
 async function academy(journey){
   const track=document.getElementById('track');let lessons=journey.lessons;const pending=new Map();let observer;
@@ -17,7 +17,7 @@ async function academy(journey){
       section.querySelector('[data-check]')?.remove();const id=section.dataset.lesson,form=document.createElement('form');form.dataset.check='true';
       const status=document.createElement('p');status.role='status';
       if(lessons[current].includes(id)){status.textContent='Knowledge check passed · progress saved';form.append(status);section.append(form);continue;}
-      if(!checks[id]){status.textContent='This lesson is available to read. Its knowledge check is temporarily unavailable; please refresh later.';form.append(status);section.append(form);continue;}
+      if(!checks[id]){status.textContent='This knowledge check is temporarily unavailable; please refresh later.';form.append(status);section.append(form);continue;}
       const choices=document.createElement('fieldset');choices.className='knowledge-choices';
       const question=document.createElement('legend');question.textContent=checks[id].question;choices.append(question);
       checks[id].options.forEach((text,i)=>{
