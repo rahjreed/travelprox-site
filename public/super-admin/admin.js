@@ -3,8 +3,8 @@ import {getAuth,onAuthStateChanged,signOut} from 'https://www.gstatic.com/fireba
 const auth=getAuth(initializeApp({apiKey:'AIzaSyCX68pQOuiP6vzYlkZmzVONFPobDLo7W1U',authDomain:'travel-pro-x-dev.firebaseapp.com',projectId:'travel-pro-x-dev',appId:'1:52799505075:web:fb93763f6399285bcfe6c6'}));
 const $=id=>document.getElementById(id);
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
-let section='users',after='',next=null,busy=false,generation=0,draft=null,loadedGrant=null;
-const labels={users:'Subscribers',organizations:'Organizations',posts:'Corporate Blog',audit:'Audit log'};
+let section='users',after='',next=null,busy=false,generation=0,draft=null,loadedGrant=null,memberQuery='';
+const labels={users:'Members & accounts',organizations:'Organizations',posts:'Corporate Blog',audit:'Audit log'};
 const messages={'recent-sign-in-required':'For this sensitive change, sign out and sign in again, then retry within 15 minutes.','super-admin-required':'Your account does not have Super Admin access. Organization ownership does not grant this role.','post-conflict':'This article changed in another session. Reopen it before saving.','grant-conflict':'This membership changed. Load it again before making changes.','billing-managed-membership':'This membership is controlled by its subscription or organization billing workflow.','invalid-post':'Check the required article fields and URL slug.','invalid-grant':'Check the grant reason, plan and future expiry (up to one year).','workspace-not-found':'No individual workspace was found with that ID.'};
 function status(text,error=false){$('adminStatus').textContent=text;$('adminStatus').dataset.error=String(error);}
 async function api(query='',data) {
@@ -34,16 +34,16 @@ function setDraft(post) {
 function table(entries) {
   const columns=section==='users'?['Name','Email','Workspace','Membership']:section==='organizations'?['Organization','Seats','Subscription','ID']:section==='posts'?['Article','Category','Visibility','Action']:['Time','Action','Target','Actor / Details'];
   const head=node('tr');columns.forEach(title=>{const th=node('th',title);th.scope='col';head.append(th);});$('tableHead').replaceChildren(head);$('tableBody').replaceChildren();
-  if(!entries.length){const row=node('tr'),cell=node('td','No records in this section.');cell.colSpan=4;row.append(cell);$('tableBody').append(row);return;}
+  if(!entries.length){const row=node('tr'),cell=node('td',section==='users'&&memberQuery?'No matching accounts in this search batch.':'No records in this section.');cell.colSpan=4;row.append(cell);$('tableBody').append(row);return;}
   for(const entry of entries) {
     const row=node('tr');let values;
-    if(section==='users')values=[entry.name||entry.uid,entry.email,entry.personalWorkspaceId];
+    if(section==='users')values=[entry.name||'(Name not set)',entry.email||'(Email unavailable)',entry.personalWorkspaceId||'Not provisioned'];
     if(section==='organizations')values=[entry.name,(entry.assignedSeats||0)+' assigned / '+(entry.subscription?.seatCapacity||0)+' funded',entry.subscription?.status||'pending',entry.id];
     if(section==='posts')values=[entry.title,entry.category,entry.isPublic?(entry.status==='draft'?'Public + unpublished edits':'Published'):'Private draft'];
     if(section==='audit')values=[new Date(entry.createdAt).toLocaleString(),entry.action,entry.target,entry.actorUid+' · '+JSON.stringify(entry.details)];
     for(const value of values)row.append(node('td',value||'—'));
     if(section==='users'||section==='posts'){
-      const cell=node('td'),button=node('button',section==='users'?'View membership':'Edit');button.className='secondary';
+      const cell=node('td'),button=node('button',section==='users'?'View membership':'Edit');button.className='secondary';if(section==='users'&&!entry.personalWorkspaceId)button.disabled=true;
       button.onclick=()=>run(async()=>{if(section==='users'){await showSection('grants');$('workspaceId').value=entry.personalWorkspaceId;await lookupGrant();}else{const data=await api('?action=draft&slug='+encodeURIComponent(entry.slug));setDraft(data.post);status('Article loaded.');}});
       cell.append(button);row.append(cell);
     }
@@ -51,16 +51,26 @@ function table(entries) {
   }
 }
 async function loadDirectory(){
-  const data=await api('?action=directory&section='+section+(after?'&after='+encodeURIComponent(after):''));
-  table(data.entries);next=data.next;$('nextPage').hidden=!next;$('firstPage').hidden=!after;
-  $('directoryNotice').textContent=section==='audit'?'Append-only audit records. Pages follow record ID order.':section==='users'?'Provisioned accounts. Membership access is managed separately; personal leads are not exposed.':'Records are paginated by ID.';
+  const getPage=cursor=>api('?action=directory&section='+section+(cursor?'&after='+encodeURIComponent(cursor):''));
+  const searching=section==='users'&&!!memberQuery;
+  let entries=[],scanned=0,cursor=after,remaining=null;
+  // Explicit searches scan at most four existing 25-record authorized pages per batch.
+  // No new API, unbounded fetch, background indexing or cross-role access.
+  for(let i=0;i<(searching?4:1);i++){
+    const page=await getPage(cursor);scanned+=page.entries.length;
+    entries.push(...(searching?page.entries.filter(e=>[e.name,e.email,e.uid,e.personalWorkspaceId].some(v=>String(v||'').toLowerCase().includes(memberQuery))):page.entries));
+    remaining=page.next;if(!remaining)break;cursor=remaining;
+  }
+  table(entries);next=remaining;$('nextPage').hidden=!next;$('firstPage').hidden=!after;
+  $('nextPage').textContent=searching?'Search next 100 accounts':'Next page';$('firstPage').textContent=searching?'Restart search':'First page';
+  $('directoryNotice').textContent=section==='audit'?'Append-only audit records. Pages follow record ID order.':section==='users'?(searching?entries.length+' matches in '+scanned+' accounts checked in this batch. '+(next?'More accounts remain. Use Search next 100 accounts.':'End of directory.'):'Provisioned accounts, including pending memberships. Search by name, email, account ID or workspace ID. '+entries.length+' records on this page.'):'Records are paginated by ID.';
   status('');
 }
-async function showSection(value){
-  section=value;after='';next=null;$('postEditor').hidden=true;$('directory').hidden=value==='grants';$('grantPanel').hidden=value!=='grants';
+async function showSection(value,query=''){
+  section=value;after='';next=null;memberQuery=value==='users'?String(query).trim().toLowerCase():'';$('memberSearch').hidden=value!=='users';$('memberQuery').value=query;$('postEditor').hidden=true;$('directory').hidden=value==='grants';$('grantPanel').hidden=value!=='grants';
   document.querySelectorAll('[data-section]').forEach(button=>{if(button.dataset.section===value)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
   const command=['overview','offers','invitations','ntts','private-jet','editorial','operations'].includes(value);$('ownerTools').hidden=!command;
-  if(command){$('directory').hidden=true;$('grantPanel').hidden=true;const {renderCommand}=await import('./command.js');await renderCommand($('ownerTools'),value,{api,run,status});return;}
+  if(command){$('directory').hidden=true;$('grantPanel').hidden=true;const {renderCommand}=await import('./command.js');await renderCommand($('ownerTools'),value,{api,run,status,openMembers:query=>showSection('users',query)});return;}
   if(value==='grants'){status('Load a workspace membership to review it.');return;}
   $('directoryTitle').textContent=labels[value];$('newPost').hidden=value!=='posts';await loadDirectory();
 }
@@ -72,6 +82,8 @@ onAuthStateChanged(auth,async user=>{
 });
 $('sections').addEventListener('click',event=>{const button=event.target.closest('[data-section]');if(button)run(()=>showSection(button.dataset.section));});
 $('logout').onclick=()=>{generation++;signOut(auth);};
+$('memberSearch').onsubmit=event=>{event.preventDefault();run(async()=>{memberQuery=$('memberQuery').value.trim().toLowerCase();after='';await loadDirectory();});};
+$('clearMemberSearch').onclick=()=>run(async()=>{$('memberQuery').value='';memberQuery='';after='';await loadDirectory();});
 $('refreshList').onclick=()=>run(loadDirectory);
 $('nextPage').onclick=()=>run(async()=>{after=next;await loadDirectory();});
 $('firstPage').onclick=()=>run(async()=>{after='';await loadDirectory();});
