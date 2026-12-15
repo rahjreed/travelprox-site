@@ -1,3 +1,4 @@
+import {corporateLeadDirectory,updateCorporateLead} from '../server/corporate-leads.js';
 import {editorialSession,editorialPosts,redeemEditorial} from '../server/blog-access.js';
 import {ownerCommand} from '../server/owner-command.js';
 import {billingConfig} from '../server/billing.js';
@@ -22,6 +23,11 @@ export const createHandler = ({identity = authenticate, connect = database, ...v
  const funnelValidationHandler=createFunnelValidationHandler({identity,connect});
  const adminHandler=endpoint(['GET','POST'],async req => {
   const user = await identity(req), db = await connect();
+  if(req.query?.action==='corporate-leads'){
+    if(req.method==='GET')return corporateLeadDirectory(db,user.uid,req.query.after);
+    if(!trustedPreviewOrigin(req.headers?.origin)||req.headers.origin!=='https://'+req.headers.host)throw new HttpError(403,'admin-origin-denied');
+    return updateCorporateLead(db,user.uid,body(req,['id','status','notes','revision'],12000));
+  }
   if(req.query?.action==='editor'){
     if(req.method==='GET'){const op=req.query.operation||'session';if(op==='session')return editorialSession(db,user);if(op==='posts')return editorialPosts(db,user.uid,req.query.after);if(op==='draft')return readDraft(db,user.uid,req.query.slug);throw new HttpError(400,'invalid-editor-operation');}
     if(!trustedPreviewOrigin(req.headers.origin))throw new HttpError(403,'editor-origin-denied');
