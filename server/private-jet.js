@@ -1,7 +1,7 @@
 import {randomBytes,createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 import {requireSuperAdmin,audit,validId} from './admin.js';
-import {assignSeat} from './organizations.js';
+import {assignSeat,organizationFunded} from './organizations.js';
 const hash=v=>createHash('sha256').update(v).digest('hex'),id=v=>typeof v==='string'?v:v?.id;
 const contractPath=org=>'organizations/'+org+'/contracts/current';
 const why=input=>{if(typeof input.reason!=='string'||input.reason.trim().length<5||input.reason.length>300)throw new HttpError(400,'audit-reason-required');return input.reason.trim();};
@@ -57,7 +57,7 @@ export async function organizationWebhook(db,event,adapters){
 export async function createSeatInvitation(db,uid,input){
  const {organizationId,seatId}=input;if(!validId(organizationId)||!/^\S+@\S+\.\S+$/.test(input.email||'')||input.email.length>254||!/^\d{1,5}$/.test(seatId||''))throw new HttpError(400,'invalid-seat-invitation');
  const token=randomBytes(32).toString('hex'),invitationId=hash(token);
- await db.runTransaction(async tx=>{const org=await tx.get('organizations/'+organizationId),member=await tx.get('organizations/'+organizationId+'/members/'+uid);if(!org||!member?.active||!['owner','admin'].includes(member.role)||org.subscription?.status!=='active'||Number(seatId)<1||Number(seatId)>org.subscription.seatCapacity||Date.parse(org.subscription.validUntil)<=Date.now())throw new HttpError(403,'organization-access-denied');tx.set('organizationInvitations/'+invitationId,{organizationId,seatId,email:input.email.trim().toLowerCase(),createdBy:uid,status:'pending',expiresAt:Date.now()+7*86400000},true);tx.set('organizations/'+organizationId+'/invitations/'+invitationId,{createdAt:new Date().toISOString()},true);audit(tx,uid,'private-jet-seat-invited',organizationId,{seatId});});
+ await db.runTransaction(async tx=>{const org=await tx.get('organizations/'+organizationId),member=await tx.get('organizations/'+organizationId+'/members/'+uid);if(!organizationFunded(org)||!member?.active||!['owner','admin'].includes(member.role)||org.subscription?.status!=='active'||Number(seatId)<1||Number(seatId)>org.subscription.seatCapacity||Date.parse(org.subscription.validUntil)<=Date.now())throw new HttpError(403,'organization-access-denied');tx.set('organizationInvitations/'+invitationId,{organizationId,seatId,email:input.email.trim().toLowerCase(),createdBy:uid,status:'pending',expiresAt:Date.now()+7*86400000},true);tx.set('organizations/'+organizationId+'/invitations/'+invitationId,{createdAt:new Date().toISOString()},true);audit(tx,uid,'private-jet-seat-invited',organizationId,{seatId});});
  return {invitation:token};
 }
 export async function redeemSeatInvitation(db,identity,token){
@@ -70,6 +70,7 @@ export async function manageOrganizationMember(db,uid,input){
  return db.runTransaction(async tx=>{
   const path='organizations/'+organizationId,org=await tx.get(path),actor=await tx.get(path+'/members/'+uid),member=await tx.get(path+'/members/'+memberUid),seat=member?.seatId?await tx.get(path+'/seats/'+member.seatId):null,user=await tx.get('users/'+memberUid),grant=user?await tx.get('workspaces/'+user.personalWorkspaceId+'/entitlements/current'):null;
   if(!org||org.status!=='active'||!actor?.active||!['owner','admin'].includes(actor.role)||!member)throw new HttpError(403,'organization-access-denied');
+  if(operation==='role'&&!organizationFunded(org))throw new HttpError(403,'organization-subscription-required');
   if(operation==='role'){
    if(actor.role!=='owner'||member.role==='owner'||!['admin','member'].includes(input.role)||member.active!==true)throw new HttpError(403,'organization-owner-required');tx.set(path+'/members/'+memberUid,{...member,role:input.role});
   }else{
