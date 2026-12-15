@@ -61,8 +61,8 @@ try {
   else if(path.includes('/business/links/'))await import('./links.js');
   else if(path.includes('/business/organization/'))await import('./organization.js');
   const main=document.querySelector('main');
-  if(main&&account.entitlements.funnels>0){
-    const links=document.createElement('p');links.className='notice';for(const [text,url]of[['Smart Marketing Links','links'],['Private Jet organization','organization']]){const a=document.createElement('a');a.href='/dashboard/business/'+url+'/';a.className='textlink';a.textContent=text;links.append(a,document.createTextNode(' · '));}main.append(links);
+  if(main&&(account.entitlements.funnels>0||account.organizationId)){
+    const links=document.createElement('p');links.className='notice';for(const [text,url]of[...(account.entitlements.funnels>0?[['Smart Marketing Links','links']]:[]),...(account.organizationId?[['Private Jet organization','organization']]:[])]){const a=document.createElement('a');a.href='/dashboard/business/'+url+'/';a.className='textlink';a.textContent=text;links.append(a,document.createTextNode(' · '));}main.append(links);
     if(path.includes('/business/website/')&&!path.includes('/preview/')){
       const destinations=document.createElement('a');destinations.href='/dashboard/business/domains/';destinations.className='textlink';destinations.textContent='Manage domains & your TPX address';main.prepend(destinations);
     }
