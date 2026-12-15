@@ -1,5 +1,5 @@
 export const missions={
-  brief:{title:'Marketing Brief',objective:'Pass the five knowledge checks in either Marketing Brief track.',route:'studio/academy/',message:'Your marketing flight plan is ready. You know how to attract, educate and recommend.'},
+  brief:{title:'Marketing Brief',objective:'Pass the five knowledge checks in either Marketing Brief track.',route:'studio/marketing-checkpoint/',message:'Your marketing flight plan is ready. You know how to attract, educate and recommend.'},
   quiz:{title:'Quiz Builder',objective:'Create and save your first quiz. Existing saved quizzes count automatically.',route:'business/funnels/',message:'Curiosity has a destination. Your first quiz is saved and ready to connect.'},
   website:{title:'Website Builder',objective:'Save your branded website with a saved quiz selected.',route:'business/website/',message:'Your brand has a home. Your website and quiz are connected.'},
   publish:{title:'Publishing',objective:'Publish the connected quiz, then publish your website with that quiz selected.',route:'business/website/',message:'Cleared for launch! Your website and connected quiz are live.'},
