@@ -23,7 +23,7 @@ export default function MembershipPlans(){
     <p className="text-amber-400 text-xs font-black uppercase tracking-widest mb-4">Optional membership add-ons</p>
     <div className="flex flex-col sm:flex-row sm:items-center gap-5">
       <div className="w-12 h-12 shrink-0 rounded-xl bg-slate-950 border border-amber-400/40 flex items-center justify-center"><BookOpen aria-hidden="true" className="w-6 h-6 text-amber-400"/></div>
-      <div className="flex-1"><h3 className="text-xl font-black">Blog Studio Pro</h3><p className="text-slate-300 text-sm mt-2">Create a branded travel blog, manage articles and customize your layout. Complimentary during preview; add-on billing is not yet active.</p><a href="#blog-studio" className="inline-block text-amber-300 text-sm font-bold underline underline-offset-4 mt-3">Explore Blog Studio</a></div>
+      <div className="flex-1"><h3 className="text-xl font-black">Blog Studio Pro</h3><p className="text-slate-300 text-sm mt-2">Create your travel blog and manage articles in a consistent professional magazine layout. Complimentary during preview; add-on billing is not yet active.</p><a href="#blog-studio" className="inline-block text-amber-300 text-sm font-bold underline underline-offset-4 mt-3">Explore Blog Studio</a></div>
       <div className="sm:text-right shrink-0"><p className="text-3xl font-black text-amber-400">$19.97<span className="text-sm font-medium text-slate-300">/month</span></p><p className="text-slate-400 text-xs mt-1">Planned add-on price</p></div>
     </div>
   </div>
