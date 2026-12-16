@@ -1,6 +1,7 @@
 import {request} from './client.js';
 import {missions,destination,currentTool,passport} from './itinerary-model.js';
 import {celebrate} from './celebration.js';
+import {renderPassport} from './passport-medals.js';
 
 export async function itineraryExperience({container}={}){
   const main=container||document.querySelector('main')||document.body,path=location.pathname,tool=currentTool(path),isItinerary=path.includes('/missions/');
@@ -24,6 +25,7 @@ export async function itineraryExperience({container}={}){
     document.querySelectorAll('[data-progress]').forEach(el=>{el.style.width=rank.percent+'%';el.parentElement.setAttribute('role','progressbar');el.parentElement.setAttribute('aria-label','Marketing Passport rank progress');el.parentElement.setAttribute('aria-valuemin','0');el.parentElement.setAttribute('aria-valuemax','100');el.parentElement.setAttribute('aria-valuenow',String(Math.round(rank.percent)));});
     document.querySelectorAll('[data-next]').forEach(el=>el.textContent=next?missions[next].title:'Your itinerary is complete');
     document.querySelectorAll('[data-xp]').forEach(el=>{const section=el.closest('section');const heading=section?.querySelector('h2');if(heading)heading.textContent=rank.name;const p=el.parentElement;if(p?.childNodes[1]?.nodeType===3)p.childNodes[1].textContent=rank.next?' / '+rank.ceiling+' XP · ':' · ';const nextText=section?.querySelector('.bar + p');if(nextText)nextText.textContent=rank.next?'Next rank: '+rank.next:'Highest Passport rank reached';});
+    if(path.replace(/\/$/,'')==='/dashboard/passport')renderPassport(main,journey);
     if(path==='/dashboard/'){
       const hero=main.querySelector('.hero');if(hero){hero.querySelector('h1').textContent='Your Marketing Itinerary';hero.querySelector('p').textContent=next?'Next: '+missions[next].title:'Your first marketing flight is complete.';const link=hero.querySelector('a');if(link){link.textContent=next?'Continue My Itinerary →':'Explore my Passport →';link.href=next?destination(journey):'/dashboard/passport/';link.onclick=resume;}}
     }
