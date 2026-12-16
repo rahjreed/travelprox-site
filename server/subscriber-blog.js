@@ -3,20 +3,21 @@ import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
 import {randomUUID} from 'node:crypto';
 const initial=()=>({revision:0,design:{name:'My Travel Journal',layout:'Magazine',accent:'#b9914c'},articles:[]});
+const standardize=state=>({...state,design:{name:state.design?.name||'My Travel Journal',layout:'Magazine',accent:'#b9914c'}});
 const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const fail=()=>{throw new HttpError(400,'invalid-blog-data')};
 export async function readBlog(db,uid){
- return readSnapshot(db,async tx=>{const c=await memberContext(tx,uid);return await tx.get(c.path+'/state/subscriberBlog')||initial();});
+ return readSnapshot(db,async tx=>{const c=await memberContext(tx,uid);return standardize(await tx.get(c.path+'/state/subscriberBlog')||initial());});
 }
 export async function changeBlog(db,uid,{operation,revision,data}){
  if(!Number.isSafeInteger(revision)||revision<0||!data||typeof data!=='object'||Array.isArray(data))fail();
  return db.runTransaction(async tx=>{
   const c=await memberContext(tx,uid),path=c.path+'/state/subscriberBlog',current=await tx.get(path)||initial();
   if(current.revision!==revision)throw new HttpError(409,'save-conflict');
-  const next=structuredClone(current);
+  const next=standardize(structuredClone(current));
   if(operation==='design'){
-   if(!str(data.name,100)||!data.name.trim()||!['Magazine','Classic','Grid'].includes(data.layout)||!/^#[0-9a-f]{6}$/i.test(data.accent))fail();
-   next.design={name:data.name.trim(),layout:data.layout,accent:data.accent};
+   if(!str(data.name,100)||!data.name.trim())fail();
+   next.design.name=data.name.trim();
   }else if(operation==='article'){
    if(!str(data.title,140)||!data.title.trim()||!str(data.category,80)||!str(data.body,20000)||!str(data.seo,160)||!str(data.cta,100)||!str(data.url,2048)||!str(data.image,180000))fail();
    if(data.image&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.image))fail();
