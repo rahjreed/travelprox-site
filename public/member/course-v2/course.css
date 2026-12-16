@@ -10,3 +10,16 @@
 .metrics{grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}.metric b{font-size:21px;overflow-wrap:normal;word-break:normal}.metric span{display:block;margin-bottom:5px;line-height:1.4}.hero .tagline{margin-top:16px!important}.choice input{scroll-margin-block:100px}.exam-actions{position:static}.visual-flow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:20px 0}.flow-step{flex:1 1 120px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}.flow-step b{display:block;color:var(--gold);font-size:18px;margin-bottom:4px}.flow-step span{font-size:12px;color:var(--muted);line-height:1.5;display:block}.flow-arrow{align-self:center;color:var(--gold);font-size:19px}.lesson-body .flow-caption{margin:4px 0 10px;color:var(--muted);font-size:12px}.lesson-body .lesson-note{padding:14px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px}.lesson-body .callout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}.lesson-body .callout-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px}.callout-card h4{margin:0 0 8px;color:var(--gold)}.callout-card p{margin:0;font-size:13px}.lesson-nav{scrollbar-width:thin}
 @media(max-width:720px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:10px}.metric b{font-size:19px;overflow-wrap:anywhere}.flow-arrow{display:none}.flow-step{flex-basis:100%}.lesson-body .callout-grid{grid-template-columns:1fr}}
 @media(max-width:360px){.metric b{font-size:16px}.metric{padding:8px}.metric span{font-size:10px}.exercise-output{padding:12px}.metrics{gap:8px}}
+
+
+/* Match the member Marketing Passport paper palette in course light mode. */
+@media screen{
+ :root[data-theme=light]{--bg:#f3e6ca;--panel:#faf0db;--panel2:#ecdec1;--ink:#35291d;--muted:#655342;--line:#cdb997;--gold:#79532a;--gold2:#ab8960;--shadow:0 3px 0 #ad98722b,0 7px 18px #6f4e2514;--radius:9px;--course-paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.09' filter='url(%23n)'/%3E%3C/svg%3E")}
+ :root[data-theme=light] body{background-image:var(--course-paper),radial-gradient(ellipse at 0% 0%,#bb895e24,transparent 45%)}
+ :root[data-theme=light] :is(.chapter,.stat,.lesson-nav,.lesson-body,.exercise,.question){background-image:var(--course-paper);border-color:var(--line)}
+ :root[data-theme=light] .section-head h2,:root[data-theme=light] .lesson-head h1{font-family:Georgia,serif}
+ :root[data-theme=light] .btn.primary{background:linear-gradient(135deg,#f5e4bf,#d9ba7e);color:#50391e;border-color:#ab8960}
+ :root[data-theme=light] .academy-bottom{background:#ead9b8;border-top:1px solid #bfa782}
+ :root[data-theme=light] .academy-bottom a{color:#503e2c}
+ :root[data-theme=light] .academy-bottom .create{color:#79532a}
+}
