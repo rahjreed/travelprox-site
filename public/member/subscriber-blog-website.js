@@ -4,7 +4,7 @@ export function renderBlogWebsite(root,state){
  const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
  const link=(text,href,cls)=>{const a=el('a',text,cls);a.href=href;return a;};
  const articles=state.articles.filter(a=>a.status==='preview-published');
- const accent=/^#[0-9a-f]{6}$/i.test(state.design.accent)?state.design.accent:'#b9914c';
+ const accent='#b9914c';
  const page=el('div',undefined,'blog-website');
  page.style.setProperty('--blog-accent',accent);
  const style=el('style');
@@ -24,7 +24,6 @@ export function renderBlogWebsite(root,state){
  .blog-website .bw-nav{display:flex;justify-content:center;gap:24px;padding:16px;border-bottom:1px solid #e5e7eb;font-size:13px;font-weight:700}
  .blog-website .bw-main{max-width:1180px;margin:auto;padding:clamp(20px,5vw,48px)}
  .blog-website .bw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
- .blog-website .bw-grid.classic{grid-template-columns:1fr;max-width:740px;margin:auto}
  .blog-website .bw-grid.magazine article:first-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center}
  .blog-website .bw-card{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#fff}
  .blog-website .bw-image{width:100%;height:clamp(190px,30vw,320px);object-fit:cover;display:block}
@@ -56,7 +55,7 @@ export function renderBlogWebsite(root,state){
  }else{
   if(selected)main.append(el('p','That article is not available in this private preview.'));
   main.append(el('h2','Latest stories'));
-  const grid=el('div',undefined,'bw-grid '+(state.design.layout==='Magazine'?'magazine':state.design.layout==='Classic'?'classic':'grid'));
+  const grid=el('div',undefined,'bw-grid magazine');
   for(const a of articles){
    const card=el('article',undefined,'bw-card'),copy=el('div',undefined,'bw-copy'),href=base+'&article='+encodeURIComponent(a.id);
    const title=el('h2');title.append(link(a.title,href));
