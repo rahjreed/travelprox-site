@@ -130,10 +130,10 @@ const HomeView = () => {
           </div>
 
               <p className="text-white text-xl sm:text-3xl md:text-4xl font-black max-w-4xl mx-auto leading-tight drop-shadow-lg opacity-95 mb-8">
-                Built for travel marketers. Engineered for social media.
+                Build your brand. Attract leads. Grow your travel business.
               </p>
 
-            <p className="text-white text-base sm:text-lg font-semibold max-w-xl mx-auto mb-5 drop-shadow-lg">Take our 10-question quiz to discover which marketing flight plan fits your business best.</p>
+            <p className="text-white text-base sm:text-lg font-semibold max-w-xl mx-auto mb-5 drop-shadow-lg">Your website, interactive quizzes, content creation tools and marketing education — together in one independent travel marketing platform. Take our 10-question quiz to find your flight plan.</p>
             <div className="flex flex-col items-center justify-center gap-3 mb-10 max-w-md sm:max-w-none mx-auto">
               <div ref={heroQuizButton} className="w-full sm:w-auto">
                 <ActionButton variant="primary" className="w-full sm:w-auto px-8 sm:px-12 py-6 text-base tracking-widest" onClick={() => setIsQuizOpen(true)}>
@@ -148,7 +148,7 @@ const HomeView = () => {
                 }} 
                 className="group text-white font-black text-xs uppercase tracking-[0.4em] flex items-center hover:text-amber-400 transition-colors py-4 px-6 rounded-full hover:bg-white/5"
               >
-                Discover Free Tools <MoveRight className="ml-3 w-5 h-5 group-hover:translate-x-3 transition-transform" />
+                Explore Marketing Tools <MoveRight className="ml-3 w-5 h-5 group-hover:translate-x-3 transition-transform" />
               </button>
             </div>
           </ScrollReveal>
@@ -222,18 +222,18 @@ const HomeView = () => {
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-10">
             <p className="text-amber-600 font-black uppercase tracking-widest text-xs mb-3">Tools built for travel entrepreneurs</p>
-            <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Everything you need to succeed.</h2>
+            <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-slate-950 mb-5">Your marketing flight deck.</h2>
             <p className="text-slate-600 font-medium leading-relaxed">Discover the tools behind your marketing journey. Feature availability varies by membership.</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
-              ['Creator Tools','Record and share professional travel content with Mr. Prompterson, our built-in video teleprompter designed for social media.',Camera],
-              ['Marketing No-Crash Course','Develop practical content, lead-generation and follow-up skills at your own pace.',Award],
+              ['Mr. Prompterson','Create travel videos with a teleprompter built for social media. Read, record and share your content.',Camera],
+              ['Marketing No-Crash Course','Learn content creation, lead generation and follow-up through a structured, self-paced 12-chapter course.',Award],
               ['Funnel Builder','Create interactive travel quizzes that generate leads.',Layout],
               ['Prompt Studio','Create targeted social media content with AI-ready prompts.',Sparkles],
               ['Gamified Dashboard','Earn XP, advance through Passport ranks and stay on track with your marketing itinerary.',Ticket],
               ['Smart Marketing Links','Track where your audience is coming from.',Navigation],
-              ['Brand Studio','Build personalized travel marketing websites.',Wand2],
+              ['Brand Studio','Launch a personalized travel marketing website using destination and business templates, your branding and connected quizzes.',Wand2],
               ['Lead Studio','Organize prospects and manage customer relationships.',UserCheck]
             ].map(([title,desc,Icon])=><article key={title} className="rounded-3xl bg-slate-50 border border-slate-200 p-6 shadow-sm">
               <Icon aria-hidden="true" className="w-8 h-8 text-amber-600 mb-4" strokeWidth={1.7}/>
@@ -245,6 +245,34 @@ const HomeView = () => {
         </div>
       </section>
 
+      {/* Optional extensions are described separately from the existing membership offers. */}
+      <section id="blog-studio" className="bg-slate-950 text-white py-20 px-4 sm:px-6 scroll-mt-32">
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-10 items-center">
+          <ScrollReveal>
+            <p className="text-amber-400 font-black uppercase tracking-widest text-xs mb-4">Optional add-on · In preview</p>
+            <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tight mb-5">Turn your travel knowledge into <span className="text-amber-400">content that lasts.</span></h2>
+            <p className="text-slate-300 leading-relaxed mb-6">Blog Studio gives travel marketers a dedicated place to write, design and manage their own branded travel journal. Build a library of useful stories and guides that can complement your social content and invite readers to explore your offers.</p>
+            <ul className="space-y-3 mb-6">{['Dedicated article editor with drafts and featured images','Customizable blog name, colors and template layouts','SEO description and travel offer buttons','Private website preview with individual article pages'].map(item=><li key={item} className="flex gap-3 items-start text-slate-200"><CheckCircle2 aria-hidden="true" className="w-5 h-5 shrink-0 text-amber-400 mt-0.5"/>{item}</li>)}</ul>
+            <div className="rounded-2xl border border-amber-400/40 bg-slate-900 p-5"><p className="text-amber-300 font-bold text-sm uppercase tracking-wider">Complimentary during preview</p><p className="font-black text-3xl mt-2">$19.97<span className="text-sm font-medium text-slate-300">/month planned add-on</span></p><p className="text-slate-300 text-xs mt-3">Public publishing, automatic scheduling and readership analytics are still in development. No add-on billing is active.</p></div>
+          </ScrollReveal>
+          <div className="rounded-3xl border border-slate-700 bg-slate-900 p-5 sm:p-8 shadow-xl">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-700 pb-4 mb-5"><span className="text-lg font-black">Blog Studio</span><span className="rounded-full bg-amber-400 text-slate-950 text-xs font-black px-3 py-1">PRO</span></div>
+            <div className="grid grid-cols-2 gap-3">
+              {[[Layout,'New Article'],[CheckCircle2,'My Articles'],[Wand2,'Blog Designer'],[Calendar,'Publishing Calendar'],[TrendingUp,'Blog Analytics'],[Globe,'View My Blog']].map(([Icon,title])=><div key={title} className="rounded-xl border border-slate-700 bg-slate-950 p-4"><Icon aria-hidden="true" className="w-6 h-6 text-amber-400 mb-3"/><p className="font-bold text-sm">{title}</p></div>)}
+            </div>
+            <p className="text-slate-400 text-xs mt-4">Illustration of the subscriber workspace.</p>
+            <div className="mt-6 border-t border-slate-700 pt-5"><p className="text-xs uppercase tracking-widest font-black text-amber-400 mb-2">Callista Digital · Go Beyond</p><h3 className="text-xl font-black mb-2">Your brand. Your own design.</h3><p className="text-slate-300 text-sm leading-relaxed">Need more than a template? Inquire about a bespoke website and blog designed around your business. Custom services are quoted separately.</p><a href="mailto:hello@callistadigital.com?subject=TPX%20Go%20Beyond%20%7C%20Custom%20blog%20inquiry" className="inline-flex mt-4 font-bold text-amber-300 underline underline-offset-4">Ask about custom design →</a></div>
+          </div>
+        </div>
+      </section>
+      <section className="bg-slate-50 py-16 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto rounded-3xl bg-white border border-slate-200 p-7 sm:p-12 text-center">
+          <p className="text-amber-700 font-black uppercase tracking-widest text-xs mb-3">One platform. Your own relationships.</p>
+          <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight mb-4">Automate your marketing, not your relationships.</h2>
+          <p className="max-w-2xl mx-auto text-slate-600 mb-6">Travel Pro X is independent marketing technology, not a travel membership or booking agency. Use it alongside your own travel business to create useful content, attract interest and follow up personally.</p>
+          <ActionButton variant="primary" onClick={()=>setIsQuizOpen(true)} className="px-8 py-5">Find My Flight Plan <Plane aria-hidden="true" className="w-5 h-5"/></ActionButton>
+        </div>
+      </section>
       <MembershipPlans/>
       <footer className="bg-white border-t border-slate-200 pt-12 pb-28 px-5 text-center" style={{paddingBottom:'calc(7rem + env(safe-area-inset-bottom, 0px))'}}>
         <div className="flex flex-wrap justify-center gap-6 mb-5 text-xs uppercase font-black tracking-widest text-slate-700"><a href="/#pricing">Memberships</a><a href="/login/">Member Login</a><a href="/blog/">Corporate Blog</a><a href="mailto:hello@callistadigital.com?subject=Affiliate%20%26%20Partnership%20Request">Affiliate &amp; Partnership Requests</a></div>
