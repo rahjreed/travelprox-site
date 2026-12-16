@@ -9,30 +9,139 @@ function layer(paint) {
   const image=document.createElement('canvas');image.width=SIZE;image.height=ROWS*TILE;
   paint(image.getContext('2d'));return image;
 }
-function walls(c,lit,layout) {
+// Destination art palettes: independent of the four reusable collision maps.
+const MAZE_THEMES = Object.freeze({
+  "Aruba": [
+    "#244453",
+    "#63b8b5",
+    "#174f63",
+    "#b2f1e3",
+    "#2794a6"
+  ],
+  "Jamaica": [
+    "#49333b",
+    "#d88a72",
+    "#713e44",
+    "#ffd3a6",
+    "#ae646d"
+  ],
+  "Bermuda": [
+    "#283f38",
+    "#9ab76b",
+    "#405e44",
+    "#def2ac",
+    "#4d9880"
+  ],
+  "Bahama": [
+    "#36334d",
+    "#a294d2",
+    "#4b417a",
+    "#e4d7ff",
+    "#6b82bd"
+  ],
+  "Key Largo": [
+    "#2c4050",
+    "#dfbc79",
+    "#7b583d",
+    "#ffe7ae",
+    "#2d9ba8"
+  ],
+  "Montego": [
+    "#44372f",
+    "#ce9c57",
+    "#684537",
+    "#ffe0a1",
+    "#388579"
+  ],
+  "Kokomo": [
+    "#43304a",
+    "#d68cb1",
+    "#824769",
+    "#ffd2ed",
+    "#6e92c5"
+  ],
+  "Florida Keys": [
+    "#284344",
+    "#75c59b",
+    "#2d685a",
+    "#caffde",
+    "#48acb3"
+  ],
+  "Sunset Key": [
+    "#49363a",
+    "#e7a06a",
+    "#8c4b47",
+    "#ffe1a1",
+    "#c4737b"
+  ],
+  "Coral Cove": [
+    "#2e3c50",
+    "#e4959f",
+    "#884e69",
+    "#ffdbcf",
+    "#3997b5"
+  ],
+  "Palm Panic": [
+    "#323e2c",
+    "#b0ca55",
+    "#4c6c32",
+    "#efffb1",
+    "#639b65"
+  ],
+  "Resort Run": [
+    "#363b4b",
+    "#c3c6bb",
+    "#536b73",
+    "#fff7dc",
+    "#5696ad"
+  ],
+  "Cruise Craze": [
+    "#26344e",
+    "#81a8d6",
+    "#314e88",
+    "#d8ecff",
+    "#397ea8"
+  ],
+  "Midnight Marina": [
+    "#292e45",
+    "#9380ba",
+    "#4d3a70",
+    "#cbbdf7",
+    "#536eb5"
+  ]
+});
+function blend(a,b,t){
+  const v=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+  const x=v(a),y=v(b);
+  return '#'+x.map((n,i)=>Math.round(n+(y[i]-n)*t).toString(16).padStart(2,'0')).join('');
+}
+function destinationColors(destination,lit){
+  const [floor,base,mosaic,accent,water]=MAZE_THEMES[destination]||MAZE_THEMES.Aruba;
+  const stone=lit?blend(base,'#ffffff',.25):base;
+  const top=blend(stone,'#ffffff',.35),mid=blend(stone,'#30263a',.22);
+  const mortar=blend(stone,'#30263a',.45),shadow=blend(stone,'#191b2c',.65);
+  return {sand:[floor,floor,blend(floor,'#ffffff',.025),blend(floor,'#ffffff',.045)],
+    sandLight:blend(floor,'#ffffff',.09),sandDark:blend(floor,'#000000',.10),sandSpeck:blend(floor,'#ffffff',.12),
+    stone,top,mid,mortar,shadow,trim:lit?blend(accent,'#ffffff',.3):accent,
+    tileBlue:mosaic,tileShade:blend(mosaic,accent,.25),
+    water:blend(water,'#132b44',.35),wave:water,foam:blend(water,'#ffffff',.5)};
+}
+function walls(c,lit,layout,destination=layout.name) {
   // Paint only the cached background. Every decorative wall pixel stays
   // inside its original tile, so the visible lanes still match collision.
   const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
   const wall=(x,y)=>layout.rows[y]?.[x]==='#';
   const hash=(x,y)=>((Math.imul(x+17,73856093)^Math.imul(y+31,19349663))>>>0);
-  const sand=['#805b45','#805b45','#825d46','#845e47'];
-  const stone=lit?'#f0c992':'#c99b6e';
-  const top=lit?'#ffeac2':'#f0cda0';
-  const mid=lit?'#d8a77a':'#b47d55';
-  const mortar=lit?'#a77156':'#8b563f';
-  const shadow=lit?'#92574e':'#633e35';
-  const trim=lit?'#ffbda2':layout.palette.edge;
-  const tileBlue=lit?'#966580':layout.palette.wall;
-  const tileShade=lit?'#c38b85':layout.palette.shade;
+  const {sand,sandLight,sandDark,sandSpeck,stone,top,mid,mortar,shadow,trim,tileBlue,tileShade,water,wave,foam}=destinationColors(destination,lit);
   r(0,0,SIZE,ROWS*TILE,sand[0]);
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const px=x*TILE,py=y*TILE,h=hash(x,y);
     if(!wall(x,y)){
       // Low-contrast sand marks avoid the central collectible area.
       r(px,py,TILE,TILE,sand[h%4]);
-      r(px+2+(h%3),py+2,3,1,'#89634a');
-      r(px+10,py+12+(h%2),3,1,'#79543f');
-      if(h%3===0)r(px+2,py+12,1,1,'#91694e');
+      r(px+2+(h%3),py+2,3,1,sandLight);
+      r(px+10,py+12+(h%2),3,1,sandDark);
+      if(h%3===0)r(px+2,py+12,1,1,sandSpeck);
       continue;
     }
     const n=wall(x,y-1),s=wall(x,y+1),w=wall(x-1,y),e=wall(x+1,y);
@@ -74,13 +183,13 @@ function walls(c,lit,layout) {
     // A narrow turquoise shoreline is contained in the outside wall cells.
     if(y===0||y===ROWS-1){
       const yy=y===0?py:py+13;
-      r(px,yy,TILE,3,'#226a82');r(px+(h%4),yy+1,5,1,'#54b7b9');
-      r(px+9,yy+2,4,1,'#9ddbd2');
+      r(px,yy,TILE,3,water);r(px+(h%4),yy+1,5,1,wave);
+      r(px+9,yy+2,4,1,foam);
     }
     if(x===0||x===COLS-1){
       const xx=x===0?px:px+13;
-      r(xx,py,3,TILE,'#226a82');r(xx+1,py+(h%4),1,5,'#54b7b9');
-      r(xx+2,py+9,1,4,'#9ddbd2');
+      r(xx,py,3,TILE,water);r(xx+1,py+(h%4),1,5,wave);
+      r(xx+2,py+9,1,4,foam);
     }
   }
   // The existing five-tile boss office becomes a little thatched resort hut.
@@ -106,10 +215,10 @@ function walls(c,lit,layout) {
 }
 export function createRenderer(canvas) {
   const c=canvas.getContext('2d',{alpha:false});c.imageSmoothingEnabled=false;
-  const beach=layer(postcard);let current=null,board,lit;
+  const beach=layer(postcard);let current=null,currentDestination=null,board,lit;
   return (game,style,time)=>{
     if(game.phase==='title'||game.phase==='over'){c.drawImage(beach,0,0);return;}
-    if(current!==game.layout){current=game.layout;board=layer(c=>walls(c,false,current));lit=layer(c=>walls(c,true,current));}
+    if(current!==game.layout||currentDestination!==game.destination){current=game.layout;currentDestination=game.destination;board=layer(c=>walls(c,false,current,currentDestination));lit=layer(c=>walls(c,true,current,currentDestination));}
     const phase=game.phase==='paused'?game.beforePause:game.phase;
     c.drawImage(phase==='clear' && Math.floor(game.timer/9)%2?lit:board,0,0);
     for(const [key,item] of game.items) {
