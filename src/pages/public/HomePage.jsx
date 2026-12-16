@@ -109,9 +109,9 @@ const HomeView = () => {
             <div className="mb-6 flex flex-col items-center space-y-5">
 
               
-              <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-white tracking-tighter leading-[0.95] uppercase drop-shadow-[0_10px_50px_rgba(0,0,0,0.65)]">
-                YOUR TRAVEL BUSINESS. <br/> 
-                <span className="bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-500 bg-clip-text text-transparent italic drop-shadow-[0_15px_30px_rgba(245,158,11,0.25)]">
+              <h1 className="w-full text-[clamp(1.75rem,8.5vw,3.5rem)] sm:text-6xl md:text-7xl lg:text-8xl font-black text-white tracking-[-0.045em] sm:tracking-tighter leading-[1.02] sm:leading-[0.95] uppercase drop-shadow-[0_10px_50px_rgba(0,0,0,0.65)]">
+                <span className="block"><span className="block sm:inline">YOUR TRAVEL</span>{' '}<span className="block sm:inline">BUSINESS.</span></span>
+                <span className="inline-block mt-1 sm:mt-0 px-1 pb-[0.08em] sm:px-0 sm:pb-0 bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-500 bg-clip-text text-transparent italic drop-shadow-[0_15px_30px_rgba(245,158,11,0.25)]">
                   ELEVATED.
                 </span>
               </h1>
