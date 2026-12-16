@@ -164,7 +164,9 @@ try {
   if(location.pathname.replace(/\/$/,'')==='/dashboard/studio'&&new URLSearchParams(location.search).get('workspace')==='blog'&&new URLSearchParams(location.search).get('view')==='website'){
     const main=document.querySelector('body>main'),root=document.getElementById('blog-studio');
     if(main&&root){main.replaceChildren(root);main.style.cssText='width:100%;max-width:none;margin:0;padding:0;';}
-    const nav=document.querySelector('body>nav');if(nav)nav.hidden=true;
+    // Standalone visitor preview has no subscriber navigation, even when
+    // dashboard CSS explicitly sets the bottom bar to display:grid.
+    document.querySelectorAll('body>nav').forEach(nav=>nav.remove());
     document.body.style.padding='0';
   }else{
     mountDesktopShell(account,logout);
