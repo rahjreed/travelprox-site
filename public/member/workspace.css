@@ -115,3 +115,38 @@ body.dx2-workspace{background:var(--dx2-canvas);color:var(--dx2-text);font-famil
 /* Deliberately dark navy feature banners retain bright gold accents. */
 [data-dx1-theme=light] .dx2-workspace main :is(.hero,.journey-card,.membership-card,.tpx-home-arcade) :is(.gold,.eyebrow,.tag,.textlink,.journey-route [aria-current=step]){color:#f4cd7c}
 [data-dx1-theme=light] .dx2-workspace main :is(.hero,.journey-card) :is(p,small,.notice){color:#e0e9f7}
+
+
+/* Sales-page-inspired light appearance: crisp whites, ink navy and warm gold.
+   Applies only to authenticated workspace chrome; published designs stay intact. */
+:root[data-dx1-theme=light]{
+ --dx2-canvas:#f8fafc;--dx2-surface:#fff;--dx2-raised:#f8fafc;--dx2-field:#fff;
+ --dx2-line:#e2e8f0;--dx2-text:#0f172a;--dx2-muted:#475569;--dx2-gold-ink:#855600;
+ --dx2-shadow:0 8px 24px rgba(15,23,42,.055)
+}
+[data-dx1-theme=light] body.dx2-workspace{background:var(--dx2-canvas)}
+[data-dx1-theme=light] .dx2-workspace .dx1-main{color:var(--dx2-text)}
+[data-dx1-theme=light] .dx2-workspace main :is(.tile,.panel):not(.hero,.journey-card,.membership-card,.tpx-home-arcade,.site-preview,.site-preview *,#player,#player *,#websiteQuizPlayer,#websiteQuizPlayer *, .blog-website *){
+ border-color:var(--dx2-line);border-radius:20px;box-shadow:var(--dx2-shadow)
+}
+[data-dx1-theme=light] .dx2-workspace .tile:not(.site-preview *){text-align:left}
+[data-dx1-theme=light] .dx2-workspace .tile:hover{border-color:#eab308;box-shadow:0 12px 30px rgba(15,23,42,.09)}
+[data-dx1-theme=light] .dx2-workspace .tile .symbol:not(.site-preview *){background:linear-gradient(140deg,#fef3c7,#fde68a);color:#92400e;border:1px solid #f5d576;box-shadow:0 4px 10px #b4530910}
+[data-dx1-theme=light] .dx2-workspace .tile h3{color:#0f172a;font-weight:800;letter-spacing:-.025em}
+[data-dx1-theme=light] .dx2-workspace main>h1,[data-dx1-theme=light] .dx2-workspace #blog-studio>h1{font-weight:900;letter-spacing:-.045em;color:#0f172a}
+[data-dx1-theme=light] .dx2-workspace main>.hero{background:linear-gradient(90deg,#020617ed,#0f172a80),url('https://images.travelprox.com/splash/villa.png') center/cover;border-color:#d6ad5a}
+[data-dx1-theme=light] .dx2-workspace main .journey-card{background:linear-gradient(130deg,#020617,#1e293b);border-color:#d6ad5a}
+[data-dx1-theme=light] .dx2-workspace #blog-studio>p{color:#475569}
+[data-dx1-theme=light] .dx2-workspace #blog-studio>#blog-tools{gap:16px;margin-block:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+[data-dx1-theme=light] .dx2-workspace #blog-tools>.tile{padding:24px;min-height:166px;display:flex;flex-direction:column;align-items:flex-start}
+[data-dx1-theme=light] .dx2-workspace #blog-tools>.tile .tag{margin-top:auto;padding-top:12px;font-weight:800}
+[data-dx1-theme=light] .dx2-workspace #blog-tools>.tile p{margin:5px 0;color:#475569}
+[data-dx1-theme=light] .dx2-workspace #blog-studio>section.panel:has(progress),[data-dx1-theme=light] .dx2-workspace #blog-studio>section.panel:has(a[href*="go-beyond"]){background:linear-gradient(145deg,#fff,#fffbeb);border-color:#e7c77c}
+[data-dx1-theme=light] .dx2-workspace #blog-studio progress{display:block;width:100%;max-width:360px;accent-color:#d69e12;margin:16px 0}
+[data-dx1-theme=light] .dx2-workspace #blog-studio :is(button:not(.tile),.button):not(.blog-website *){background:linear-gradient(135deg,#fcd34d,#fbbf24);color:#0f172a;border:1px solid #e8b320;box-shadow:0 3px 9px #b4530914;font-weight:800}
+[data-dx1-theme=light] .dx2-workspace #blog-view label{display:block;margin:14px 0}
+[data-dx1-theme=light] .dx2-workspace #blog-view label :is(input,textarea,select){display:block;width:100%;margin-top:6px}
+[data-dx1-theme=light] .dx2-workspace>nav{background:#fff;border-color:#e2e8f0;box-shadow:0 -5px 24px #0f172a0a}
+[data-dx1-theme=light] .dx2-workspace>nav a{color:#475569}
+[data-dx1-theme=light] .dx2-workspace>nav a[aria-current=page]{color:#855600}
+@media(max-width:600px){[data-dx1-theme=light] .dx2-workspace #blog-studio>#blog-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}[data-dx1-theme=light] .dx2-workspace #blog-tools>.tile{padding:16px;min-height:155px}}
