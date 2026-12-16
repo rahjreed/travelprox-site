@@ -37,6 +37,17 @@ export const customStyles = `
   .gold-glow-hover:hover {
     box-shadow: 0 0 60px -5px rgba(245, 158, 11, 0.45);
   }
+  /* A brief gold halo every three seconds, without moving the CTA or changing its text. */
+  @keyframes flight-plan-pulse {
+    0%, 36%, 100% { box-shadow: 0 6px 24px rgba(15,23,42,.28), 0 0 0 0 rgba(251,191,36,0); }
+    8% { box-shadow: 0 6px 24px rgba(15,23,42,.28), 0 0 0 3px rgba(251,191,36,.65); }
+    30% { box-shadow: 0 6px 24px rgba(15,23,42,.28), 0 0 0 10px rgba(251,191,36,0); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-testid="floating-flight-plan"][aria-hidden="false"]:not(:hover):not(:focus-visible) {
+      animation: flight-plan-pulse 3s ease-out infinite;
+    }
+  }
   /* Custom scrollbar */
   ::-webkit-scrollbar {
     width: 8px;
