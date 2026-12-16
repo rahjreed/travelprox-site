@@ -28,6 +28,22 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
  }
  let state;
  try{state=await request(endpoint);}catch(e){status.textContent='Blog storage unavailable: '+e.message;return;}
+ const trialPanel=document.createElement('section');trialPanel.className='panel';trialPanel.style.cssText='border:1px solid #b9914c;margin:16px 0;padding:20px';
+ root.querySelector('.panel').after(trialPanel);
+ function renderTrial(){
+  const t=state.trial;if(!t)return;
+  trialPanel.replaceChildren();
+  const heading=document.createElement('h2');heading.textContent=t.activated?(t.expired?'Your 30-day trial has ended':t.daysRemaining+' days remaining in your free blog trial'):'Your first 30 days of Blog Studio are free';
+  const message=document.createElement('p');
+  message.textContent=!t.activated?'Activate your one-time complimentary trial whenever you are ready.':t.expired?'Your articles are preserved. Continue with Blog Studio when paid access becomes available.':t.daysRemaining<=3?'Your trial is ending soon. Keep your articles and continue with Blog Studio for the planned monthly rate.':t.daysRemaining<=9?'Keep your publishing momentum going. Continue with Blog Studio after your trial.':'Create articles and build your travel content library during your complimentary trial.';
+  const terms=document.createElement('p');terms.textContent='Then $19.97/month with your explicit approval. No automatic charges. Active TPX membership required.';
+  trialPanel.append(heading,message,terms);
+  if(t.testing){const note=document.createElement('p');note.textContent='Testing mode: access remains complimentary even after the countdown ends. Paid checkout and email reminders are not yet connected.';trialPanel.append(note);}
+  const progress=document.createElement('progress');progress.max=30;progress.value=t.daysRemaining;progress.setAttribute('aria-label','Complimentary days remaining');if(t.activated)trialPanel.append(progress);
+  const action=document.createElement('button');action.type='button';
+  action.textContent=!t.activated?'Activate my 30-day trial':t.upgradeRequested?'Continuation interest saved':'I want to continue after my trial';
+  action.disabled=t.upgradeRequested;action.onclick=()=>change(t.activated?'request-upgrade':'activate-trial',{});trialPanel.append(action);
+ }
  const previewUrl='/dashboard/studio/?workspace=blog&view=website';
  const previewTile=[...tools.children].find(b=>b.querySelector('h3')?.textContent==='View My Blog');
  if(previewTile){
@@ -50,6 +66,7 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
  function clear(){id='';image='';for(const f of fields)f.value='';}
  function edit(a){id=a.id;image=a.image;title.value=a.title;category.value=a.category;body.value=a.body;file.value='';seo.value=a.seo;cta.value=a.cta;url.value=a.url;open('New Article');}
  function render(){
+  renderTrial();
   name.value=state.design.name;
   library.replaceChildren(el('h2','My Articles'),button('New article',()=>{clear();open('New Article');}));
   if(!state.articles.length)library.append(el('p','No articles yet.'));
@@ -61,8 +78,11 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
   const list=document.createElement('div');list.style.display='grid';list.style.gap='16px';list.style.gridTemplateColumns='repeat(auto-fit,minmax(min(240px,100%),1fr))';
   for(const a of state.articles.filter(a=>a.status==='preview-published')){const item=document.createElement('article');item.className='panel';if(a.image){const img=document.createElement('img');img.src=a.image;img.alt='';img.style.cssText='width:100%;max-height:220px;object-fit:cover;border-radius:8px';item.append(img);}const h=el('h3',a.title);h.style.color='#b9914c';const copy=el('p',a.body);copy.style.whiteSpace='pre-wrap';item.append(h,el('small',a.category),copy);if(a.cta&&a.url){const link=el('a',a.cta);link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link);}list.append(item);}
   if(!list.children.length)list.append(el('p','Publish an article to private preview to see it here.'));preview.append(list);
+  const allowed=state.trial?.canEdit!==false;
+  for(const b of [...buttons,...editor.querySelectorAll('button'),...library.querySelectorAll('button'),...calendar.querySelectorAll('button')])b.disabled=!allowed;
+  for(const field of [...fields,name,...calendar.querySelectorAll('input')])field.disabled=!allowed;
  }
- async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state=await request(endpoint,{operation,revision:state.revision,data});render();status.textContent='Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
+ async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state=await request(endpoint,{operation,revision:state.revision,data});render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
  file.onchange=()=>{const f=file.files[0];if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>130000){file.value='';status.textContent='Choose a PNG, JPEG or WebP image under 130 KB for this preview.';return;}reading=true;const reader=new FileReader();reader.onload=()=>{image=String(reader.result);reading=false;};reader.onerror=()=>{reading=false;status.textContent='Image could not be read.';};reader.readAsDataURL(f);};
  async function saveArticle(){if(reading||busy)return false;const previous=new Set(state.articles.map(a=>a.id));const ok=await change('article',{id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image});if(ok&&!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';return ok;}
  save.onclick=saveArticle;publish.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))location.assign(previewUrl);};
