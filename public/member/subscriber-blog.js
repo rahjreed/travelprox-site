@@ -9,9 +9,18 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
   const page=document.createElement('section');page.className='panel';page.style.cssText='padding:clamp(16px,4vw,40px);border:1px solid #b9914c';
   page.innerHTML='<a class="textlink" href="/dashboard/studio/?workspace=blog">← Back to Blog Studio</a><section style="background:#14243a;color:#f3f5f9;padding:clamp(22px,5vw,48px);border-radius:16px;margin:18px 0"><p style="color:#e6c785;font-size:12px;font-weight:800;letter-spacing:.12em">CALLISTA DIGITAL · BESPOKE DESIGN</p><h1 style="color:#fff;margin:12px 0">Go beyond the template.</h1><p style="color:#e2e8f0;font-size:18px;max-width:650px">Your travel business has its own identity. Give it a website and blog designed around your brand, your audience and your ambitions.</p><p style="color:#e6c785">Custom design. Professional branding. Personal attention.</p></section><h2>Built around you, not a template</h2><div class="grid" id="beyond-benefits"></div><h2>Choose the experience that fits your business</h2><div class="grid"><section class="panel"><h3>TPX Blog Studio</h3><p>Self-service publishing with ready-made layouts, color controls and a simple article editor. Ideal for getting started quickly.</p></section><section class="panel" style="border:1px solid #b9914c"><h3>Callista Digital custom blog</h3><p>Individually designed around your brand and goals, with a tailored website and blog experience. Scope, integrations and ongoing support are agreed in your personalized quote.</p></section></div><h2>How it works</h2><p><strong>1. Tell us about your brand.</strong> Share your business, audience and design goals.</p><p><strong>2. Get a personalized proposal.</strong> We discuss your requirements, scope and pricing before you commit.</p><p><strong>3. Bring your brand to life.</strong> Callista Digital builds the agreed custom experience for your review.</p><section class="panel" style="border:1px solid #b9914c;margin-top:24px"><h2>Ready to go beyond?</h2><p>Tell us what you have in mind. There is no automatic purchase or change to your TPX membership.</p><a id="beyond-email" href="mailto:hello@callistadigital.com" style="display:inline-block;background:#e6c785;color:#14243a;padding:14px 20px;border-radius:9px;font-weight:800;text-decoration:none">Email Callista Digital →</a><p><small>hello@callistadigital.com · Opens your email app so you can review and send your inquiry.</small></p></section>';
   const grid=page.querySelector('#beyond-benefits');
-  for(const [title,copy] of [['Distinctive visual identity','A custom layout, typography and color direction that reflects your business.'],['Professional first impression','A cohesive experience designed for your audience across desktop and mobile.'],['Content with purpose','Tailored article layouts and calls to action aligned with your travel marketing goals.'],['Room to grow','Discuss custom pages, integrations and future features based on your needs.']]){
-   const card=document.createElement('section');card.className='panel';const heading=document.createElement('h3'),p=document.createElement('p');heading.textContent=title;p.textContent=copy;card.append(heading,p);grid.append(card);
+  const icon=(d)=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width','32');s.setAttribute('height','32');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.6');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.style.color='#b9914c';const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',d);s.append(p);return s;};
+  for(const [title,copy,d] of [
+   ['Distinctive visual identity','A custom layout, typography and color direction that reflects your business.','M12 3a9 9 0 1 0 0 18h1.5a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.6H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z M7.5 10h.01 M10 6.5h.01 M15 7h.01 M17.5 11h.01'],
+   ['Professional first impression','A cohesive experience designed for your audience across desktop and mobile.','M3 4h18v13H3z M8 21h8 M12 17v4 M3 8h18'],
+   ['Content with purpose','Tailored article layouts and calls to action aligned with your travel marketing goals.','M4 3h12l4 4v14H4z M8 11h8 M8 15h8 M8 18h5'],
+   ['Room to grow','Discuss custom pages, integrations and future features based on your needs.','M3 3v18h18 M6 16l5-6 4 3 6-8 M16 5h5v5']
+  ]){
+   const card=document.createElement('section');card.className='panel';const heading=document.createElement('h3'),p=document.createElement('p');heading.textContent=title;p.textContent=copy;card.append(icon(d),heading,p);grid.append(card);
   }
+  const comparison=page.querySelectorAll('.grid')[1];
+  comparison.children[0].prepend(icon('M4 4h16v16H4z M4 10h16 M10 10v10'));
+  comparison.children[1].prepend(icon('M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'));
   const subject='TPX Go Beyond | Custom blog inquiry';
   const message='Hello Callista Digital,\n\nI am interested in the Go Beyond custom blog service.\n\nBusiness name:\nCurrent website (if any):\nBrand or design goals:\n\nPlease let me know the next steps.\n';
   page.querySelector('#beyond-email').href='mailto:hello@callistadigital.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message);
@@ -19,6 +28,15 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
  }
  let state;
  try{state=await request(endpoint);}catch(e){status.textContent='Blog storage unavailable: '+e.message;return;}
+ const previewUrl='/dashboard/studio/?workspace=blog&view=website';
+ const previewTile=[...tools.children].find(b=>b.querySelector('h3')?.textContent==='View My Blog');
+ if(previewTile){
+  const link=document.createElement('a');link.className=previewTile.className;link.href=previewUrl;link.target='_blank';link.rel='noopener';link.style.textAlign='left';link.innerHTML=previewTile.innerHTML;link.querySelector('p').textContent='Open your blog as visitors would see it';link.querySelector('.tag').textContent='Open website preview ↗';previewTile.replaceWith(link);
+ }
+ if(new URLSearchParams(location.search).get('view')==='website'){
+  const {renderBlogWebsite}=await import('./subscriber-blog-website.js');
+  renderBlogWebsite(root,state);return;
+ }
  const editor=panels.get('New Article'),design=panels.get('Blog Designer'),library=panels.get('My Articles'),calendar=panels.get('Publishing Calendar'),preview=panels.get('View My Blog');
  const fields=editor.querySelectorAll('input,textarea'),[title,category,body,file,seo,cta,url]=fields;
  let id='',image='',reading=false,busy=false;
@@ -47,7 +65,7 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
  async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state=await request(endpoint,{operation,revision:state.revision,data});render();status.textContent='Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
  file.onchange=()=>{const f=file.files[0];if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>130000){file.value='';status.textContent='Choose a PNG, JPEG or WebP image under 130 KB for this preview.';return;}reading=true;const reader=new FileReader();reader.onload=()=>{image=String(reader.result);reading=false;};reader.onerror=()=>{reading=false;status.textContent='Image could not be read.';};reader.readAsDataURL(f);};
  async function saveArticle(){if(reading||busy)return false;const previous=new Set(state.articles.map(a=>a.id));const ok=await change('article',{id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image});if(ok&&!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';return ok;}
- save.onclick=saveArticle;publish.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))open('View My Blog');};
+ save.onclick=saveArticle;publish.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))location.assign(previewUrl);};
  saveDesign.onclick=()=>change('design',{name:name.value,layout:layout.value,accent:accent.value});
  editor.append(button('Start fresh',clear),button('Remove featured image',()=>{image='';file.value='';}));
  for(const b of buttons)b.disabled=false;
