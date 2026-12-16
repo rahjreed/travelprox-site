@@ -106,20 +106,20 @@ const HomeView = () => {
 
         <div className="relative z-10 w-full max-w-6xl text-center">
           <ScrollReveal>
-            <div className="mb-10 flex flex-col items-center space-y-8">
+            <div className="mb-6 flex flex-col items-center space-y-5">
 
               
-              <h1 className="text-6xl sm:text-8xl md:text-[10rem] lg:text-[12rem] xl:text-[13rem] font-black text-white tracking-tighter leading-[0.8] uppercase drop-shadow-[0_10px_50px_rgba(0,0,0,0.65)]">
-                TRAVEL MARKETING <br/> 
+              <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-white tracking-tighter leading-[0.95] uppercase drop-shadow-[0_10px_50px_rgba(0,0,0,0.65)]">
+                YOUR TRAVEL BUSINESS. <br/> 
                 <span className="bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-500 bg-clip-text text-transparent italic drop-shadow-[0_15px_30px_rgba(245,158,11,0.25)]">
-                  HUB.
+                  ELEVATED.
                 </span>
               </h1>
               
             </div>
             
           {/* Sales video placeholder — replace with approved video before launch. */}
-          <div className="max-w-3xl mx-auto mb-8 overflow-hidden rounded-[32px] border border-amber-400/40 bg-slate-950 shadow-2xl">
+          <div className="max-w-4xl mx-auto mb-8 overflow-hidden rounded-[32px] border border-amber-400/40 bg-slate-950 shadow-2xl">
             <div className="relative aspect-video flex flex-col items-center justify-center gap-3 px-6 text-center bg-gradient-to-br from-slate-800 via-slate-950 to-slate-900">
               <Plane aria-hidden="true" className="absolute top-6 right-6 w-6 h-6 text-amber-400/40 rotate-45"/>
               <PlayCircle aria-hidden="true" className="w-16 h-16 sm:w-20 sm:h-20 text-amber-400" strokeWidth={1.3}/>
@@ -253,7 +253,7 @@ const HomeView = () => {
             <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tight mb-5">Turn your travel knowledge into <span className="text-amber-400">content that lasts.</span></h2>
             <p className="text-slate-300 leading-relaxed mb-6">Blog Studio gives travel marketers a dedicated place to write, design and manage their own branded travel journal. Build a library of useful stories and guides that can complement your social content and invite readers to explore your offers.</p>
             <ul className="space-y-3 mb-6">{['Dedicated article editor with drafts and featured images','Customizable blog name, colors and template layouts','SEO description and travel offer buttons','Private website preview with individual article pages'].map(item=><li key={item} className="flex gap-3 items-start text-slate-200"><CheckCircle2 aria-hidden="true" className="w-5 h-5 shrink-0 text-amber-400 mt-0.5"/>{item}</li>)}</ul>
-            <div className="rounded-2xl border border-amber-400/40 bg-slate-900 p-5"><p className="text-amber-300 font-bold text-sm uppercase tracking-wider">Complimentary during preview</p><p className="font-black text-3xl mt-2">$19.97<span className="text-sm font-medium text-slate-300">/month planned add-on</span></p><p className="text-slate-300 text-xs mt-3">Public publishing, automatic scheduling and readership analytics are still in development. No add-on billing is active.</p></div>
+            <p className="text-slate-300 text-sm">Complimentary during preview. Public publishing, automatic scheduling and readership analytics are still in development.</p><a href="#pricing" className="inline-flex mt-4 font-bold text-amber-300 underline underline-offset-4">Explore memberships and add-ons →</a>
           </ScrollReveal>
           <div className="rounded-3xl border border-slate-700 bg-slate-900 p-5 sm:p-8 shadow-xl">
             <div className="flex items-center justify-between gap-2 border-b border-slate-700 pb-4 mb-5"><span className="text-lg font-black">Blog Studio</span><span className="rounded-full bg-amber-400 text-slate-950 text-xs font-black px-3 py-1">PRO</span></div>
