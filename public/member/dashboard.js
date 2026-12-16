@@ -132,12 +132,12 @@ try {
     const blog=new URLSearchParams(location.search).get('workspace')==='blog';
     if(grid&&!blog){
       const tile=document.createElement('a');tile.className='tile tool';tile.href='/dashboard/studio/?workspace=blog';
-      tile.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3h12l4 4v14H4z M8 11h8 M8 15h8"/></svg></span><h3>Blog Studio</h3><p>Publish travel stories and turn readers into leads.</p><span class="tag">Free preview access</span>';
+      tile.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3h12l4 4v14H4z M8 11h8 M8 15h8"/></svg></span><h3>Blog Studio</h3><p>Publish travel stories and turn readers into leads.</p><span class="tag">30 days free</span>';
       grid.append(tile);
     }else if(blog){
       const main=document.querySelector('main'),header=main.querySelector(':scope>header');
       const root=document.createElement('section');root.id='blog-studio';
-      root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>Complimentary preview access</strong><p>Explore and save your blog without payment. Future add-on: $19.97/month. Public publishing is not connected yet.</p></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
+      root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>30 days free · Blog Studio</strong><p>Activate your one-time blog trial, then choose whether to continue for $19.97/month. Complimentary testing access remains available; public publishing is not connected yet.</p></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
       main.replaceChildren(...[header,root].filter(Boolean));
       const tools=root.querySelector('#blog-tools'),view=root.querySelector('#blog-view');
       const {connectBlogStudio}=await import('./subscriber-blog.js');
