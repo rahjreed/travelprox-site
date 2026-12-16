@@ -18,3 +18,16 @@ body>.tpx-prompterson-return{box-sizing:border-box;max-width:1152px;margin:0 aut
 .tpx-prompterson-return-link:hover{background:#1e293b;color:#fde68a}
 .tpx-prompterson-return-link:focus-visible{outline:2px solid #fbbf24;outline-offset:3px}
 body:has(.app.camera-mode)>.tpx-prompterson-return{display:none}
+
+
+/* Kai's illustrated travel-guide postcard: presentation only. */
+.tpx-kai-guide{display:flex;align-items:center;gap:16px;padding:13px 16px;margin:18px 0;border:1px solid #a78648;border-radius:12px;background:linear-gradient(135deg,#14243a,#1d3049);color:#f8fafc;box-shadow:0 4px 12px #0002}
+.tpx-kai-guide img{display:block;width:88px;height:88px;flex:0 0 88px;object-fit:cover;object-position:center 30%;border:2px solid #d0ad66;border-radius:7px;background:#18243a}
+.tpx-kai-copy{min-width:0;flex:1}
+.tpx-kai-label{display:block;font-size:10px;letter-spacing:.11em;font-weight:900;color:#f4cd7c}
+.tpx-kai-guide .tpx-kai-copy p{margin:6px 0 0;color:#edf2fa;font-size:14px;line-height:1.5}
+:root[data-dx1-theme=light] .tpx-kai-guide{background-color:#f3e6ca;background-image:var(--tpx-paper-grain),linear-gradient(135deg,#faf0db,#e5d0a7);border-color:#b69a70;border-radius:6px;box-shadow:0 3px 0 #ad987233;color:#35291d}
+:root[data-dx1-theme=light] .tpx-kai-guide img{border:3px solid #faf0db;outline:1px solid #ae9165;box-shadow:0 2px 5px #79532a33;transform:rotate(-2deg)}
+:root[data-dx1-theme=light] .tpx-kai-guide .tpx-kai-label{color:#79532a}
+:root[data-dx1-theme=light] .tpx-kai-guide .tpx-kai-copy p{color:#503e2c}
+@media(max-width:540px){.tpx-kai-guide{gap:12px;padding:11px;margin:14px 0}.tpx-kai-guide img{width:64px;height:64px;flex-basis:64px}.tpx-kai-guide .tpx-kai-copy p{font-size:13px}.tpx-kai-label{font-size:9px}}
