@@ -18,6 +18,13 @@ export async function itineraryExperience({container}={}){
     if(daily){const details=node('details'),summary=node('summary','Daily flight routine',details);summary.className='textlink';daily.before(details);details.append(daily);daily.replaceChildren();node('h2','Earned flight activity',daily);for(const [name,id,cap]of[['Marketing prompts','script',3],['30-second recordings','record',1],['Qualifying leads','lead',3]]){const p=node('p','',daily);p.dataset.dailyActivity=id;p.dataset.label=name;p.dataset.cap=cap;}node('p','XP is calculated by the server. Repeated content, self-submissions and unverified contacts do not earn points. Daily limits reset at midnight UTC.',daily);}
   }
   if(tool){banner=node('section');banner.className='itinerary-banner';banner.setAttribute('aria-label','Marketing Itinerary guidance');const dashboardReturn=main===document.body?main.querySelector(':scope > .tpx-prompterson-return'):null;if(dashboardReturn)dashboardReturn.after(banner);else main.prepend(banner);}
+  function kaiGuide(parent,text){
+    const guide=node('aside','',parent);guide.className='tpx-kai-guide';guide.setAttribute('aria-label','Kai, your itinerary guide');
+    const portrait=node('img','',guide);portrait.src='/signature/assets/asset-04.webp';portrait.alt='Kai';portrait.width=88;portrait.height=88;portrait.decoding='async';
+    const copy=node('div','',guide);copy.className='tpx-kai-copy';
+    node('span','KAI • YOUR MARKETING GUIDE',copy).className='tpx-kai-label';
+    node('p',text,copy);
+  }
   function render(){
     const done=journey.eligible.filter(id=>journey.completed[id]).length,rank=passport(journey.xp),next=journey.next;
     document.querySelectorAll('[data-xp]').forEach(el=>el.textContent=journey.xp+' XP');
@@ -36,6 +43,7 @@ export async function itineraryExperience({container}={}){
       const progress=node('progress','',panel);progress.max=journey.eligible.length;progress.value=done;progress.setAttribute('aria-label','Itinerary task completion');
       if(next){node('h2',missions[next].title,panel);node('p',objective(),panel);continueLink(panel);}
       else{node('h2','Cleared for takeoff!',panel);node('p','Your qualifying marketing tasks are complete. Keep creating and earning Passport XP.',panel);continueLink(panel,'Explore my dashboard →');}
+      kaiGuide(panel,next?'Ready for your next destination? Focus on one mission at a time. Every step moves your business forward.':'You made it! Keep creating, building relationships and collecting Passport stamps.');
       if(journey.eligible.length<7)node('p','Your Launch itinerary includes Marketing Brief, Prompt Studio and Mr. Prompterson. Business tools join your itinerary with Economy or above.',panel);
       const route=node('ol','',panel);route.className='journey-route';
       for(const id of journey.eligible){const li=node('li','',route);if(id===next)li.setAttribute('aria-current','step');const link=node('a',(journey.completed[id]?'✓ ':id===next?'Current task · ':'')+missions[id].title,li);link.href=destination(journey,id);link.onclick=resume;}
@@ -50,6 +58,7 @@ export async function itineraryExperience({container}={}){
       node('h2',next?missions[next].title:'Your itinerary is complete',banner);
       const isHere=path===destination(journey).split('?')[0];
       node('p',next?(isHere?objective():'Current objective: '+objective()):'Keep using your tools to build on your achievements.',banner);
+      if(next&&isHere)kaiGuide(banner,'You’re at the right destination. '+objective());
       if(journey.completed[tool])node('p',tool==='record'&&journey.recordingConfirmed&&!journey.recordingVerified?'✓ Recording confirmed for itinerary progress. Recording XP requires verification.':'✓ '+missions[tool].title+' task saved to your Passport.',banner);
       if(next&&isHere&&journey.destinationChecks?.[next]&&!journey.destinationPassed?.includes(next))renderKnowledgeCheck(banner,next);
       const actions=node('div','',banner);actions.className='journey-actions';
