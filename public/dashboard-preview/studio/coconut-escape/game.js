@@ -15,17 +15,6 @@ const recordsKey=bestKey+'-records-v2';
 let records={level:0,cleared:0,lifeSeconds:0};
 try{const saved=JSON.parse(localStorage.getItem(recordsKey)||'null');if(saved)for(const k of Object.keys(records))if(Number.isSafeInteger(saved[k])&&saved[k]>=0)records[k]=saved[k];}catch{}
 const modeKey=bestKey+'-mode',savePrefix=bestKey+'-save-v1:';
-// Control placement is a device/edition preference, independent of the save slots.
-const padSideKey='tpx-coconut-pad-side';
-const sideSelect=$('padSide');
-function setPadSide(value){
-  const side=value==='right'?'right':'left';
-  document.documentElement.dataset.padSide=side;sideSelect.value=side;
-  try{localStorage.setItem(padSideKey,side);}catch{}
-}
-let storedSide='left';try{storedSide=localStorage.getItem(padSideKey)||'left';}catch{}
-setPadSide(storedSide);sideSelect.addEventListener('change',()=>setPadSide(sideSelect.value));
-
 let mode='adventure',activeSlot=null,stale=false,saveError='',lastSaved=0;
 try{if(localStorage.getItem(modeKey)==='classic')mode='classic';}catch{}
 const slotKey=()=>savePrefix+mode;
@@ -90,28 +79,17 @@ for(let y=0;y<26;y++){
 }
 palm(logo,8,31,.88);logo.fillStyle='#65bca9';logo.fillRect(1,31,33,2);
 
-// Reuse the original title, cabinet controls and scoreboard in the landscape
-// side wells; restore their original DOM positions on returning to portrait/menu.
-const widePlay=matchMedia('(orientation: landscape)');
-const cabinet=document.querySelector('.cabinet');
-const controlWing=document.createElement('div'),infoWing=document.createElement('div');
-controlWing.className='landscape-wing control-wing';infoWing.className='landscape-wing info-wing';
-cabinet.append(controlWing,infoWing);
-const placements=[
-  [document.querySelector('.mast'),controlWing],
-  [$('padDeck'),controlWing],
-  [document.querySelector('.hud'),infoWing],
-  [document.querySelector('.deck'),infoWing],
-  [document.querySelector('.sound-tools'),infoWing]
-].map(([node,target])=>{const anchor=document.createComment('original cabinet position');node.before(anchor);return {node,target,anchor};});
-let wingsActive=false;
-function arrangeCabinet(){
-  const active=widePlay.matches&&!['title','over'].includes(game.phase);
-  if(active===wingsActive)return;
-  wingsActive=active;
-  for(const {node,target,anchor} of placements){if(active)target.append(node);else anchor.after(node);}
+// Mobile browsers can ignore the PWA orientation preference. Pause rather
+// than changing game layout or letting the simulation run off screen.
+const sideways=matchMedia('(orientation: landscape) and (pointer: coarse)');
+function checkPortrait(){
+  const blocked=sideways.matches;
+  $('portraitNotice').hidden=!blocked;
+  document.documentElement.classList.toggle('portrait-blocked',blocked);
+  document.querySelector('.shell').inert=blocked;
+  if(blocked&&['play','ready','death','clear'].includes(game.phase))pause();
 }
-widePlay.addEventListener('change',arrangeCabinet);
+sideways.addEventListener('change',checkPortrait);
 
 function update() {
   if(game.phase!=='title'){
@@ -125,13 +103,13 @@ function update() {
     best=game.score;try{localStorage.setItem(bestKey,String(best));}catch{}
   }
   setText($('best'),pad(best,6));setText($('level'),pad(game.level,2));setText($('lives'),String(game.lives));
-  setText($('islandName'),game.destination.toUpperCase());
+  setText($('islandName'),game.destination.toUpperCase()+(game.phase==='title'?'':' · LEVEL '+pad(game.level,2)));
   setText($('titleIslandName'),game.destination.toUpperCase());
   canvas.setAttribute('aria-label',game.destination+' maze. Steer with a controller, keyboard, swipe or the arcade touch pad.');
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   document.documentElement.classList.toggle('in-game',!title&&!over);
-  arrangeCabinet();
+
   $('titles').hidden=!title&&!over;
   $('travelerSelect').hidden=!title&&!over;
   $('modeSelect').hidden=!title&&!over;
@@ -161,10 +139,11 @@ function update() {
 function resetClock(){lastTime=null;debt=0;dirty=true;}
 function pause() {game.pause();if(game.phase==='paused')saveNow();audio.stop();resetClock();update();}
 function resume() {
-  if(stale)return;game.resume();resetClock();canvas.focus({preventScroll:true});update();
+  if(stale||sideways.matches)return;game.resume();resetClock();canvas.focus({preventScroll:true});update();
   audio.enable().then(()=>audio.sync(game));
 }
 function start(forceNew=false) {
+  if(sideways.matches)return;
   if(stale&&!['title','over'].includes(game.phase))return;
   if(['title','over'].includes(game.phase))refreshSlot();
   const existing=activeSlot.slot.active;
@@ -302,4 +281,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-
+checkPortrait();
