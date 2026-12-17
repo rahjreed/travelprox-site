@@ -49,7 +49,10 @@
               <div class="logo" aria-label="Coconut Escape"><span>COCONUT</span><span>ESCAPE</span></div>
             </div>
             <div class="banner" hidden id="banner" role="status"></div>
-            <button type="button" class="start" id="action"><span class="play-icon" aria-hidden="true"></span> <b>Start game</b></button>
+            <div class="start-actions">
+              <button type="button" class="start" id="action"><span class="play-icon" aria-hidden="true"></span> <b>Start game</b></button>
+              <button type="button" class="download-app" id="installArcade" hidden><span aria-hidden="true">↓</span> Download App</button>
+            </div>
           </div>
           <div class="deck"><div class="readout"><span></span><output id="status">Ready to play</output></div>
             <div class="deck-tools"><button id="restart" type="button" hidden>New attempt</button> <button id="saveExit" type="button" hidden>Save &amp; exit</button> <button id="pause" type="button" disabled>Pause</button></div></div>
@@ -98,6 +101,12 @@
       <footer><span class="keyboard"><kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd> Move <i>·</i> <kbd>Space</kbd> Pause</span><span class="swipe">Tap or swipe the arcade pad. Maze swipes also work.</span><span>High scores saved on this device.</span></footer>
     </main>
   </div>
+  <dialog class="install-dialog" id="installDialog" aria-labelledby="installTitle">
+    <h2 id="installTitle">Download Coconut Escape</h2>
+    <p><strong>iPhone or iPad:</strong> Open this page in Safari, tap Share, then Add to Home Screen.</p>
+    <p><strong>Android or desktop:</strong> Open your browser menu and choose Install app or Add to Home Screen if available.</p>
+    <form method="dialog"><button type="submit">Done</button></form>
+  </dialog>
 </body>
 </html>
 

@@ -1,7 +1,52 @@
-let offer=null;const install=document.getElementById('installArcade');
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;install.hidden=false;});
-install?.addEventListener('click',async()=>{if(!offer)return;const prompt=offer;offer=null;install.hidden=true;await prompt.prompt();});
-window.addEventListener('appinstalled',()=>{if(install)install.hidden=true;offer=null;});
+let offer = null;
+const install = document.getElementById('installArcade');
+const dialog = document.getElementById('installDialog');
+const standalone = matchMedia('(display-mode: standalone)');
+const installKey = 'coconut-escape-installed:' + location.pathname.replace(/\/$/, '');
+let installConfirmed = false;
+try { installConfirmed = localStorage.getItem(installKey) === 'yes'; } catch {}
+const installed = () => installConfirmed || standalone.matches || navigator.standalone === true;
+function rememberInstall(value) {
+  installConfirmed = value;
+  try {
+    if (value) localStorage.setItem(installKey, 'yes');
+    else localStorage.removeItem(installKey);
+  } catch {}
+  syncInstallButton();
+}
+
+function syncInstallButton() {
+  if (install) install.hidden = installed();
+}
+syncInstallButton();
+standalone.addEventListener?.('change', syncInstallButton);
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  offer = event;
+  rememberInstall(false);
+});
+install?.addEventListener('click', async () => {
+  if (!offer) {
+    dialog.showModal();
+    return;
+  }
+  const prompt = offer;
+  offer = null;
+  install.disabled = true;
+  try {
+    await prompt.prompt();
+    if ((await prompt.userChoice).outcome === 'accepted') rememberInstall(true);
+  } catch {
+    dialog.showModal();
+  } finally {
+    install.disabled = false;
+  }
+});
+window.addEventListener('appinstalled', () => {
+  offer = null;
+  if (dialog?.open) dialog.close();
+  rememberInstall(true);
+});
 if('serviceWorker' in navigator){
   const update=document.getElementById('updateArcade');
   let refreshing=false,requested=false;

@@ -176,3 +176,13 @@ html.in-game body{touch-action:none}
   .in-game:not(.portrait-turned) .control-deck{display:flex}
   .in-game:not(.portrait-turned) .control-deck .power-tools{flex-direction:row;padding:3px 0}
 }
+.start-actions{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);display:grid;gap:12px;max-width:95%;z-index:1}
+.start-actions .start{position:relative;left:auto;bottom:auto;transform:none}
+.start-actions .start:active{bottom:auto;transform:translateY(2px)}
+.download-app{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:2px solid #89ead0;border-radius:6px;background:#12362f;color:#edfff8;font-size:15px;font-weight:800}
+.download-app:hover{background:#1d5044}
+.in-game .download-app{display:none}
+.install-dialog{width:min(90vw,420px);padding:22px;border:2px solid #89ead0;border-radius:10px;background:#182334;color:#f5f0e6}
+.install-dialog::backdrop{background:#080d18bb}
+.install-dialog h2{margin:0 0 12px;font-size:20px}
+.install-dialog button{padding:8px 16px;background:#12362f;border:1px solid #89ead0;border-radius:5px}
