@@ -90,6 +90,29 @@ for(let y=0;y<26;y++){
 }
 palm(logo,8,31,.88);logo.fillStyle='#65bca9';logo.fillRect(1,31,33,2);
 
+// Reuse the original title, cabinet controls and scoreboard in the landscape
+// side wells; restore their original DOM positions on returning to portrait/menu.
+const widePlay=matchMedia('(orientation: landscape)');
+const cabinet=document.querySelector('.cabinet');
+const controlWing=document.createElement('div'),infoWing=document.createElement('div');
+controlWing.className='landscape-wing control-wing';infoWing.className='landscape-wing info-wing';
+cabinet.append(controlWing,infoWing);
+const placements=[
+  [document.querySelector('.mast'),controlWing],
+  [$('padDeck'),controlWing],
+  [document.querySelector('.hud'),infoWing],
+  [document.querySelector('.deck'),infoWing],
+  [document.querySelector('.sound-tools'),infoWing]
+].map(([node,target])=>{const anchor=document.createComment('original cabinet position');node.before(anchor);return {node,target,anchor};});
+let wingsActive=false;
+function arrangeCabinet(){
+  const active=widePlay.matches&&!['title','over'].includes(game.phase);
+  if(active===wingsActive)return;
+  wingsActive=active;
+  for(const {node,target,anchor} of placements){if(active)target.append(node);else anchor.after(node);}
+}
+widePlay.addEventListener('change',arrangeCabinet);
+
 function update() {
   if(game.phase!=='title'){
     const next={level:Math.max(records.level,game.level),cleared:Math.max(records.cleared,game.clearedLevel),lifeSeconds:Math.max(records.lifeSeconds,Math.floor(game.longestLifeTicks/HZ))};
@@ -108,6 +131,7 @@ function update() {
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   document.documentElement.classList.toggle('in-game',!title&&!over);
+  arrangeCabinet();
   $('titles').hidden=!title&&!over;
   $('travelerSelect').hidden=!title&&!over;
   $('modeSelect').hidden=!title&&!over;

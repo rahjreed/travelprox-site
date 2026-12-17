@@ -35,7 +35,7 @@ footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:w
 .start-select{margin:0 0 12px;max-width:100%}.start-select .choices button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px}.start-select .choices canvas{width:62px}.start-select h2{margin-bottom:8px}
 
 .pad-deck{display:none}
-@media (pointer:coarse),(max-width:720px){
+@media (pointer:coarse),(any-pointer:coarse),(max-width:720px),(orientation:landscape){
 .pad-deck{display:flex;align-items:center;justify-content:center;gap:16px;margin:5px 0 2px;padding:7px 8px;border:1px solid #555c70;border-radius:7px;background:linear-gradient(150deg,#30374a,#1b2031);box-shadow:inset 0 1px #8a91a333}
 .pad-caption{display:grid;gap:5px;max-width:100px}.pad-caption b{font:10px/1.5 var(--pixel);color:var(--mint)}.pad-caption span{font-size:11px;color:var(--dim)}
 .arcade-pad{position:relative;width:156px;height:156px;flex:0 0 156px;border-radius:50%;overflow:hidden;touch-action:none;user-select:none;background:#101421;border:3px solid #76828d;box-shadow:0 4px 0 #090c16,inset 0 0 8px #000}
@@ -60,63 +60,80 @@ footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:w
 .deck-tools{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .save-notice{font-size:12px;line-height:1.3;color:var(--cream);margin:4px 0;padding:6px;background:#423043;border:1px solid #ab8064;border-radius:4px}
 
-/* Active sessions stay focused, including pauses and between-island transitions. */
-html.in-game,html.in-game body{height:100%;overflow:hidden;overscroll-behavior:none}
-.in-game .shell{position:fixed;inset:0;max-width:none;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:grid;place-items:center}
-.in-game main,.in-game .layout{width:100%;height:100%;min-height:0;display:grid;place-items:center}
-.in-game .topbar,.in-game .mast,.in-game aside,.in-game footer,.in-game .metal,.in-game .pad-caption{display:none}
-.in-game .cabinet{--board:min(100%,calc(100dvh - 230px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));width:100%;height:100%;max-width:680px;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none}
-.in-game .hud,.in-game .screen{width:var(--board);max-width:100%;flex:none}
-.in-game .hud{padding:6px 3px;min-height:42px}
-.in-game .hud small{font-size:clamp(7px,1.8vw,10px);letter-spacing:0}
-.in-game .hud strong{font-size:clamp(12px,3.5vw,19px);margin-top:3px}
-.in-game .screen{aspect-ratio:1;border:2px solid #101426}
-.in-game #maze{width:100%;height:100%;aspect-ratio:1}
-.in-game .deck{width:100%;max-width:480px;padding:2px 0;min-height:32px}
-.in-game .deck button{min-height:32px;padding:4px 8px}
-.in-game .pad-deck{padding:0;margin:0;border:0;background:none;box-shadow:none;touch-action:none}
-.in-game .arcade-pad{width:clamp(88px,27dvh,132px);height:clamp(88px,27dvh,132px);flex:none}
-.in-game .arcade-pad button[data-direction=up]{padding:0 0 60%}
-.in-game .arcade-pad button[data-direction=right]{padding:0 0 0 60%}
-.in-game .arcade-pad button[data-direction=down]{padding:60% 0 0}
-.in-game .arcade-pad button[data-direction=left]{padding:0 60% 0 0}
-.in-game .save-notice,.in-game #fruitNotice{max-width:100%;font-size:11px!important;margin:0;padding:3px 5px!important}
-.in-game #fruitNotice{position:absolute;top:0;right:0;max-width:180px;z-index:2;pointer-events:none}
-.in-game .save-notice{position:absolute;bottom:0;left:0;right:0;z-index:3}
-@media (orientation:portrait) and (max-height:600px){
-  .in-game .cabinet{--board:min(100%,calc(100dvh - 178px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
-  .in-game .arcade-pad{width:88px;height:88px}
-  .in-game .arcade-pad button{font-size:19px}
-}
-@media (orientation:landscape){
-  .in-game .cabinet{--board:min(calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),calc(100vw - 236px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-width:1200px;display:grid;grid-template-columns:minmax(92px,1fr) var(--board) minmax(108px,1fr);grid-template-rows:min-content var(--board);grid-template-areas:"pad hud deck" "pad maze deck";gap:4px 8px;align-content:center;justify-content:center;align-items:center}
-  .in-game .hud{grid-area:hud;width:100%}
-  .in-game .screen{grid-area:maze;width:100%}
-  .in-game .pad-deck{grid-area:pad;justify-self:center;width:100%;max-width:180px;min-width:0}
-  .in-game .arcade-pad{width:min(100%,clamp(92px,35dvh,164px));height:auto;aspect-ratio:1}
-  .in-game .deck{grid-area:deck;justify-self:center;flex-direction:column;align-items:stretch;justify-content:center;width:100%;max-width:148px;gap:12px}
-  .in-game .readout{justify-content:center;text-align:center}
-  .in-game .deck-tools{flex-direction:column;align-items:stretch}
-  .in-game .deck button{min-height:42px;font-size:12px}
-  .in-game .save-notice{bottom:0;left:auto;width:100%;max-width:148px}
-  .in-game #fruitNotice{top:0;right:0;width:100%;max-width:148px}
-  .in-game .hud strong{font-size:clamp(12px,2.6dvh,19px)}
-  .in-game .hud small{font-size:clamp(7px,1.8dvh,10px)}
-  .in-game .start{font-size:clamp(12px,3.5dvh,20px);padding:8px 12px}
-}
-@media (orientation:landscape) and (max-height:360px){
-  .in-game .deck{gap:4px}
-  .in-game .deck button{min-height:34px}
-  .in-game .arcade-pad button{font-size:23px}
-}
-@media (any-pointer:coarse),(max-width:900px){
-  .in-game .pad-deck:not([hidden]){display:flex}
-}
-
+/* Preserve the original cabinet and menu appearance; only hide the guides in play. */
+.in-game aside,.in-game footer,.in-game .pad-caption{display:none}
+.in-game .layout{grid-template-columns:minmax(0,1fr);max-width:650px;margin-inline:auto}
+.in-game .save-notice{overflow-wrap:anywhere}
 .pad-setting{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim);margin-top:10px}
 .pad-setting select{font:inherit;color:var(--cream);background:#242a40;border:1px solid #62677b;border-radius:4px;padding:6px 9px;min-height:34px}
+.landscape-wing{display:none}
+/* A real three-column cabinet. Both side wells are equally wide, so the board
+   stays in the physical center regardless of handedness or text content. */
 @media (orientation:landscape){
-  .in-game[data-pad-side="right"] .cabinet{grid-template-columns:minmax(108px,1fr) var(--board) minmax(92px,1fr);grid-template-areas:"deck hud pad" "deck maze pad"}
-  .in-game[data-pad-side="right"] #fruitNotice{right:auto;left:0}
-  .in-game[data-pad-side="right"] .save-notice{right:auto;left:0}
+  html.in-game,html.in-game body{height:100%;overflow:hidden;overscroll-behavior:none}
+  .in-game .shell{position:fixed;inset:0;width:100%;max-width:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:block}
+  .in-game main,.in-game .layout{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:none;margin:0}
+  .in-game .topbar{display:none}
+  .in-game .cabinet{
+    --usable-w:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+    --usable-h:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --board:min(calc(var(--usable-h) - 12px),calc(var(--usable-w) - 216px));
+    display:grid;grid-template-columns:minmax(0,1fr) var(--board) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);grid-template-areas:"controls maze info";
+    align-items:center;gap:6px;width:100%;height:100%;min-width:0;min-height:0;
+    padding:3px 5px;border-bottom-width:3px;border-radius:10px;
+    box-shadow:inset 0 2px #82828d55;
+  }
+  .in-game[data-pad-side="right"] .cabinet{grid-template-areas:"info maze controls"}
+  .in-game .metal{position:absolute;top:5px;left:10px;right:10px;height:10px;pointer-events:none}
+  .in-game .metal span{display:none}
+  .in-game .screen{grid-area:maze;justify-self:center;width:100%;height:auto;aspect-ratio:1;min-width:0;border-width:3px;border-radius:4px}
+  .in-game #maze{width:100%;height:auto;aspect-ratio:1}
+  .in-game .landscape-wing{min-width:0;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,2dvh,14px);padding:8px 4px}
+  .in-game .control-wing{grid-area:controls}
+  .in-game .info-wing{grid-area:info}
+  .in-game .mast{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;margin:0;max-width:100%}
+  .in-game .mast canvas{width:clamp(26px,10dvh,58px);height:auto}
+  .in-game .mast h1{font-size:clamp(15px,4.5dvh,30px);line-height:1.05;letter-spacing:-.04em}
+  .in-game .mast .kicker{font-size:clamp(7px,2dvh,10px);line-height:1.3;letter-spacing:.02em;overflow-wrap:anywhere;margin:0 0 3px}
+  .in-game .pad-deck:not([hidden]){display:flex;align-items:center;justify-content:center;min-width:0;width:100%;max-width:240px;padding:5px;margin:0;border-radius:10px;touch-action:none}
+  .in-game .arcade-pad{width:min(100%,clamp(88px,42dvh,200px));height:auto;aspect-ratio:1;flex:none}
+  .in-game .arcade-pad button{font-size:clamp(18px,7dvh,32px)}
+  .in-game .arcade-pad button[data-direction=up]{padding:0 0 60%}
+  .in-game .arcade-pad button[data-direction=right]{padding:0 0 0 60%}
+  .in-game .arcade-pad button[data-direction=down]{padding:60% 0 0}
+  .in-game .arcade-pad button[data-direction=left]{padding:0 60% 0 0}
+  .in-game .hud{width:100%;max-width:220px;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 3px;border-radius:6px;padding:7px 3px}
+  .in-game .hud small{font-size:clamp(7px,1.8dvh,10px);letter-spacing:0;text-align:center}
+  .in-game .hud strong{font-size:clamp(10px,3.5dvh,21px);margin-top:3px}
+  .in-game .life canvas{width:12px;height:15px}
+  .in-game .deck{display:flex;flex-direction:column;width:100%;max-width:220px;align-items:stretch;gap:5px;padding:0}
+  .in-game .readout{justify-content:center;text-align:center}
+  .in-game .readout output{font-size:clamp(8px,2.5dvh,13px)}
+  .in-game .deck-tools{display:flex;flex-direction:column;gap:4px}
+  .in-game .deck button{width:100%;min-height:clamp(30px,10dvh,46px);padding:4px;font-size:clamp(11px,3dvh,15px)}
+  .in-game .sound-tools{justify-content:center;flex-wrap:wrap;max-width:100%}
+  .in-game #installArcade{display:none}
+  .in-game #fruitNotice,.in-game .save-notice{position:absolute;bottom:5px;right:5px;width:calc((100% - var(--board) - 22px)/2);max-width:220px;z-index:3;font-size:10px!important;margin:0;padding:4px!important}
+  .in-game #fruitNotice{pointer-events:none}
+  .in-game[data-pad-side="right"] #fruitNotice,.in-game[data-pad-side="right"] .save-notice{right:auto;left:5px}
+  .in-game .save-notice{bottom:5px;z-index:4}
+}
+@media (orientation:landscape) and (max-height:350px){
+  .in-game .landscape-wing{gap:4px;padding:4px 2px}
+  .in-game .hud{gap:3px;padding:4px 2px}
+  .in-game .mast canvas{width:25px}
+  .in-game .mast h1{font-size:clamp(13px,4.5dvh,19px)}
+  .in-game .deck button{min-height:28px}
+  .in-game .sound-tools button{padding:3px 5px;min-height:26px}
+  .in-game .arcade-pad{width:min(100%,40dvh)}
+}
+@media (orientation:landscape) and (max-width:600px){
+  .in-game .cabinet{--board:min(calc(var(--usable-h) - 12px),calc(var(--usable-w) - 180px));gap:4px;padding-inline:3px}
+  .in-game .hud{grid-template-columns:1fr;gap:2px}
+  .in-game .hud>div{flex-direction:row;justify-content:space-between;gap:2px}
+  .in-game .hud strong{margin-top:0;font-size:9px}
+  .in-game .hud small{font-size:6px}
+  .in-game .life canvas{display:none}
+  .in-game .arcade-pad button{font-size:16px}
 }
