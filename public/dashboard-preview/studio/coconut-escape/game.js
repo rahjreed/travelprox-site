@@ -202,9 +202,13 @@ function update() {
 }
 function resetClock(){lastTime=null;debt=0;dirty=true;}
 function pause() {game.pause();if(game.phase==='paused')saveNow();audio.stop();resetClock();update();}
+function wakeSound(){
+  if(audio.sound&&audio.ctx?.state!=='running')void audio.enable().then(()=>audio.sync(game));
+}
 function resume() {
-  if(stale)return;game.resume();resetClock();canvas.focus({preventScroll:true});update();
-  audio.enable().then(()=>audio.sync(game));
+  if(stale)return;
+  wakeSound();
+  game.resume();resetClock();canvas.focus({preventScroll:true});update();
 }
 function start(forceNew=false) {
   if(stale&&!['title','over'].includes(game.phase))return;
@@ -212,6 +216,7 @@ function start(forceNew=false) {
   const existing=activeSlot.slot.active;
   if(activeSlot.invalid&&!forceNew){saveError='Saved game is incompatible. Choose New attempt to replace it.';update();return;}
   if(existing&&!forceNew){
+    wakeSound();
     try{
       game.mode=mode;game.restoreState(existing.state);style=existing.style;
       document.querySelectorAll('[data-style]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.style===style)));
@@ -221,10 +226,11 @@ function start(forceNew=false) {
     }catch(error){saveError='Saved game is incompatible. Choose New attempt to replace it.';update();return;}
   }
   if((existing||activeSlot.invalid||game.phase==='paused')&&forceNew&&!window.confirm(mode==='classic'?'Replace this Classic attempt? Start at level 1 with one of each power-up. Your records are kept.':'Replace this mode’s active saved attempt? Unlocked levels, achievements and unused power-ups are kept.'))return;
-  audio.stop();game.mode=mode;
+  audio.stop();
+  wakeSound();
+  game.mode=mode;
   const level=retryLevel(mode,activeSlot.slot);
   game.start(level,retrySupplies(mode,activeSlot.slot));saveNow();resetClock();canvas.focus({preventScroll:true});update();
-  audio.enable();
 }
 function leaveSavedGame(){
   const saved=saveNow();
@@ -254,9 +260,15 @@ sound.onclick=()=>{
   audio.sound=!audio.sound;
   sound.setAttribute('aria-pressed',String(audio.sound));
   setText(sound.querySelector('b'),audio.sound?'on':'off');
-  if(audio.sound) audio.enable().then(()=>audio.sync(game));
+  if(audio.sound) wakeSound();
   else audio.stop();
 };
+// A controller start or an interruption can leave audio waiting for a browser gesture.
+function recoverSoundOnInput(event){
+  if(event.isTrusted&&['ready','play'].includes(game.phase))wakeSound();
+}
+document.addEventListener('pointerup',recoverSoundOnInput,true);
+document.addEventListener('keydown',recoverSoundOnInput,true);
 const keys={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;

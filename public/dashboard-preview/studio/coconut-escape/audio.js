@@ -22,8 +22,10 @@ export class ArcadeAudio {
   async enable() {
     if(!this.sound) return;
     try {
-      this.ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-      await this.ctx.resume();
+      const AudioContext=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContext)return;
+      if(!this.ctx||this.ctx.state==='closed')this.ctx=new AudioContext();
+      if(this.ctx.state!=='running')await this.ctx.resume();
     } catch { /* Gameplay also works on devices without Web Audio. */ }
   }
 
