@@ -100,9 +100,10 @@ function localVector(dx,dy){
 function portraitDirection(dx,dy){return padDirection(...localVector(dx,dy));}
 function fitDimensions(width,height,hasPad){
   const w=Math.max(0,width),h=Math.max(0,height);
-  const reserve=hasPad?Math.min(132,h*.36,w*.86):0;
+  const padWidth=Math.max(0,Math.min(288,w*.86,w-92));
+  const reserve=hasPad?Math.min(132,h*.36,padWidth):0;
   const board=Math.max(0,Math.floor(Math.min(w,h-reserve)));
-  const pad=hasPad?Math.max(0,Math.floor(Math.min(288,w*.86,h-board))):0;
+  const pad=hasPad?Math.max(0,Math.floor(Math.min(padWidth,h-board))):0;
   return {board,pad};
 }
 function fitCabinet(){
@@ -114,7 +115,7 @@ function fitCabinet(){
     const c=getComputedStyle(node);return node.offsetHeight+px(c.marginTop)+px(c.marginBottom);
   };
   const padDeck=$('padDeck'),padStyle=getComputedStyle(padDeck),hasPad=padStyle.display!=='none';
-  const fixed=[cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice'),$('powerTools')].filter(Boolean).reduce((sum,node)=>sum+outerHeight(node),0);
+  const fixed=[cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice'),hasPad?null:$('powerTools')].filter(Boolean).reduce((sum,node)=>sum+outerHeight(node),0);
   const padChrome=hasPad?px(padStyle.paddingTop)+px(padStyle.paddingBottom)+px(padStyle.borderTopWidth)+px(padStyle.borderBottomWidth)+px(padStyle.marginTop)+px(padStyle.marginBottom):0;
   const width=cabinet.clientWidth-px(css.paddingLeft)-px(css.paddingRight);
   const height=cabinet.clientHeight-px(css.paddingTop)-px(css.paddingBottom)-fixed-padChrome-2;
@@ -176,6 +177,7 @@ function update() {
   $('saveNotice').hidden=!saveError||title||over;
   $('saveNotice').textContent=saveError;
 
+  $('controlDeck').hidden=title||over;
   $('padDeck').hidden=title||over;
   $('powerTools').hidden=title||over;
   for(const button of document.querySelectorAll('[data-perk]')){

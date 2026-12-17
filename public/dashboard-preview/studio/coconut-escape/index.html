@@ -55,10 +55,11 @@
             <div class="deck-tools"><button id="restart" type="button" hidden>New attempt</button> <button id="saveExit" type="button" hidden>Save &amp; exit</button> <button id="pause" type="button" disabled>Pause</button></div></div>
           <p id="saveNotice" class="save-notice" role="status" hidden></p>
           <div id="fruitNotice" hidden role="status" style="color:#ffe6a3;background:#423043;border:1px solid #ab8064;text-align:center;padding:5px 4px;font-size:12px;border-radius:4px">Bonus fruit</div>
+          <div class="control-deck" id="controlDeck" hidden>
           <div class="power-tools" id="powerTools" hidden role="group" aria-label="Power-up inventory">
-            <button type="button" data-perk="teleport" title="Teleport (1)"><span aria-hidden="true">⚡</span><span>Teleport</span><strong>1</strong></button>
-            <button type="button" data-perk="fireball" title="Fireball (2)"><span aria-hidden="true">🔥</span><span>Fireball</span><strong>1</strong></button>
-            <button type="button" data-perk="freeze" title="Freeze (3)"><span aria-hidden="true">❄</span><span>Freeze</span><strong>1</strong></button>
+            <button type="button" data-perk="teleport" title="Teleport (1)"><span aria-hidden="true">⚡</span><strong>1</strong></button>
+            <button type="button" data-perk="fireball" title="Fireball (2)"><span aria-hidden="true">🔥</span><strong>1</strong></button>
+            <button type="button" data-perk="freeze" title="Freeze (3)"><span aria-hidden="true">❄</span><strong>1</strong></button>
           </div>
           <div class="pad-deck" id="padDeck" hidden>
             <div class="pad-caption"><b>ARCADE PAD</b><span>Tap a slice or swipe</span></div>
@@ -68,6 +69,7 @@
               <button type="button" data-direction="down" aria-label="Move down">▼</button>
               <button type="button" data-direction="left" aria-label="Move left">◀</button>
             </div>
+          </div>
           </div>
         </section>
         <aside aria-label="Game guide">
