@@ -15,7 +15,7 @@ const CUES = {
 };
 
 // Original title cue: eight bars of offbeat keys, syncopated bass and a plucked hook.
-const TITLE_BPM=102;
+const TITLE_BPM=122;
 const TITLE_BARS=[
   {chord:[60,64,67],bass:[36,43,48,43],hook:[[.5,76],[1.5,79],[2.5,81],[3,79]]},
   {chord:[59,62,67],bass:[43,38,47,38],hook:[[0,74],[1,71],[2.5,74],[3.5,79]]},
