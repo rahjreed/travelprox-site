@@ -256,16 +256,28 @@ window.addEventListener('storage',e=>{
   game.pause();audio.stop();resetClock();update();
 });
 const sound=$('sound');
+const soundLabel=sound.querySelector('b');
+function needsMusicTap(){
+  return game.phase==='title'&&audio.sound&&audio.ctx?.state!=='running';
+}
+function updateSoundControl(){
+  const needsTap=needsMusicTap();
+  setText(soundLabel,needsTap?'Play music':audio.sound?'Sound on':'Sound off');
+  const pressed=needsTap?null:String(audio.sound);
+  if(sound.getAttribute('aria-pressed')!==pressed){
+    if(pressed===null)sound.removeAttribute('aria-pressed');
+    else sound.setAttribute('aria-pressed',pressed);
+  }
+}
 sound.onclick=()=>{
-  audio.sound=!audio.sound;
-  sound.setAttribute('aria-pressed',String(audio.sound));
-  setText(sound.querySelector('b'),audio.sound?'on':'off');
+  if(!needsMusicTap())audio.sound=!audio.sound;
   if(audio.sound) wakeSound();
   else audio.stop();
+  updateSoundControl();
 };
 // A controller start or an interruption can leave audio waiting for a browser gesture.
 function recoverSoundOnInput(event){
-  if(event.isTrusted&&['title','ready','play'].includes(game.phase))wakeSound();
+  if(event.isTrusted&&!sound.contains(event.target)&&['title','ready','play'].includes(game.phase))wakeSound();
 }
 document.addEventListener('pointerup',recoverSoundOnInput,true);
 document.addEventListener('click',recoverSoundOnInput,true);
@@ -350,6 +362,7 @@ const pollController=controllerInput({
 });
 function frame(now) {
   audio.syncTitle(game.phase==='title'&&!document.hidden);
+  updateSoundControl();
   pollController();
   const active=!['title','over','paused'].includes(game.phase);
   if(lastTime!==null && active) debt+=Math.min(now-lastTime,250);
@@ -364,6 +377,7 @@ function frame(now) {
   if(dirty){render(game,style,now);update();dirty=false;}
   requestAnimationFrame(frame);
 }
+wakeSound();
 requestAnimationFrame(frame);
 window.addEventListener('resize',syncViewport);
 window.visualViewport?.addEventListener('resize',syncViewport);
