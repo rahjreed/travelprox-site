@@ -72,8 +72,8 @@ export function verifyReplay(input,run,now){
  check(Number.isInteger(input.ticks)&&input.ticks>0&&input.ticks<=108000,'invalid-replay');check(Array.isArray(input.inputs)&&input.inputs.length<=6000,'invalid-replay');
  check(now-run.startedAt+5000>=input.ticks/HZ*1000&&now-run.startedAt<86400000,'invalid-run-duration');
  const game=new Game();game.start();let index=0,last=-1;
- for(const row of input.inputs){check(row&&Object.keys(row).length===2&&Number.isInteger(row.tick)&&row.tick>=last&&row.tick>=0&&row.tick<input.ticks&&['up','down','left','right'].includes(row.direction),'invalid-replay');last=row.tick;}
- for(let t=0;t<input.ticks;t++){while(index<input.inputs.length&&input.inputs[index].tick===t)game.input(input.inputs[index++].direction);check(game.phase!=='over','invalid-replay');game.step();}
+ for(const row of input.inputs){check(row&&Object.keys(row).length===2&&Number.isInteger(row.tick)&&row.tick>=last&&row.tick>=0&&row.tick<input.ticks&&['up','down','left','right','teleport','fireball','freeze'].includes(row.direction),'invalid-replay');last=row.tick;}
+ for(let t=0;t<input.ticks;t++){while(index<input.inputs.length&&input.inputs[index].tick===t){const action=input.inputs[index++].direction;if(['teleport','fireball','freeze'].includes(action))check(game.usePower(action),'invalid-power-replay');else game.input(action);}check(game.phase!=='over','invalid-replay');game.step();}
  check(game.phase==='over'&&input.score===game.score&&input.level===game.level,'score-verification-failed');return {score:game.score,level:game.level,longestLifeTicks:game.longestLifeTicks};
 }
 function nickname(v){check(typeof v==='string'&&/^[\p{L}\p{N} _-]{2,24}$/u.test(v)&&!/(admin|moderator|fuck|shit|nigger|nazi)/i.test(v),'nickname-not-allowed');return v.trim();}

@@ -83,3 +83,30 @@ test('drink effect is visual only, follows actual recent positions, and disappea
   draws=[];game.power=0;draw(c,game,'play');assert.equal(draws.length,0);
   game.power=12;draw(c,game,'death');assert.equal(draws.length,0);
 });
+
+test('starter inventory stacks, pickups occur once per level, and retries do not refill',()=>{
+  const g=new Game();g.start(1);assert.deepEqual(g.supplies.inventory,{teleport:1,fireball:1,freeze:1});
+  g.phase='play';assert(g.usePower('freeze'));assert.equal(g.supplies.inventory.freeze,0);
+  g.coconuts=Math.ceil(g.totalCoconuts*.5)-1;g.updatePerks();assert.equal(g.perkPickup,null);g.coconuts++;g.updatePerks();assert(g.perkPickup);
+  const prize={...g.perkPickup},before=g.supplies.inventory[prize.kind];Object.assign(g.player,prize);g.updatePerks();assert.equal(g.supplies.inventory[prize.kind],before+1);assert.equal(g.perkPickup,null);assert.deepEqual(g.supplies.claimed,[1]);
+  g.start(1);g.coconuts=g.totalCoconuts;g.updatePerks();assert.equal(g.perkPickup,null);assert.equal(g.supplies.inventory[prize.kind],before+1);
+  g.start(2);g.coconuts=g.totalCoconuts;g.updatePerks();assert(g.perkPickup);
+  const inv=JSON.parse(JSON.stringify(g.supplies));g.start(1,inv);assert.deepEqual(g.supplies,inv);
+});
+test('freeze stops bosses and prevents contact damage for 300 active ticks; pause does not consume it',()=>{
+  const g=new Game();g.start();g.phase='play';assert(g.usePower('freeze'));assert.equal(g.freezeTicks,300);
+  assert(!g.usePower('freeze'));const boss=g.bosses[0];Object.assign(boss,{x:g.player.x,y:g.player.y,state:'active'});g.contact(boss);assert.equal(g.lives,3);
+  g.pause();for(let i=0;i<60;i++)g.step();assert.equal(g.freezeTicks,300);g.resume();
+  const start={x:boss.x,y:boss.y};for(let i=0;i<299;i++)g.step();assert.equal(g.freezeTicks,1);assert.equal(g.bosses[0].x,start.x);assert.equal(g.bosses[0].y,start.y);g.step();assert.equal(g.freezeTicks,0);
+});
+test('teleport chooses a distant traversable tile and consumes one charge; fireball hits a boss but not through walls',()=>{
+  const g=new Game();g.start();g.phase='play';const old={...g.player};assert(g.usePower('teleport'));assert.equal(g.supplies.inventory.teleport,0);assert(' .o'.includes(g.layout.rows[g.player.y][g.player.x]));assert((g.player.x-old.x)**2+(g.player.y-old.y)**2>=25);
+  Object.assign(g.player,{x:1,y:1,dir:'right'});Object.assign(g.bosses[0],{x:3,y:1,state:'active',scared:false});
+  assert(g.usePower('fireball'));for(let i=0;i<15&&g.shot;i++)g.moveShot();assert.equal(g.bosses[0].state,'held');assert.equal(g.respawnTicks[0],300);assert.equal(g.supplies.inventory.fireball,0);
+  g.supplies.inventory.fireball=1;Object.assign(g.player,{x:1,y:1,dir:'up'});Object.assign(g.bosses[0],{x:1,y:0,state:'active'});assert(g.usePower('fireball'));g.moveShot();assert.equal(g.shot,null);assert.equal(g.bosses[0].state,'active');
+});
+test('power inventory and timers restore exactly; legacy snapshots migrate without resetting level or score',()=>{
+  const g=new Game();g.start(200);g.phase='play';g.score=42000;g.usePower('freeze');g.usePower('teleport');g.usePower('fireball');g.step();const saved=g.snapshot();const restored=new Game();restored.restoreState(saved);assert.deepEqual(restored.snapshot(),saved);
+  const legacy={...saved};for(const k of ['supplies','perkPickup','freezeTicks','teleportTicks','shot','respawnTicks'])delete legacy[k];
+  const migrated=new Game();migrated.restoreState(legacy);assert.equal(migrated.level,200);assert.equal(migrated.score,saved.score);assert.deepEqual(migrated.supplies.inventory,{teleport:1,fireball:1,freeze:1});
+});

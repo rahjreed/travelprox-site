@@ -151,3 +151,15 @@ html.in-game body{touch-action:none}
 
 .in-game #fruitNotice{height:18px;line-height:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px!important}
 .in-game #fruitNotice[hidden]{display:block!important;visibility:hidden}
+
+/* Inventory is part of the fitted portrait cabinet, not an overlay on the maze. */
+.power-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:3px 0;flex:none;width:100%;max-width:360px}
+.power-tools button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;min-width:0;padding:4px 3px;background:#202b41;border:1px solid #536277;border-radius:6px;color:var(--cream);font-size:10px;font-weight:700;touch-action:manipulation}
+.power-tools button span:first-child{font-size:14px}
+.power-tools button strong{font:11px var(--pixel);color:#ffe6a3}
+.power-tools button[data-perk=teleport]{border-color:#a38bd4}
+.power-tools button[data-perk=fireball]{border-color:#d98f6b}
+.power-tools button[data-perk=freeze]{border-color:#7fcfde}
+.power-tools button:disabled{opacity:.45}
+.power-tools button[data-active="true"]{opacity:1;background:#2f6579;color:#d3f8ff}
+@media(max-width:360px){.power-tools button{font-size:9px;gap:2px}.power-tools button strong{font-size:10px}}

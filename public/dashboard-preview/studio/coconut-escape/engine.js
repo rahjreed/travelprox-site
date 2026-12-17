@@ -38,6 +38,17 @@ export const FRUITS=Object.freeze([
   {kind:'dragonfruit',name:'Dragon fruit',points:5000},
 ].map(Object.freeze));
 const FRUIT_TICKS=12*HZ;
+export const PERKS=Object.freeze(['teleport','fireball','freeze']);
+export const FREEZE_TICKS=5*HZ;
+const RESPAWN_TICKS=5*HZ;
+export const starterSupplies=()=>({inventory:{teleport:1,fireball:1,freeze:1},claimed:[],seed:1979});
+function validSupplies(s){
+  return !!s&&!!s.inventory&&PERKS.every(k=>Number.isSafeInteger(s.inventory[k])&&s.inventory[k]>=0)&&Array.isArray(s.claimed)&&s.claimed.every(n=>Number.isSafeInteger(n)&&n>=1)&&new Set(s.claimed).size===s.claimed.length&&Number.isInteger(s.seed)&&s.seed>=0&&s.seed<=0xffffffff;
+}
+const copySupplies=s=>JSON.parse(JSON.stringify(s));
+function powerTiles(rows){
+  const tiles=[];rows.forEach((row,y)=>[...row].forEach((v,x)=>{if(' .o'.includes(v)&&ORDER.some(d=>neighbor({x,y},d,false,rows)))tiles.push({x,y});}));return tiles;
+}
 const FRUIT_TILE={x:11,y:17};
 export function targetFor(id, player, manager, boss, scatter) {
   const tile = tileOf(player);
@@ -77,7 +88,7 @@ function advance(a, budget, choose) {
 
 export class Game {
   constructor() { this.start(); this.phase='title'; }
-  start(level=1) { if(!Number.isSafeInteger(level)||level<1)throw Error('Invalid starting level');this.score=0; this.lives=3; this.level=level; this.clearedLevel=level-1;this.lifeTicks=0;this.longestLifeTicks=0; this.loadLevel(); }
+  start(level=1,supplies=this.supplies??starterSupplies()) { if(!Number.isSafeInteger(level)||level<1||!validSupplies(supplies))throw Error('Invalid starting level or inventory');this.supplies=copySupplies(supplies);this.score=0; this.lives=3; this.level=level; this.clearedLevel=level-1;this.lifeTicks=0;this.longestLifeTicks=0; this.loadLevel(); }
   loadLevel() {
     this.layout=LEVELS[(this.level-1)%LEVELS.length];
     this.destination=DESTINATIONS[(this.level-1)%DESTINATIONS.length];
@@ -88,7 +99,7 @@ export class Game {
       if (item==='.' || item==='o') this.items.set(index({x,y}),item);
     }));
     this.eaten=0;this.coconuts=0;this.totalCoconuts=[...this.items.values()].filter(item=>item==='.').length;
-    this.fruit=null;this.fruitMilestones=0;this.fruitPending=0;
+    this.fruit=null;this.fruitMilestones=0;this.fruitPending=0;this.perkPickup=null;
     this.rates=ratesFor(this.level); this.resetActors();
   }
   resetActors() {
@@ -99,14 +110,14 @@ export class Game {
     }));
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=WAVES;
-    this.seed=1979; this.popup=null; this.captureFreeze=0; this.events=[];
+    this.seed=1979; this.popup=null; this.captureFreeze=0; this.freezeTicks=0;this.teleportTicks=0;this.shot=null;this.respawnTicks=[0,0,0,0];this.events=[];
   }
   // Local snapshots contain only deterministic mutable game state, not derived maze/rate data.
   snapshot(){
     const phase=this.phase==='paused'?this.beforePause:this.phase;
     if(!['ready','play','death','clear'].includes(phase))return null;
-    const {level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze}=this;
-    return JSON.parse(JSON.stringify({version:1,phase,level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,items:[...this.items],eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze}));
+    const {level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze,supplies,perkPickup,freezeTicks,teleportTicks,shot,respawnTicks}=this;
+    return JSON.parse(JSON.stringify({version:1,phase,level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,items:[...this.items],eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze,supplies,perkPickup,freezeTicks,teleportTicks,shot,respawnTicks}));
   }
   restoreState(data){
     // Reject malformed/incompatible saves before touching the current game. Local saves
@@ -126,9 +137,16 @@ export class Game {
     const expectedFruit=FRUITS[Math.min(data.level-1,FRUITS.length-1)];
     if(data.fruit!==null&&(!data.fruit||data.fruit.x!==FRUIT_TILE.x||data.fruit.y!==FRUIT_TILE.y||data.fruit.kind!==expectedFruit.kind||data.fruit.name!==expectedFruit.name||data.fruit.points!==expectedFruit.points||!int(data.fruit.ticks,FRUIT_TICKS)||data.fruit.ticks===0))fail();
     if(data.popup!==null&&(!data.popup||!Number.isFinite(data.popup.x)||!Number.isFinite(data.popup.y)||!int(data.popup.points)||!int(data.popup.ticks,42)||data.popup.ticks===0))fail();
-    const copy=JSON.parse(JSON.stringify(data));
-    this.level=copy.level;this.loadLevel();
-    for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze'])this[k]=copy[k];
+    // Additive fields keep the original v1 saves compatible. Existing players
+    // receive their starter inventory once on migration.
+    const supplies=data.supplies===undefined?starterSupplies():data.supplies;
+    const pickup=data.perkPickup??null,freeze=data.freezeTicks??0,teleport=data.teleportTicks??0,shot=data.shot??null,respawn=data.respawnTicks??[0,0,0,0];
+    if(!validSupplies(supplies)||!int(freeze,FREEZE_TICKS)||!int(teleport,18)||!Array.isArray(respawn)||respawn.length!==4||respawn.some(n=>!int(n,RESPAWN_TICKS)))fail();
+    if(pickup!==null&&(!PERKS.includes(pickup.kind)||!Number.isInteger(pickup.x)||!Number.isInteger(pickup.y)||!powerTiles(rows).some(t=>t.x===pickup.x&&t.y===pickup.y)||supplies.claimed.includes(data.level)))fail();
+    if(shot!==null&&(!pos(shot)||!int(shot.remaining,120)||shot.remaining===0))fail();
+    const copy=JSON.parse(JSON.stringify({...data,supplies,perkPickup:pickup,freezeTicks:freeze,teleportTicks:teleport,shot,respawnTicks:respawn}));
+    this.level=copy.level;this.supplies=copy.supplies;this.loadLevel();
+    for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze','perkPickup','freezeTicks','teleportTicks','shot','respawnTicks'])this[k]=copy[k];
     this.items=new Map(copy.items);this.events=[];this.beforePause=copy.phase;this.phase='paused';
   }
   get powerExpiring() { return this.power>0 && this.power<=POWER_WARNING_TICKS; }
@@ -201,6 +219,42 @@ export class Game {
       this.events.push('fruitSpawn');
     }
   }
+  updatePerks(){
+    if(!this.perkPickup&&!this.supplies.claimed.includes(this.level)&&this.coconuts>=Math.ceil(this.totalCoconuts*.5)){
+      // A pseudo-random, repeatable prize per level; retry cannot reroll it.
+      const hash=(Math.imul(this.level,2654435761)>>>0);
+      const tiles=powerTiles(this.layout.rows).filter(t=>index(t)!==index(SPAWN)&&index(t)!==index(FRUIT_TILE));
+      if(tiles.length)this.perkPickup={...tiles[(hash>>>8)%tiles.length],kind:PERKS[hash%PERKS.length]};
+    }
+    if(this.perkPickup&&index(tileOf(this.player))===index(this.perkPickup)){
+      this.supplies.inventory[this.perkPickup.kind]++;
+      this.supplies.claimed.push(this.level);this.perkPickup=null;this.events.push('perkPickup');
+    }
+  }
+  usePower(kind){
+    if(this.phase!=='play'||!PERKS.includes(kind)||this.supplies.inventory[kind]<=0||kind==='fireball'&&this.shot||kind==='freeze'&&this.freezeTicks>0)return false;
+    if(kind==='teleport'){
+      const old=tileOf(this.player),tiles=powerTiles(this.layout.rows).filter(t=>squared(t,old)>=25);
+      if(!tiles.length)return false;
+      this.supplies.seed=(Math.imul(this.supplies.seed,1664525)+1013904223)>>>0;
+      const t=tiles[Math.floor(this.supplies.seed/4294967296*tiles.length)];
+      Object.assign(this.player,t,{align:null,want:null,delay:0});this.teleportTicks=18;
+      if(!neighbor(t,this.player.dir,false,this.layout.rows))this.player.dir=ORDER.find(d=>neighbor(t,d,false,this.layout.rows));
+    }else if(kind==='freeze')this.freezeTicks=FREEZE_TICKS;
+    else this.shot={...actor(tileOf(this.player),this.player.dir),remaining:120};
+    this.supplies.inventory[kind]--;return true;
+  }
+  moveShot(){
+    if(!this.shot)return;
+    const shot=this.shot;
+    const hit=()=>this.bosses.find(b=>b.state==='active'&&Math.min(Math.abs(shot.x-b.x),COLS-Math.abs(shot.x-b.x))**2+(shot.y-b.y)**2<=.58**2);
+    let boss=hit();const before=shot.distance;
+    if(!boss){advance(shot,.4,t=>neighbor(t,shot.dir,false,this.layout.rows)?shot.dir:null);boss=hit();}
+    if(boss){
+      Object.assign(boss,BASE,{state:'held',scared:false,reverse:false});this.respawnTicks[boss.id]=RESPAWN_TICKS;this.shot=null;this.events.push('fireballHit');return;
+    }
+    if(--shot.remaining<=0||shot.distance===before)this.shot=null;
+  }
   clocks() {
     if(this.power>0) {
       if(--this.power===0) for(const b of this.bosses) b.scared=false;
@@ -251,7 +305,7 @@ export class Game {
   }
   moveBoss(b) {
     if(b.state==='held') {
-      if(this.power>0) return;
+      if(this.power>0||this.respawnTicks[b.id]>0) return;
       b.state='exiting';b.scared=false;
     }
     if(b.state==='waiting') {
@@ -273,7 +327,7 @@ export class Game {
       const points=200*2**Math.min(3,this.combo++);
       this.score+=points; this.captureFreeze=36; this.popup={x:b.x,y:b.y,points,ticks:42};
       b.state='returning'; b.scared=false; b.reverse=false; this.events.push('capture');
-    } else {
+    } else if(!this.freezeTicks) {
       this.lives--; this.lifeTicks=0; this.phase='death'; this.timer=72; this.events.push('death');
     }
   }
@@ -290,13 +344,15 @@ export class Game {
     }
     if(this.captureFreeze>0) {this.captureFreeze--; return;}
     this.lifeTicks++;this.longestLifeTicks=Math.max(this.longestLifeTicks,this.lifeTicks);
-    this.age++; this.clocks(); this.movePlayer(); this.collect();this.updateFruit();
+    this.age++; this.clocks(); this.movePlayer(); this.collect();this.updateFruit();this.updatePerks();this.moveShot();
+    this.respawnTicks=this.respawnTicks.map(n=>Math.max(0,n-1));
     if(!this.items.size) {this.clearedLevel=this.level;this.phase='clear'; this.timer=108; this.events.push('clear'); return;}
     if(this.popup && --this.popup.ticks===0) this.popup=null;
     for(const boss of this.bosses) {
-      this.moveBoss(boss); this.contact(boss);
+      if(!this.freezeTicks)this.moveBoss(boss); this.contact(boss);
       if(this.phase==='death') break;
     }
+    if(this.freezeTicks>0)this.freezeTicks--;if(this.teleportTicks>0)this.teleportTicks--;
   }
 }
 
@@ -311,7 +367,7 @@ function parseSlot(raw){
   try{return JSON.parse(raw);}catch{return null;}
 }
 function validSlot(slot){
-  return !!slot&&slot.version===SAVE_VERSION&&Number.isSafeInteger(slot.unlocked)&&slot.unlocked>=1&&
+  return !!slot&&slot.version===SAVE_VERSION&&Number.isSafeInteger(slot.unlocked)&&slot.unlocked>=1&&(slot.supplies===undefined||validSupplies(slot.supplies))&&
     (slot.active===null||(slot.active&&['man','woman'].includes(slot.active.style)&&slot.active.state?.version===1&&Number.isSafeInteger(slot.active.state.level)&&slot.active.state.level>=1));
 }
 export function readSaveSlot(storage,key){

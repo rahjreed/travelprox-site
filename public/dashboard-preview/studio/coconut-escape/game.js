@@ -1,5 +1,5 @@
 import {controllerInput} from './gamepad.js';
-import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot} from './engine.js';
+import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,starterSupplies} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -46,7 +46,7 @@ function saveNow(){
   lastSaved=performance.now();
   const state=game.snapshot();
   const unlocked=mode==='adventure'?Math.max(activeSlot.slot.unlocked,game.level,game.clearedLevel+1):1;
-  const slot={version:1,unlocked,active:state?{style,state}:null};
+  const slot={version:1,unlocked,supplies:JSON.parse(JSON.stringify(game.supplies)),active:state?{style,state}:null};
   try{
     activeSlot.raw=writeSaveSlot(localStorage,slotKey(),activeSlot.raw,slot);
     activeSlot.slot=slot;activeSlot.invalid=false;lastSaved=performance.now();saveError='';return true;
@@ -114,7 +114,7 @@ function fitCabinet(){
     const c=getComputedStyle(node);return node.offsetHeight+px(c.marginTop)+px(c.marginBottom);
   };
   const padDeck=$('padDeck'),padStyle=getComputedStyle(padDeck),hasPad=padStyle.display!=='none';
-  const fixed=[cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice')].filter(Boolean).reduce((sum,node)=>sum+outerHeight(node),0);
+  const fixed=[cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice'),$('powerTools')].filter(Boolean).reduce((sum,node)=>sum+outerHeight(node),0);
   const padChrome=hasPad?px(padStyle.paddingTop)+px(padStyle.paddingBottom)+px(padStyle.borderTopWidth)+px(padStyle.borderBottomWidth)+px(padStyle.marginTop)+px(padStyle.marginBottom):0;
   const width=cabinet.clientWidth-px(css.paddingLeft)-px(css.paddingRight);
   const height=cabinet.clientHeight-px(css.paddingTop)-px(css.paddingBottom)-fixed-padChrome-2;
@@ -177,6 +177,14 @@ function update() {
   $('saveNotice').textContent=saveError;
 
   $('padDeck').hidden=title||over;
+  $('powerTools').hidden=title||over;
+  for(const button of document.querySelectorAll('[data-perk]')){
+    const kind=button.dataset.perk,count=game.supplies.inventory[kind],frozen=kind==='freeze'&&game.freezeTicks>0;
+    setText(button.querySelector('strong'),frozen?Math.ceil(game.freezeTicks/HZ)+'s':String(count));
+    button.disabled=phase!=='play'||!count||frozen||(kind==='fireball'&&!!game.shot);
+    button.dataset.active=String(frozen);
+    button.setAttribute('aria-label',kind+' · '+count+' available'+(frozen?' · '+Math.ceil(game.freezeTicks/HZ)+' seconds active':''));
+  }
   if(!['play','ready'].includes(phase))resetPad();
   const banner={ready:'Ready!',paused:'Game paused',clear:achievementFor(game.level)&&[25,50,100,200,300,400,500,1000].includes(game.level)?'Milestone unlocked!':'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
   $('banner').hidden=!banner;
@@ -210,10 +218,10 @@ function start(forceNew=false) {
       canvas.focus({preventScroll:true});return;
     }catch(error){saveError='Saved game is incompatible. Choose New attempt to replace it.';update();return;}
   }
-  if((existing||activeSlot.invalid||game.phase==='paused')&&forceNew&&!window.confirm('Replace this mode’s active saved attempt? Unlocked levels and achievements are kept.'))return;
+  if((existing||activeSlot.invalid||game.phase==='paused')&&forceNew&&!window.confirm('Replace this mode’s active saved attempt? Unlocked levels, achievements and unused power-ups are kept.'))return;
   audio.stop();game.mode=mode;
   const level=mode==='adventure'?activeSlot.slot.unlocked:1;
-  game.start(level);saveNow();resetClock();canvas.focus({preventScroll:true});update();
+  game.start(level,activeSlot.slot.supplies??activeSlot.slot.active?.state?.supplies??starterSupplies());saveNow();resetClock();canvas.focus({preventScroll:true});update();
   audio.enable();
 }
 function leaveSavedGame(){
@@ -221,6 +229,11 @@ function leaveSavedGame(){
   if(!saved&&!window.confirm('This attempt could not be saved. Return to the menu anyway?'))return;
   audio.stop();game.phase='title';refreshSlot();resetClock();update();
 }
+function activatePerk(kind){
+  if(!game.usePower(kind))return;
+  saveNow();canvas.focus({preventScroll:true});audio.effect(kind);dirty=true;update();
+}
+document.querySelectorAll('[data-perk]').forEach(b=>b.onclick=()=>activatePerk(b.dataset.perk));
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 $('action').onclick=()=>game.phase==='paused'?resume():start();
 $('restart').onclick=()=>start(true);
@@ -245,6 +258,8 @@ sound.onclick=()=>{
 const keys={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
+  const perk={'1':'teleport','2':'fireball','3':'freeze'}[e.key];
+  if(perk&&!e.repeat&&game.phase==='play'){e.preventDefault();activatePerk(perk);return;}
   const dir=keys[e.key.toLowerCase()];
   if(dir&&['play','ready'].includes(game.phase)){e.preventDefault();game.input(dir);}
   else if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,a')&&!['title','over'].includes(game.phase)){
@@ -325,7 +340,7 @@ function frame(now) {
   lastTime=now;
   while(debt+1e-7>=1000/HZ){
     debt-=1000/HZ;const previousPhase=game.phase;game.step();
-    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||now-lastSaved>=1000)saveNow();
+    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||game.events.includes('perkPickup')||game.events.includes('fireballHit')||now-lastSaved>=1000)saveNow();
     audio.sync(game);
     for(const event of game.events)audio.effect(event);
     dirty=true;
@@ -341,6 +356,6 @@ screen.orientation?.addEventListener?.('change',syncViewport);
 touchPhone.addEventListener('change',syncViewport);
 if(typeof ResizeObserver!=='undefined'){
   const fitObserver=new ResizeObserver(scheduleFit);
-  for(const node of [cabinet,cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice')].filter(Boolean))fitObserver.observe(node);
+  for(const node of [cabinet,cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice'),$('powerTools')].filter(Boolean))fitObserver.observe(node);
 }
 syncViewport();
