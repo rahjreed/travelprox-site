@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,readSaveSlot,writeSaveSlot,preserveSaveSlot,HZ,PERK_PICKUP_TICKS,checkpointSlot,retryLevel,attemptLabel} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {Game,readSaveSlot,writeSaveSlot,preserveSaveSlot,HZ,PERK_PICKUP_TICKS,checkpointSlot,retryLevel,retrySupplies,attemptLabel} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 import {index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
 import {createDrinkEffects} from '../public/dashboard-preview/studio/coconut-escape/render.js';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -133,17 +133,27 @@ test('a live power-up retains its timer across saves; legacy pickup migrates exa
   migrated.start(7);migrated.coconuts=migrated.totalCoconuts;migrated.updatePerks();assert.equal(migrated.perkPickup,null);
 });
 
-test('game over writes an explicit Adventure continuation, reopens last level with three lives and no refill; Classic restarts at one',()=>{
+test('game over writes an explicit Adventure continuation, reopens last level with three lives and no refill; Classic starts clean with starter inventory',()=>{
   const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
   for(const mode of ['adventure','classic']){
-    const g=new Game();g.start(7);g.phase='play';g.usePower('freeze');g.lives=1;
+    const g=new Game();g.start(7);g.phase='play';g.usePower('freeze');g.supplies.inventory.fireball=4;g.supplies.claimed=[1,2];g.lives=1;
     Object.assign(g.bosses[0],{x:g.player.x,y:g.player.y,state:'active',scared:false});
     g.freezeTicks=0;g.contact(g.bosses[0]);for(let i=0;i<72;i++)g.step();assert.equal(g.phase,'over');
     const before=readSaveSlot(storage,mode);const slot=checkpointSlot(g,mode,before.slot,'man');
     writeSaveSlot(storage,mode,before.raw,slot);const resumed=readSaveSlot(storage,mode).slot;
-    assert.equal(resumed.active,null);assert.equal(resumed.supplies.inventory.freeze,0);
+    assert.equal(resumed.active,null);assert.equal(resumed.supplies.inventory.freeze,mode==='adventure'?0:1);
     assert.equal(attemptLabel(mode,resumed,true),mode==='adventure'?'Continue level 7':'Play again · Level 1');
-    const fresh=new Game();fresh.start(retryLevel(mode,resumed),resumed.supplies);
-    assert.equal(fresh.level,mode==='adventure'?7:1);assert.equal(fresh.lives,3);assert.equal(fresh.supplies.inventory.freeze,0);
+    const fresh=new Game();fresh.start(retryLevel(mode,resumed),retrySupplies(mode,resumed));
+    assert.equal(fresh.level,mode==='adventure'?7:1);assert.equal(fresh.lives,3);assert.equal(fresh.supplies.inventory.freeze,mode==='adventure'?0:1);assert.equal(fresh.supplies.inventory.fireball,mode==='adventure'?4:1);assert.deepEqual(fresh.supplies.claimed,mode==='adventure'?[1,2]:[]);
   }
+});
+
+test('Classic preserves active save inventory, but fresh attempts discard even legacy carryover',()=>{
+  const g=new Game();g.start(3);g.phase='play';g.usePower('freeze');g.supplies.inventory.fireball=4;g.supplies.claimed=[1,2];
+  const slot=checkpointSlot(g,'classic',{unlocked:1},'woman');
+  const resumed=new Game();resumed.restoreState(slot.active.state);assert.deepEqual(resumed.supplies,g.supplies);
+  const legacy={version:1,unlocked:1,active:null,supplies:clone(g.supplies)};
+  assert.deepEqual(retrySupplies('classic',legacy),{inventory:{teleport:1,fireball:1,freeze:1},claimed:[],seed:1979});
+  assert.deepEqual(retrySupplies('classic',slot),retrySupplies('classic',legacy));
+  assert.deepEqual(retrySupplies('adventure',legacy),g.supplies);
 });

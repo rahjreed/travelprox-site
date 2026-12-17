@@ -1,5 +1,5 @@
 import {controllerInput} from './gamepad.js';
-import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,starterSupplies,checkpointSlot,retryLevel,attemptLabel} from './engine.js';
+import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,checkpointSlot,retryLevel,retrySupplies,attemptLabel} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -170,7 +170,7 @@ function update() {
   const hasSave=!!activeSlot?.slot.active;
   $('newAttempt').hidden=!(title||over)||(!hasSave&&!activeSlot?.invalid);
   $('saveExit').hidden=!paused;
-  $('modeInfo').textContent=mode==='classic'?'Classic Arcade: three lives, then restart at level 1.':'Endless Adventure: continue at your last unlocked level, with three new lives when an attempt ends.';
+  $('modeInfo').textContent=mode==='classic'?'Classic Arcade: three lives, then a fresh level 1 run with one of each power-up.':'Endless Adventure: continue at your last unlocked level, with three new lives when an attempt ends.';
   $('saveInfo').textContent=saveError||(hasSave?'Saved on this device · Level '+activeSlot.slot.active.state.level+' · Score '+activeSlot.slot.active.state.score+' · Lives '+activeSlot.slot.active.state.lives:'This device only · '+(mode==='adventure'?'Continue at level '+activeSlot.slot.unlocked:'Restart at level 1'));
   $('saveNotice').hidden=!saveError||title||over;
   $('saveNotice').textContent=saveError;
@@ -218,10 +218,10 @@ function start(forceNew=false) {
       canvas.focus({preventScroll:true});return;
     }catch(error){saveError='Saved game is incompatible. Choose New attempt to replace it.';update();return;}
   }
-  if((existing||activeSlot.invalid||game.phase==='paused')&&forceNew&&!window.confirm('Replace this mode’s active saved attempt? Unlocked levels, achievements and unused power-ups are kept.'))return;
+  if((existing||activeSlot.invalid||game.phase==='paused')&&forceNew&&!window.confirm(mode==='classic'?'Replace this Classic attempt? Start at level 1 with one of each power-up. Your records are kept.':'Replace this mode’s active saved attempt? Unlocked levels, achievements and unused power-ups are kept.'))return;
   audio.stop();game.mode=mode;
   const level=retryLevel(mode,activeSlot.slot);
-  game.start(level,activeSlot.slot.supplies??activeSlot.slot.active?.state?.supplies??starterSupplies());saveNow();resetClock();canvas.focus({preventScroll:true});update();
+  game.start(level,retrySupplies(mode,activeSlot.slot));saveNow();resetClock();canvas.focus({preventScroll:true});update();
   audio.enable();
 }
 function leaveSavedGame(){

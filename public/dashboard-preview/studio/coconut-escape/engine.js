@@ -377,6 +377,9 @@ export class Game {
 export const SAVE_VERSION=1;
 // The same policy drives the menu label and actual retry starting level.
 export const retryLevel=(mode,slot)=>mode==='adventure'?slot.unlocked:1;
+// New Classic attempts are independent; only restoring an active save retains its inventory.
+export const retrySupplies=(mode,slot)=>mode==='classic'?starterSupplies():
+  copySupplies(slot.supplies??slot.active?.state?.supplies??starterSupplies());
 export function attemptLabel(mode,slot,over=false){
   if(slot.active)return 'Continue level '+slot.active.state.level;
   if(mode==='adventure'&&(over||slot.unlocked>1||slot.supplies))return 'Continue level '+retryLevel(mode,slot);
@@ -385,7 +388,7 @@ export function attemptLabel(mode,slot,over=false){
 export function checkpointSlot(game,mode,previous,style){
   const state=game.snapshot();
   const unlocked=mode==='adventure'?Math.max(previous.unlocked,game.level,game.clearedLevel+1):1;
-  return {version:SAVE_VERSION,unlocked,supplies:copySupplies(game.supplies),active:state?{style,state}:null};
+  return {version:SAVE_VERSION,unlocked,supplies:!state&&mode==='classic'?starterSupplies():copySupplies(game.supplies),active:state?{style,state}:null};
 }
 const emptySlot=()=>({version:SAVE_VERSION,unlocked:1,active:null});
 const backupKey=key=>key+':backup';
