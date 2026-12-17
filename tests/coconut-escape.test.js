@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,HZ,targetFor} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {Game,HZ,targetFor,speedProfile} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 import {LEVELS,DESTINATIONS,COLS,MAZE,SPAWN,TUNNEL,BASE,ORDER,neighbor,tileOf,index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
 
 const play=()=>{const g=new Game();g.start();for(let i=0;i<90;i++)g.step();return g;};
@@ -36,21 +36,21 @@ test('pickups apply one and three frames of hit stop',()=>{
   Object.assign(p,{x:1,y:1});g.collect();assert.equal(g.score,60);assert.equal(p.delay,3);
   for(let i=0;i<3;i++){g.movePlayer();assert.equal(p.x,1);}
 });
-test('all levels share the same pace, opening schedule, releases and power duration',()=>{
+test('levels use progressive normal pace with fixed opening schedule, releases and power duration',()=>{
   const g=play();
-  for(const level of [1,5,9,21]) {
+  for(const level of [1,5,9,21,73,145,225]) {
     g.level=level;
     g.loadLevel();
     assert.deepEqual(g.waves,[12,10,12,10,12,10,12,10].map(s=>s*HZ));
     assert.deepEqual(g.bosses.map(({release,dots})=>[release,dots]),[[0,0],[360,0],[720,18],[1080,42]]);
     g.movePlayer();
-    assert.ok(Math.abs(g.player.distance*HZ-5.8)<1e-7);
+    assert.ok(Math.abs(g.player.distance*HZ-5.8*speedProfile(level).player/100)<1e-7);
     for(const items of [g.items,new Map([[index({x:1,y:1}),'o']])]) {
       g.items=items;
       for(const b of g.bosses) {
         Object.assign(b,{x:5.4,y:3,dir:'right',state:'active',distance:0});
         g.moveBoss(b);
-        assert.ok(Math.abs(b.distance*HZ-7.25*.336)<1e-7);
+        assert.ok(Math.abs(b.distance*HZ-5.8*speedProfile(level).bosses[b.id]/100)<1e-7);
         Object.assign(b,{x:.2,y:TUNNEL,dir:'right',distance:0});
         g.moveBoss(b);
         assert.ok(Math.abs(b.distance*HZ-7.25*.1792)<1e-7);
@@ -147,10 +147,10 @@ test('collisions, life restart, game over, level clear and pause',()=>{
   assert.equal(g.score,10);assert.equal(g.lives,3);
 });
 
-test('all four mazes are distinct, connected, and keep the boss house and tunnel usable',()=>{
-  assert.equal(LEVELS.length,4);assert.equal(new Set(LEVELS.map(l=>l.rows.join(''))).size,4);
-  const g=play();for(let level=1;level<=8;level++){
-    g.level=level;g.loadLevel();const rows=g.layout.rows;assert.equal(g.layout,LEVELS[(level-1)%4]);
+test('all twenty mazes are distinct, connected, and keep the boss house and tunnel usable',()=>{
+  assert.equal(LEVELS.length,20);assert.equal(new Set(LEVELS.map(l=>l.rows.join(''))).size,20);
+  const g=play();for(let level=1;level<=40;level++){
+    g.level=level;g.loadLevel();const rows=g.layout.rows;assert.equal(g.layout,LEVELS[(level-1)%LEVELS.length]);
     const q=[SPAWN],seen=new Set([index(SPAWN)]);for(const tile of q){const ns=ORDER.map(d=>neighbor(tile,d,false,rows)).filter(Boolean);assert.ok(ns.length>=2);for(const n of ns)if(!seen.has(index(n))){seen.add(index(n));q.push(n);}}
     assert.equal(rows.length,23);rows.forEach((row,y)=>{assert.equal(row.length,COLS);[...row].forEach((c,x)=>{if('.o '.includes(c)){assert.ok(seen.has(index({x,y})));assert.ok(g.homeDistance.has(index({x,y})));}});});
     assert.equal(rows.join('').split('o').length-1,4);assert.equal(neighbor({x:0,y:TUNNEL},'left',false,rows).x,COLS-1);assert.equal(g.exitDistance.get(index(BASE)),2);
@@ -172,13 +172,14 @@ test('fruit milestones, points, timeout, optional pickup and level reset',()=>{
   const fruit=g.fruit;g.resetActors();assert.equal(g.fruit,fruit);assert.equal(g.fruitMilestones,1);
 });
 
-test('fourteen vacation destinations rotate independently of the four unchanged mazes',()=>{
+test('twenty vacation destinations rotate with the expanded maze roster',()=>{
   const g=play();
-  assert.deepEqual(DESTINATIONS,['Aruba','Jamaica','Bermuda','Bahama','Key Largo','Montego','Kokomo','Florida Keys','Sunset Key','Coral Cove','Palm Panic','Resort Run','Cruise Craze','Midnight Marina']);
+  assert.deepEqual(DESTINATIONS,['Aruba','Jamaica','Bermuda','Bahama','Key Largo','Montego','Kokomo','Florida Keys','Sunset Key','Coral Cove','Palm Panic','Resort Run','Cruise Craze','Midnight Marina','Lagoon Loop','Island Harbour','Mango Bay','Tiki Trails','Golden Palms','Paradise Point']);
   for(let level=1;level<=29;level++){
     g.level=level;g.loadLevel();
     assert.equal(g.destination,DESTINATIONS[(level-1)%DESTINATIONS.length]);
-    assert.equal(g.layout,LEVELS[(level-1)%4]);
+    assert.equal(g.layout,LEVELS[(level-1)%LEVELS.length]);
   }
   g.start();assert.equal(g.destination,'Aruba');
 });
+

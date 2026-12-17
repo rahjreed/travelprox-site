@@ -27,19 +27,20 @@ test('20 distinct maze geometries preserve original, pen, wrap, and every collec
 });
 test('only one boss changes per stage; all speed peaks, valleys, and Kai advantage match the agreement',()=>{
   assert.deepEqual(speedProfile(1).bosses,[42,42,42,42]);
-  assert.deepEqual(speedProfile(2).bosses,[57,42,42,42]);
-  assert.deepEqual(speedProfile(5).bosses,[57,57,57,57]);
-  assert.deepEqual(speedProfile(17).bosses,[95,95,95,95]);
-  assert.deepEqual(speedProfile(33).bosses,[42,42,42,42]);
-  assert.equal(speedProfile(33).player,47);
-  assert.deepEqual(speedProfile(49).bosses,[100,100,100,100]);
-  assert.deepEqual(speedProfile(65).bosses,[42,42,42,42]);
+  assert.deepEqual(speedProfile(2).bosses,[45,42,42,42]);
+  assert.deepEqual(speedProfile(5).bosses,[45,45,45,45]);
+  assert.deepEqual(speedProfile(7).bosses,[48,48,45,45]);
+  assert.deepEqual(speedProfile(73).bosses,[95,95,95,95]);
+  assert.deepEqual(speedProfile(145).bosses,[42,42,42,42]);
+  assert.equal(speedProfile(145).player,47);
+  assert.deepEqual(speedProfile(225).bosses,[100,100,100,100]);
+  assert.deepEqual(speedProfile(305).bosses,[42,42,42,42]);
   for(let n=2;n<=10000;n++){
     const prev=speedProfile(n-1),cur=speedProfile(n);
     assert.equal(cur.bosses.filter((v,i)=>v!==prev.bosses[i]).length,1);
-    assert.ok(cur.bosses.every((v,i)=>v>=42&&v<=100&&Math.abs(v-prev.bosses[i])<=15));
+    assert.ok(cur.bosses.every((v,i)=>v>=42&&v<=100&&Math.abs(v-prev.bosses[i])<=3));
     assert.ok(cur.player>=Math.max(...cur.bosses)&&cur.player<=100);
-    if(n>17)assert.equal(cur.player,Math.min(100,Math.max(...cur.bosses)+5));
+    if(n>73)assert.equal(cur.player,Math.min(100,Math.max(...cur.bosses)+5));
   }
 });
 test('actual active boss displacement obeys independent normal rates, fixed frightened and fixed tunnel speed',()=>{

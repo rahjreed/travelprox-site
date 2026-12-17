@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,readSaveSlot,writeSaveSlot,preserveSaveSlot,HZ} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {Game,readSaveSlot,writeSaveSlot,preserveSaveSlot,HZ,PERK_PICKUP_TICKS,checkpointSlot,retryLevel,attemptLabel} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 import {index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
 import {createDrinkEffects} from '../public/dashboard-preview/studio/coconut-escape/render.js';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -109,4 +109,41 @@ test('power inventory and timers restore exactly; legacy snapshots migrate witho
   const g=new Game();g.start(200);g.phase='play';g.score=42000;g.usePower('freeze');g.usePower('teleport');g.usePower('fireball');g.step();const saved=g.snapshot();const restored=new Game();restored.restoreState(saved);assert.deepEqual(restored.snapshot(),saved);
   const legacy={...saved};for(const k of ['supplies','perkPickup','freezeTicks','teleportTicks','shot','respawnTicks'])delete legacy[k];
   const migrated=new Game();migrated.restoreState(legacy);assert.equal(migrated.level,200);assert.equal(migrated.score,saved.score);assert.deepEqual(migrated.supplies.inventory,{teleport:1,fireball:1,freeze:1});
+});
+
+test('power-up lasts 15 active seconds, cannot respawn, and remains spent on retry',()=>{
+  const g=new Game();g.start(7);g.phase='play';
+  g.coconuts=Math.ceil(g.totalCoconuts*.5);g.updatePerks();
+  const original=clone(g.perkPickup);assert.equal(original.ticks,PERK_PICKUP_TICKS);
+  assert.deepEqual(g.supplies.claimed,[7]);const inventory=clone(g.supplies.inventory);
+  g.pause();for(let i=0;i<120;i++)g.step();assert.equal(g.perkPickup.ticks,PERK_PICKUP_TICKS);g.resume();
+  for(let i=0;i<PERK_PICKUP_TICKS-1;i++)g.updatePerks();
+  assert.equal(g.perkPickup.ticks,1);g.updatePerks();assert.equal(g.perkPickup,null);
+  for(let i=0;i<100;i++)g.updatePerks();assert.equal(g.perkPickup,null);assert.deepEqual(g.supplies.inventory,inventory);
+  g.start(7);g.coconuts=g.totalCoconuts;g.updatePerks();assert.equal(g.perkPickup,null);
+});
+test('a live power-up retains its timer across saves; legacy pickup migrates exactly once',()=>{
+  const g=new Game();g.start(7);g.phase='play';
+  for(const [i,item] of [...g.items]){if(item==='.'&&g.coconuts<Math.ceil(g.totalCoconuts*.5)){g.items.delete(i);g.eaten++;g.coconuts++;}}
+  g.updatePerks();for(let i=0;i<180;i++)g.updatePerks();
+  const saved=g.snapshot(),restored=new Game();restored.restoreState(saved);
+  assert.deepEqual(restored.snapshot(),saved);assert.equal(restored.perkPickup.ticks,720);
+  const legacy=clone(saved);delete legacy.perkPickup.ticks;legacy.supplies.claimed=[];
+  const migrated=new Game();migrated.restoreState(legacy);assert.equal(migrated.perkPickup.ticks,900);assert.deepEqual(migrated.supplies.claimed,[7]);
+  migrated.start(7);migrated.coconuts=migrated.totalCoconuts;migrated.updatePerks();assert.equal(migrated.perkPickup,null);
+});
+
+test('game over writes an explicit Adventure continuation, reopens last level with three lives and no refill; Classic restarts at one',()=>{
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  for(const mode of ['adventure','classic']){
+    const g=new Game();g.start(7);g.phase='play';g.usePower('freeze');g.lives=1;
+    Object.assign(g.bosses[0],{x:g.player.x,y:g.player.y,state:'active',scared:false});
+    g.freezeTicks=0;g.contact(g.bosses[0]);for(let i=0;i<72;i++)g.step();assert.equal(g.phase,'over');
+    const before=readSaveSlot(storage,mode);const slot=checkpointSlot(g,mode,before.slot,'man');
+    writeSaveSlot(storage,mode,before.raw,slot);const resumed=readSaveSlot(storage,mode).slot;
+    assert.equal(resumed.active,null);assert.equal(resumed.supplies.inventory.freeze,0);
+    assert.equal(attemptLabel(mode,resumed,true),mode==='adventure'?'Continue level 7':'Play again · Level 1');
+    const fresh=new Game();fresh.start(retryLevel(mode,resumed),resumed.supplies);
+    assert.equal(fresh.level,mode==='adventure'?7:1);assert.equal(fresh.lives,3);assert.equal(fresh.supplies.inventory.freeze,0);
+  }
 });

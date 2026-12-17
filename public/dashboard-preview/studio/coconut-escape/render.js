@@ -337,7 +337,7 @@ export function createRenderer(canvas) {
       c.strokeStyle=f.ticks<=180&&Math.floor(f.ticks/10)%2===0?'#ff896e':'#ffe6a3';c.lineWidth=1;c.strokeRect(x-7.5,y-7.5,15,15);
       fruit(c,x,y,f.kind);
     }
-    if(game.perkPickup){const p=game.perkPickup;perkIcon(c,p.kind,center(p.x),center(p.y),game.age);}
+    if(game.perkPickup){const p=game.perkPickup;c.save();c.globalAlpha=Math.min(1,p.ticks/(3*60));perkIcon(c,p.kind,center(p.x),center(p.y),game.age);c.restore();}
     if(game.shot){
       const p=game.shot,x=center(p.x),y=center(p.y),v={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.dir];
       c.fillStyle='#ef7648';c.fillRect(x-4-v[0]*4,y-4-v[1]*4,8,8);

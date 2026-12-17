@@ -1,5 +1,5 @@
 import {controllerInput} from './gamepad.js';
-import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,starterSupplies} from './engine.js';
+import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,starterSupplies,checkpointSlot,retryLevel,attemptLabel} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -44,9 +44,7 @@ function setMode(next){
 function saveNow(){
   if(game.phase==='title'||!activeSlot||stale)return false;
   lastSaved=performance.now();
-  const state=game.snapshot();
-  const unlocked=mode==='adventure'?Math.max(activeSlot.slot.unlocked,game.level,game.clearedLevel+1):1;
-  const slot={version:1,unlocked,supplies:JSON.parse(JSON.stringify(game.supplies)),active:state?{style,state}:null};
+  const slot=checkpointSlot(game,mode,activeSlot.slot,style);
   try{
     activeSlot.raw=writeSaveSlot(localStorage,slotKey(),activeSlot.raw,slot);
     activeSlot.slot=slot;activeSlot.invalid=false;lastSaved=performance.now();saveError='';return true;
@@ -172,8 +170,8 @@ function update() {
   const hasSave=!!activeSlot?.slot.active;
   $('newAttempt').hidden=!(title||over)||(!hasSave&&!activeSlot?.invalid);
   $('saveExit').hidden=!paused;
-  $('modeInfo').textContent=mode==='classic'?'Three lives. Game over returns you to level 1.':'Keep your unlocked level when an attempt ends.';
-  $('saveInfo').textContent=saveError||(hasSave?'Saved on this device · Level '+activeSlot.slot.active.state.level+' · Score '+activeSlot.slot.active.state.score+' · Lives '+activeSlot.slot.active.state.lives:'This device only · '+(mode==='adventure'?'Unlocked level '+activeSlot.slot.unlocked:'Start at level 1'));
+  $('modeInfo').textContent=mode==='classic'?'Classic Arcade: three lives, then restart at level 1.':'Endless Adventure: continue at your last unlocked level, with three new lives when an attempt ends.';
+  $('saveInfo').textContent=saveError||(hasSave?'Saved on this device · Level '+activeSlot.slot.active.state.level+' · Score '+activeSlot.slot.active.state.score+' · Lives '+activeSlot.slot.active.state.lives:'This device only · '+(mode==='adventure'?'Continue at level '+activeSlot.slot.unlocked:'Restart at level 1'));
   $('saveNotice').hidden=!saveError||title||over;
   $('saveNotice').textContent=saveError;
 
@@ -192,7 +190,7 @@ function update() {
   $('banner').hidden=!banner;
   if(banner)setText($('banner'),banner);
   $('action').hidden=!title&&!over&&!paused;
-  setText($('action').querySelector('b'),paused?'Resume':hasSave?'Continue level '+activeSlot.slot.active.state.level:mode==='adventure'&&activeSlot.slot.unlocked>1?'Retry level '+activeSlot.slot.unlocked:over?'Play again':'Start game');
+  setText($('action').querySelector('b'),paused?'Resume':attemptLabel(mode,activeSlot.slot,over));
   $('restart').hidden=!paused||stale;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
   const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:'Get ready',clear:'Next: new island',death:'Caught by a boss'};
@@ -222,7 +220,7 @@ function start(forceNew=false) {
   }
   if((existing||activeSlot.invalid||game.phase==='paused')&&forceNew&&!window.confirm('Replace this mode’s active saved attempt? Unlocked levels, achievements and unused power-ups are kept.'))return;
   audio.stop();game.mode=mode;
-  const level=mode==='adventure'?activeSlot.slot.unlocked:1;
+  const level=retryLevel(mode,activeSlot.slot);
   game.start(level,activeSlot.slot.supplies??activeSlot.slot.active?.state?.supplies??starterSupplies());saveNow();resetClock();canvas.focus({preventScroll:true});update();
   audio.enable();
 }
@@ -342,7 +340,7 @@ function frame(now) {
   lastTime=now;
   while(debt+1e-7>=1000/HZ){
     debt-=1000/HZ;const previousPhase=game.phase;game.step();
-    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||game.events.includes('perkPickup')||game.events.includes('fireballHit')||now-lastSaved>=1000)saveNow();
+    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||game.events.includes('perkSpawn')||game.events.includes('perkExpired')||game.events.includes('perkPickup')||game.events.includes('fireballHit')||now-lastSaved>=1000)saveNow();
     audio.sync(game);
     for(const event of game.events)audio.effect(event);
     dirty=true;

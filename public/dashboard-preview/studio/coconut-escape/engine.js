@@ -11,13 +11,19 @@ const BASE_PLAYER=.8;
 const FIXED_RATES=Object.freeze({scared:.224,tunnel:.1792,scaredTunnel:.1792});
 export const ACHIEVEMENTS=Object.freeze([[25,'Weekend Traveler'],[50,'Frequent Flyer'],[100,'World Traveler'],[200,'Global Explorer'],[300,'First Class Traveler'],[400,'Ultimate Escape Artist'],[500,'Coconut Escape Legend'],[1000,'Immortal Traveler']].map(Object.freeze));
 export function achievementFor(cleared){return ACHIEVEMENTS.findLast(([level])=>cleared>=level)?.[1]||null;}
-// Each 32-level wave rotates one boss per level, up for 16 steps and down for 16.
+// One boss changes by three percentage points per level, manager first.
+// The first full climb/decline uses 95%; later cycles use 100%.
+const BOSS_STEP=3, BOSS_FLOOR=42;
+const halfWave=ceiling=>4*Math.ceil((ceiling-BOSS_FLOOR)/BOSS_STEP);
+const FIRST_HALF=halfWave(95), FIRST_CYCLE=2*FIRST_HALF, LATER_HALF=halfWave(100);
 export function speedProfile(level){
-  const step=Math.max(0,level-1),cycle=Math.floor(step/32),phase=step%32,ceiling=cycle===0?95:100;
-  const bosses=Array.from({length:4},(_,id)=>phase<=16?
-    Math.min(ceiling,42+15*Math.max(0,Math.floor((phase+3-id)/4))):
-    Math.max(42,ceiling-15*Math.max(0,Math.floor((phase-16+3-id)/4))));
-  const player=step<=16?100:Math.min(100,Math.max(...bosses)+5);
+  const step=Math.max(0,level-1),first=step<FIRST_CYCLE,after=step-FIRST_CYCLE;
+  const ceiling=first?95:100,half=first?FIRST_HALF:LATER_HALF;
+  const cycle=first?0:1+Math.floor(after/(2*half)),phase=first?step:after%(2*half);
+  const bosses=Array.from({length:4},(_,id)=>phase<=half?
+    Math.min(ceiling,BOSS_FLOOR+BOSS_STEP*Math.max(0,Math.floor((phase+3-id)/4))):
+    Math.max(BOSS_FLOOR,ceiling-BOSS_STEP*Math.max(0,Math.floor((phase-half+3-id)/4))));
+  const player=step<=FIRST_HALF?100:Math.min(100,Math.max(...bosses)+5);
   return {player,bosses,cycle,phase};
 }
 function ratesFor(level){
@@ -40,6 +46,7 @@ export const FRUITS=Object.freeze([
 const FRUIT_TICKS=12*HZ;
 export const PERKS=Object.freeze(['teleport','fireball','freeze']);
 export const FREEZE_TICKS=5*HZ;
+export const PERK_PICKUP_TICKS=15*HZ;
 const RESPAWN_TICKS=5*HZ;
 export const starterSupplies=()=>({inventory:{teleport:1,fireball:1,freeze:1},claimed:[],seed:1979});
 function validSupplies(s){
@@ -140,12 +147,14 @@ export class Game {
     // Additive fields keep the original v1 saves compatible. Existing players
     // receive their starter inventory once on migration.
     const supplies=data.supplies===undefined?starterSupplies():data.supplies;
-    const pickup=data.perkPickup??null,freeze=data.freezeTicks??0,teleport=data.teleportTicks??0,shot=data.shot??null,respawn=data.respawnTicks??[0,0,0,0];
+    const pickup=data.perkPickup?{...data.perkPickup,ticks:data.perkPickup.ticks??PERK_PICKUP_TICKS}:null,freeze=data.freezeTicks??0,teleport=data.teleportTicks??0,shot=data.shot??null,respawn=data.respawnTicks??[0,0,0,0];
     if(!validSupplies(supplies)||!int(freeze,FREEZE_TICKS)||!int(teleport,18)||!Array.isArray(respawn)||respawn.length!==4||respawn.some(n=>!int(n,RESPAWN_TICKS)))fail();
-    if(pickup!==null&&(!PERKS.includes(pickup.kind)||!Number.isInteger(pickup.x)||!Number.isInteger(pickup.y)||!powerTiles(rows).some(t=>t.x===pickup.x&&t.y===pickup.y)||supplies.claimed.includes(data.level)))fail();
+    if(pickup!==null&&(!PERKS.includes(pickup.kind)||!Number.isInteger(pickup.x)||!Number.isInteger(pickup.y)||!powerTiles(rows).some(t=>t.x===pickup.x&&t.y===pickup.y)||!int(pickup.ticks,PERK_PICKUP_TICKS)||pickup.ticks===0))fail();
     if(shot!==null&&(!pos(shot)||!int(shot.remaining,120)||shot.remaining===0))fail();
     const copy=JSON.parse(JSON.stringify({...data,supplies,perkPickup:pickup,freezeTicks:freeze,teleportTicks:teleport,shot,respawnTicks:respawn}));
-    this.level=copy.level;this.supplies=copy.supplies;this.loadLevel();
+    this.level=copy.level;this.supplies=copy.supplies;
+    if(pickup&&!this.supplies.claimed.includes(this.level))this.supplies.claimed.push(this.level);
+    this.loadLevel();
     for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze','perkPickup','freezeTicks','teleportTicks','shot','respawnTicks'])this[k]=copy[k];
     this.items=new Map(copy.items);this.events=[];this.beforePause=copy.phase;this.phase='paused';
   }
@@ -220,15 +229,21 @@ export class Game {
     }
   }
   updatePerks(){
-    if(!this.perkPickup&&!this.supplies.claimed.includes(this.level)&&this.coconuts>=Math.ceil(this.totalCoconuts*.5)){
-      // A pseudo-random, repeatable prize per level; retry cannot reroll it.
+    const existing=this.perkPickup;
+    if(!existing&&!this.supplies.claimed.includes(this.level)&&this.coconuts>=Math.ceil(this.totalCoconuts*.5)){
+      // One opportunity per level, even if it expires or the attempt ends.
       const hash=(Math.imul(this.level,2654435761)>>>0);
       const tiles=powerTiles(this.layout.rows).filter(t=>index(t)!==index(SPAWN)&&index(t)!==index(FRUIT_TILE));
-      if(tiles.length)this.perkPickup={...tiles[(hash>>>8)%tiles.length],kind:PERKS[hash%PERKS.length]};
+      if(tiles.length){
+        this.perkPickup={...tiles[(hash>>>8)%tiles.length],kind:PERKS[hash%PERKS.length],ticks:PERK_PICKUP_TICKS};
+        this.supplies.claimed.push(this.level);this.events.push('perkSpawn');
+      }
     }
     if(this.perkPickup&&index(tileOf(this.player))===index(this.perkPickup)){
       this.supplies.inventory[this.perkPickup.kind]++;
-      this.supplies.claimed.push(this.level);this.perkPickup=null;this.events.push('perkPickup');
+      this.perkPickup=null;this.events.push('perkPickup');
+    }else if(existing&&--existing.ticks<=0){
+      this.perkPickup=null;this.events.push('perkExpired');
     }
   }
   usePower(kind){
@@ -297,7 +312,7 @@ export class Game {
       return options[Math.floor(this.seed/4294967296*options.length)].dir;
     }
     const target=targetFor(b.id,this.player,this.bosses[0],b,this.wave%2===0);
-    if(this.level>=34&&this.wave%2!==0&&!(b.id===3&&squared(tile,tileOf(this.player))<64)){
+    if(this.level>FIRST_CYCLE+1&&this.wave%2!==0&&!(b.id===3&&squared(tile,tileOf(this.player))<64)){
       const field=this.routeField(target);
       return options.sort((a,c)=>field.get(index(a.next))-field.get(index(c.next))||squared(a.next,target)-squared(c.next,target))[0].dir;
     }
@@ -360,6 +375,18 @@ export class Game {
 // One versioned save slot per mode and campaign; compare the exact previous stored
 // value before replacing it so another open tab cannot overwrite a newer revision.
 export const SAVE_VERSION=1;
+// The same policy drives the menu label and actual retry starting level.
+export const retryLevel=(mode,slot)=>mode==='adventure'?slot.unlocked:1;
+export function attemptLabel(mode,slot,over=false){
+  if(slot.active)return 'Continue level '+slot.active.state.level;
+  if(mode==='adventure'&&(over||slot.unlocked>1||slot.supplies))return 'Continue level '+retryLevel(mode,slot);
+  return over?'Play again · Level 1':'Start game';
+}
+export function checkpointSlot(game,mode,previous,style){
+  const state=game.snapshot();
+  const unlocked=mode==='adventure'?Math.max(previous.unlocked,game.level,game.clearedLevel+1):1;
+  return {version:SAVE_VERSION,unlocked,supplies:copySupplies(game.supplies),active:state?{style,state}:null};
+}
 const emptySlot=()=>({version:SAVE_VERSION,unlocked:1,active:null});
 const backupKey=key=>key+':backup';
 function parseSlot(raw){
