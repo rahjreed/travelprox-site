@@ -71,20 +71,13 @@ footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:w
 .in-game .topbar{height:34px}
 .in-game .save-notice{overflow-wrap:anywhere}
 .in-game .pad-deck:not([hidden]){display:flex;align-items:center;justify-content:center;margin:0;padding:7px 0 9px;border:0;background:none;box-shadow:none;touch-action:none;min-width:0}
-.in-game .arcade-pad{--pad-size:clamp(148px,calc(100dvh - min(100vw,560px) - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),288px);width:min(86%,var(--pad-size));height:auto;aspect-ratio:1;flex:none;border-radius:42%;border-width:3px}
+.in-game .arcade-pad{--pad-size:clamp(148px,calc(100dvh - min(100vw,560px) - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),288px);width:min(86%,var(--pad-size));height:auto;aspect-ratio:1;flex:none;border-radius:15%;border-width:3px}
 .in-game .arcade-pad button{font-size:clamp(28px,9vw,44px)}
 .in-game .arcade-pad button[data-direction=up]{padding:0 0 60%}
 .in-game .arcade-pad button[data-direction=right]{padding:0 0 0 60%}
 .in-game .arcade-pad button[data-direction=down]{padding:60% 0 0}
 .in-game .arcade-pad button[data-direction=left]{padding:0 60% 0 0}
 .in-game .arcade-pad:after{width:clamp(18px,6vw,26px);height:clamp(18px,6vw,26px)}
-/* The installed app requests portrait; ordinary mobile browsers can still rotate.
-   Show a clear prompt and keep play paused instead of rearranging the cabinet. */
-.portrait-notice{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#101323f7;padding:20px;text-align:center;touch-action:auto}
-.portrait-notice>div{max-width:360px;padding:22px;border:1px solid var(--edge);border-radius:12px;background:var(--card)}
-.portrait-notice strong{display:block;color:var(--cream);font-size:20px;margin-bottom:8px}
-.portrait-notice p{margin:0;color:var(--dim);font-size:14px}
-html.portrait-blocked,html.portrait-blocked body{overflow:hidden}
 @media (max-width:720px),(pointer:coarse){
   .in-game .shell{padding:0 max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
   .in-game .cabinet{--board-size:min(100%,calc(100dvh - 265px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));display:flex;flex-direction:column;align-items:center;padding:0 6px 3px}
@@ -120,3 +113,41 @@ html.portrait-blocked,html.portrait-blocked body{overflow:hidden}
   .in-game .hud,.in-game .screen,.in-game .deck{max-width:100%}
   .in-game .arcade-pad{--pad-size:clamp(132px,calc(100dvh - var(--board-size) - 155px - var(--notice-space) - env(safe-area-inset-top) - env(safe-area-inset-bottom)),288px)}
 }
+/* Fixed, fitted portrait gameplay. Menus can scroll; an active cabinet cannot. */
+html.in-game,html.in-game body,html.portrait-turned,html.portrait-turned body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+html.in-game body{touch-action:none}
+.in-game .shell,.portrait-turned .shell{
+  position:fixed;left:var(--view-center-x,50%);top:var(--view-center-y,50%);margin:0;
+  width:min(560px,var(--portrait-w,100vw));height:var(--portrait-h,100dvh);max-width:none;
+  transform:translate(-50%,-50%) rotate(var(--portrait-turn,0deg));
+  padding:var(--game-safe-top,env(safe-area-inset-top)) var(--game-safe-right,max(6px,env(safe-area-inset-right))) var(--game-safe-bottom,max(4px,env(safe-area-inset-bottom))) var(--game-safe-left,max(6px,env(safe-area-inset-left)));
+  overflow:hidden;overscroll-behavior:none
+}
+.portrait-turned:not(.in-game) .shell{overflow-y:auto}
+.in-game .shell{display:flex;flex-direction:column;touch-action:none}
+.in-game .shell>main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.in-game .topbar,.in-game .mast{flex:none}
+.in-game .layout{display:block;flex:1;min-height:0;min-width:0;width:100%;max-width:none;margin:0}
+.in-game .cabinet{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;min-height:0;min-width:0;overflow:hidden;padding:0 6px 3px}
+.in-game .cabinet>.metal,.in-game .cabinet>.hud,.in-game .cabinet>.screen,.in-game .cabinet>.deck,.in-game .cabinet>.pad-deck,.in-game .cabinet>.save-notice,.in-game #fruitNotice{flex:none}
+.in-game .cabinet>.metal{width:100%;height:8px}
+.in-game .hud,.in-game .screen,.in-game .deck,.in-game #fruitNotice,.in-game .save-notice{width:var(--game-board,var(--board-size,100%));max-width:100%}
+.in-game .screen{height:var(--game-board,auto);aspect-ratio:1}
+.in-game #maze{width:100%;height:100%;aspect-ratio:1}
+.in-game .pad-deck:not([hidden]){width:100%;padding:7px 0 9px;margin:0}
+.in-game .arcade-pad{width:var(--game-pad,min(86%,var(--pad-size)));height:auto;aspect-ratio:1;flex:none;border-radius:15%}
+.in-game .save-notice{font-size:11px;overflow-wrap:anywhere}
+@media (pointer:fine) and (min-width:721px) and (hover:hover){
+  .in-game .pad-deck:not([hidden]){display:none}
+}
+/* A rotated phone still shows the same portrait cabinet, not a landscape layout. */
+.portrait-turned .shell{--game-safe-top:8px;--game-safe-right:8px;--game-safe-bottom:8px;--game-safe-left:8px}
+.portrait-turned .topbar{height:45px}
+.portrait-turned .mast{margin:5px 0 7px;gap:7px}
+.portrait-turned .layout{grid-template-columns:minmax(0,1fr)}
+.portrait-turned.in-game .topbar{height:0}
+.portrait-turned.in-game .mast{min-height:39px}
+.portrait-turned.in-game .pad-deck:not([hidden]){display:flex}
+
+.in-game #fruitNotice{height:18px;line-height:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px!important}
+.in-game #fruitNotice[hidden]{display:block!important;visibility:hidden}

@@ -79,17 +79,60 @@ for(let y=0;y<26;y++){
 }
 palm(logo,8,31,.88);logo.fillStyle='#65bca9';logo.fillRect(1,31,33,2);
 
-// Mobile browsers can ignore the PWA orientation preference. Pause rather
-// than changing game layout or letting the simulation run off screen.
-const sideways=matchMedia('(orientation: landscape) and (pointer: coarse)');
-function checkPortrait(){
-  const blocked=sideways.matches;
-  $('portraitNotice').hidden=!blocked;
-  document.documentElement.classList.toggle('portrait-blocked',blocked);
-  document.querySelector('.shell').inert=blocked;
-  if(blocked&&['play','ready','death','clear'].includes(game.phase))pause();
+// Use the visual viewport, not the scrollable document, for the cabinet.
+// Installed PWAs request portrait. A rotated browser gets the same portrait
+// view turned with the physical phone, without a second game layout.
+const root=document.documentElement,shell=document.querySelector('.shell'),cabinet=document.querySelector('.cabinet');
+const touchPhone=matchMedia('(pointer: coarse)');
+let portraitTurn=0,fitPending=false;
+function localVector(dx,dy){
+  return portraitTurn===90?[dy,-dx]:portraitTurn===-90?[-dy,dx]:[dx,dy];
 }
-sideways.addEventListener('change',checkPortrait);
+function portraitDirection(dx,dy){return padDirection(...localVector(dx,dy));}
+function fitDimensions(width,height,hasPad){
+  const w=Math.max(0,width),h=Math.max(0,height);
+  const reserve=hasPad?Math.min(132,h*.36,w*.86):0;
+  const board=Math.max(0,Math.floor(Math.min(w,h-reserve)));
+  const pad=hasPad?Math.max(0,Math.floor(Math.min(288,w*.86,h-board))):0;
+  return {board,pad};
+}
+function fitCabinet(){
+  fitPending=false;
+  if(!root.classList.contains('in-game'))return;
+  const css=getComputedStyle(cabinet),px=v=>parseFloat(v)||0;
+  const outerHeight=node=>{
+    if(getComputedStyle(node).display==='none')return 0;
+    const c=getComputedStyle(node);return node.offsetHeight+px(c.marginTop)+px(c.marginBottom);
+  };
+  const padDeck=$('padDeck'),padStyle=getComputedStyle(padDeck),hasPad=padStyle.display!=='none';
+  const fixed=[cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice')].filter(Boolean).reduce((sum,node)=>sum+outerHeight(node),0);
+  const padChrome=hasPad?px(padStyle.paddingTop)+px(padStyle.paddingBottom)+px(padStyle.borderTopWidth)+px(padStyle.borderBottomWidth)+px(padStyle.marginTop)+px(padStyle.marginBottom):0;
+  const width=cabinet.clientWidth-px(css.paddingLeft)-px(css.paddingRight);
+  const height=cabinet.clientHeight-px(css.paddingTop)-px(css.paddingBottom)-fixed-padChrome-2;
+  const {board,pad}=fitDimensions(width,height,hasPad);
+  for(const [name,value] of [['--game-board',board],['--game-pad',pad]]){
+    const next=value+'px';if(cabinet.style.getPropertyValue(name)!==next)cabinet.style.setProperty(name,next);
+  }
+}
+function scheduleFit(){if(!fitPending){fitPending=true;requestAnimationFrame(fitCabinet);}}
+function syncViewport(){
+  const v=window.visualViewport,w=v?.width||window.innerWidth,h=v?.height||window.innerHeight;
+  const angle=screen.orientation?.angle??window.orientation??90;
+  const turned=touchPhone.matches&&w>h&&Math.min(w,h)<=600;
+  const nextTurn=turned?(angle===270||angle===-90?90:-90):0;
+  if(nextTurn!==portraitTurn){portraitTurn=nextTurn;contact=null;resetPad();}
+  root.classList.toggle('portrait-turned',turned);
+  for(const [key,value] of Object.entries({'--portrait-w':(turned?h:w)+'px','--portrait-h':(turned?w:h)+'px','--view-center-x':((v?.offsetLeft||0)+w/2)+'px','--view-center-y':((v?.offsetTop||0)+h/2)+'px','--portrait-turn':portraitTurn+'deg'}))root.style.setProperty(key,value);
+  scheduleFit();
+}
+function lockGameViewport(active){
+  const was=root.classList.contains('in-game');
+  root.classList.toggle('in-game',active);
+  if(was!==active){
+    if(active)window.scrollTo(0,0);else {cabinet.style.removeProperty('--game-board');cabinet.style.removeProperty('--game-pad');}
+    syncViewport();
+  }
+}
 
 function update() {
   if(game.phase!=='title'){
@@ -108,7 +151,7 @@ function update() {
   canvas.setAttribute('aria-label',game.destination+' maze. Steer with a controller, keyboard, swipe or the arcade touch pad.');
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
-  document.documentElement.classList.toggle('in-game',!title&&!over);
+  lockGameViewport(!title&&!over);
 
   $('titles').hidden=!title&&!over;
   $('travelerSelect').hidden=!title&&!over;
@@ -139,11 +182,10 @@ function update() {
 function resetClock(){lastTime=null;debt=0;dirty=true;}
 function pause() {game.pause();if(game.phase==='paused')saveNow();audio.stop();resetClock();update();}
 function resume() {
-  if(stale||sideways.matches)return;game.resume();resetClock();canvas.focus({preventScroll:true});update();
+  if(stale)return;game.resume();resetClock();canvas.focus({preventScroll:true});update();
   audio.enable().then(()=>audio.sync(game));
 }
 function start(forceNew=false) {
-  if(sideways.matches)return;
   if(stale&&!['title','over'].includes(game.phase))return;
   if(['title','over'].includes(game.phase))refreshSlot();
   const existing=activeSlot.slot.active;
@@ -211,7 +253,7 @@ function sendPad(dir){
 controlPad.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||padContact||!['play','ready'].includes(game.phase))return;
   e.preventDefault();const r=controlPad.getBoundingClientRect();
-  const dir=e.target.closest('[data-direction]')?.dataset.direction||padDirection(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+  const dir=e.target.closest('[data-direction]')?.dataset.direction||portraitDirection(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
   padContact={id:e.pointerId,x:e.clientX,y:e.clientY,dir,swiped:false};controlPad.setPointerCapture(e.pointerId);
   // Immediate tap response; a subsequent swipe supersedes the queued direction.
   sendPad(dir);
@@ -220,7 +262,7 @@ function padSwipe(e){
   if(!padContact||e.pointerId!==padContact.id)return;
   const dx=e.clientX-padContact.x,dy=e.clientY-padContact.y;
   if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;
-  padContact.swiped=true;padContact.x=e.clientX;padContact.y=e.clientY;sendPad(padDirection(dx,dy));
+  padContact.swiped=true;padContact.x=e.clientX;padContact.y=e.clientY;sendPad(portraitDirection(dx,dy));
 }
 controlPad.addEventListener('pointermove',padSwipe);
 controlPad.addEventListener('pointerup',e=>{if(padContact?.id===e.pointerId){padSwipe(e);padContact=null;}});
@@ -235,7 +277,7 @@ function swipe(e) {
   if(!contact||e.pointerId!==contact.id)return;
   const dx=e.clientX-contact.x,dy=e.clientY-contact.y;
   if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;
-  game.input(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+  game.input(portraitDirection(dx,dy));
   contact=null;
 }
 surface.addEventListener('pointermove',swipe);
@@ -281,4 +323,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-checkPortrait();
+window.addEventListener('resize',syncViewport);
+window.visualViewport?.addEventListener('resize',syncViewport);
+window.visualViewport?.addEventListener('scroll',syncViewport);
+screen.orientation?.addEventListener?.('change',syncViewport);
+touchPhone.addEventListener('change',syncViewport);
+if(typeof ResizeObserver!=='undefined'){
+  const fitObserver=new ResizeObserver(scheduleFit);
+  for(const node of [cabinet,cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice')].filter(Boolean))fitObserver.observe(node);
+}
+syncViewport();
