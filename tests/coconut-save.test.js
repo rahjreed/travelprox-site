@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,readSaveSlot,writeSaveSlot,HZ} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {Game,readSaveSlot,writeSaveSlot,preserveSaveSlot,HZ} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 import {index} from '../public/dashboard-preview/studio/coconut-escape/maze.js';
+import {createDrinkEffects} from '../public/dashboard-preview/studio/coconut-escape/render.js';
 const clone=x=>JSON.parse(JSON.stringify(x));
 test('save captures exact actor positions, collectibles, timers, fruit, lives, score and seed; resume advances identically',()=>{
   const a=new Game();a.start(49);
@@ -51,4 +52,34 @@ test('local mode slots are independent, and stale writes or storage clearing can
   assert.throws(()=>writeSaveSlot(storage,a,raw,state),/another tab/);
   data.clear();assert.equal(readSaveSlot(storage,a).slot.active,null);
   assert.throws(()=>writeSaveSlot(storage,a,next,state),/another tab/);
+});
+
+test('a game update preserves both mode slots and can restore the last exact validated checkpoint from its backup',()=>{
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  const a='adventure',c='classic',g=new Game();g.start(200);g.score=32500;g.lives=2;g.step();
+  const saved=g.snapshot(),slot={version:1,unlocked:200,active:{style:'man',state:saved}};
+  const old=JSON.stringify({...slot,revision:4});data.set(a,old);preserveSaveSlot(storage,a); // upgrade from old single-copy format
+  const classic=new Game();classic.start(4);writeSaveSlot(storage,c,null,{version:1,unlocked:1,active:{style:'woman',state:classic.snapshot()}});
+  // Reload after an update: no engine version or storage-key change.
+  let loaded=readSaveSlot(storage,a);assert.deepEqual(loaded.slot.active.state,saved);
+  data.set(a,'damaged');loaded=readSaveSlot(storage,a);assert.equal(loaded.recovered,true);
+  const restored=new Game();restored.restoreState(loaded.slot.active.state);assert.deepEqual(restored.snapshot(),saved);
+  const next=writeSaveSlot(storage,a,loaded.raw,slot);assert.equal(JSON.parse(next).revision,5);
+  data.delete(a);assert.equal(readSaveSlot(storage,a).slot.active.state.level,200);
+  assert.equal(readSaveSlot(storage,c).slot.active.state.level,4);
+  data.set(a,JSON.stringify({...slot,version:99}));assert.equal(readSaveSlot(storage,a).invalid,true);
+  data.set(a,next);const ended=writeSaveSlot(storage,a,next,{version:1,unlocked:200,active:null});data.delete(a);
+  assert.equal(readSaveSlot(storage,a).slot.active,null);assert.equal(readSaveSlot(storage,a).slot.unlocked,200);
+  data.clear();assert.equal(readSaveSlot(storage,a).slot.unlocked,1);assert.equal(readSaveSlot(storage,c).slot.active,null);
+});
+
+test('drink effect is visual only, follows actual recent positions, and disappears at expiry',()=>{
+  let draws=[];const c={save(){},restore(){},createRadialGradient(){draws.push('glow');return {addColorStop(){}}},fillRect(){draws.push('spark')}};
+  const draw=createDrinkEffects(),game={power:0,level:1,age:1,player:{x:5,y:5}};
+  draw(c,game,'play');assert.equal(draws.length,0);
+  game.power=600;const initial=clone(game);draw(c,game,'play');assert(draws.includes('glow'));assert.deepEqual(game,initial);const first=draws.length;
+  game.age+=6;game.player.x+=1;draws=[];draw(c,game,'play');assert(draws.length>first);
+  const paused=clone(game);draw(c,game,'play');assert.deepEqual(game,paused);
+  draws=[];game.power=0;draw(c,game,'play');assert.equal(draws.length,0);
+  game.power=12;draw(c,game,'death');assert.equal(draws.length,0);
 });

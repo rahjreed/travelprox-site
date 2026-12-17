@@ -304,21 +304,44 @@ export class Game {
 // One versioned save slot per mode and campaign; compare the exact previous stored
 // value before replacing it so another open tab cannot overwrite a newer revision.
 export const SAVE_VERSION=1;
+const emptySlot=()=>({version:SAVE_VERSION,unlocked:1,active:null});
+const backupKey=key=>key+':backup';
+function parseSlot(raw){
+  if(raw===null)return null;
+  try{return JSON.parse(raw);}catch{return null;}
+}
+function validSlot(slot){
+  return !!slot&&slot.version===SAVE_VERSION&&Number.isSafeInteger(slot.unlocked)&&slot.unlocked>=1&&
+    (slot.active===null||(slot.active&&['man','woman'].includes(slot.active.style)&&slot.active.state?.version===1&&Number.isSafeInteger(slot.active.state.level)&&slot.active.state.level>=1));
+}
 export function readSaveSlot(storage,key){
+  const raw=storage.getItem(key),slot=parseSlot(raw);
+  if(validSlot(slot))return {raw,slot,invalid:false};
+  // Never downgrade a newer schema. If this version's primary copy is
+  // missing or unreadable, use its last committed backup on the same device.
+  if(slot&&slot.version!==SAVE_VERSION)return {raw,slot:emptySlot(),invalid:true};
+  const backup=parseSlot(storage.getItem(backupKey(key)));
+  if(validSlot(backup))return {raw,slot:backup,invalid:false,recovered:true};
+  return {raw,slot:emptySlot(),invalid:raw!==null};
+}
+export function preserveSaveSlot(storage,key){
   const raw=storage.getItem(key);
-  if(raw===null)return {raw,slot:{version:SAVE_VERSION,unlocked:1,active:null},invalid:false};
-  let slot;
-  try{slot=JSON.parse(raw);}catch{}
-  if(!slot||slot.version!==SAVE_VERSION||!Number.isSafeInteger(slot.unlocked)||slot.unlocked<1||
-     !(slot.active===null||(slot.active&&['man','woman'].includes(slot.active.style)&&slot.active.state?.version===1&&Number.isSafeInteger(slot.active.state.level)&&slot.active.state.level>=1)))
-    return {raw,slot:{version:SAVE_VERSION,unlocked:1,active:null},invalid:true};
-  return {raw,slot,invalid:false};
+  if(validSlot(parseSlot(raw))){
+    // Mirror only the currently stored revision, never overwrite a new save.
+    if(storage.getItem(key)!==raw)throw Error('This save changed in another tab');
+    storage.setItem(backupKey(key),raw);
+    if(storage.getItem(backupKey(key))!==raw)throw Error('Unable to confirm the saved game backup');
+  }
 }
 export function writeSaveSlot(storage,key,expectedRaw,slot){
   if(storage.getItem(key)!==expectedRaw)throw Error('This save changed in another tab');
-  let revision=0;try{revision=JSON.parse(expectedRaw)?.revision||0;}catch{}
+  const current=parseSlot(expectedRaw),backup=parseSlot(storage.getItem(backupKey(key)));
+  const revision=Math.max(validSlot(current)&&Number.isSafeInteger(current.revision)?current.revision:0,validSlot(backup)&&Number.isSafeInteger(backup.revision)?backup.revision:0);
   const raw=JSON.stringify({...slot,version:SAVE_VERSION,revision:revision+1});
   storage.setItem(key,raw);
   if(storage.getItem(key)!==raw)throw Error('Unable to confirm the saved game');
+  // Backup is best effort during gameplay; the independently verified primary
+  // remains the authoritative save, including completed/cleared attempts.
+  try{preserveSaveSlot(storage,key);}catch{}
   return raw;
 }

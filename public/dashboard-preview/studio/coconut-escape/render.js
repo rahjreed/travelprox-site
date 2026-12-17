@@ -246,11 +246,65 @@ function modernWalls(c,lit,layout,destination=layout.name) {
     }
   }
 }
+// Visual-only drink aura and a short, real-position sparkle trail. Use simulation
+// ticks instead of wall time so pause/save and power expiry remain exact.
+export function createDrinkEffects(){
+  let samples=[],lastLevel=null,lastAge=-1,lastSample=-1;
+  return (c,game,phase)=>{
+    const active=game.power>0&&!['title','over','death'].includes(phase);
+    if(!active||lastLevel!==game.level||game.age<lastAge){
+      samples=[];lastSample=-1;lastLevel=game.level;
+    }
+    lastAge=game.age;
+    if(!active)return;
+    const p=game.player,px=center(p.x),py=center(p.y),tick=game.age;
+    const prev=samples.at(-1);
+    if((!prev||tick-lastSample>=3)&&(!prev||Math.hypot(px-prev.x,py-prev.y)>1)){
+      samples.push({x:px,y:py,tick});lastSample=tick;
+    }
+    samples=samples.filter(s=>tick-s.tick<=24).slice(-8);
+    const wrapped=(x,paint)=>{
+      paint(x);
+      if(x<20)paint(x+SIZE);
+      else if(x>SIZE-20)paint(x-SIZE);
+    };
+    c.save();
+    for(const s of samples){
+      const age=tick-s.tick;if(age<3)continue;
+      const fade=1-age/27;
+      const wobble=((s.tick*17)%5)-2;
+      wrapped(s.x+ wobble,x=>{
+        const y=Math.round(s.y+3+((s.tick*7)%5)-2),xx=Math.round(x);
+        c.globalAlpha=fade*.84;
+        c.fillStyle=s.tick%2?'#fff3b5':'#8bfff1';
+        c.fillRect(xx-2,y,5,1);c.fillRect(xx,y-2,1,5);
+        c.fillStyle='#ffffff';c.fillRect(xx,y,1,1);
+      });
+    }
+    c.globalAlpha=1;
+    wrapped(px,x=>{
+      const radius=19+(Math.floor(tick/6)%2);
+      const halo=c.createRadialGradient(x,py-1,3,x,py-1,radius);
+      halo.addColorStop(0,'rgba(255,231,148,.55)');
+      halo.addColorStop(.55,'rgba(255,202,87,.32)');
+      halo.addColorStop(1,'rgba(255,202,87,0)');
+      c.fillStyle=halo;c.fillRect(x-radius,py-1-radius,radius*2,radius*2);
+      // Four small shimmer pixels orbit outside the sprite, never obscuring it.
+      for(let i=0;i<4;i++){
+        const a=tick*.09+i*Math.PI/2,xx=Math.round(x+Math.cos(a)*15),yy=Math.round(py-1+Math.sin(a)*14);
+        c.fillStyle=i%2?'#fff1ab':'#affff2';
+        c.fillRect(xx-1,yy,3,1);c.fillRect(xx,yy-1,1,3);
+      }
+    });
+    c.restore();
+  };
+}
 export function createRenderer(canvas) {
   const c=canvas.getContext('2d',{alpha:false});c.imageSmoothingEnabled=false;
+  const drinkEffects=createDrinkEffects();
   const beach=layer(postcard);let current=null,currentDestination=null,currentStyle=null,board,lit;
   return (game,style,time)=>{
-    if(game.phase==='title'||game.phase==='over'){c.drawImage(beach,0,0);return;}
+    if(game.phase==='title'||game.phase==='over'){drinkEffects(c,game,game.phase);c.drawImage(beach,0,0);return;}
     if(current!==game.layout||currentDestination!==game.destination||currentStyle!==game.artStyle){current=game.layout;currentDestination=game.destination;currentStyle=game.artStyle;const paint=currentStyle==='classic'?classicWalls:modernWalls;board=layer(c=>paint(c,false,current,currentDestination));lit=layer(c=>paint(c,true,current,currentDestination));}
     const phase=game.phase==='paused'?game.beforePause:game.phase;
     c.drawImage(phase==='clear' && Math.floor(game.timer/9)%2?lit:board,0,0);
@@ -275,6 +329,7 @@ export function createRenderer(canvas) {
       person(c,px,py,appearance);
       if(px<half || px>SIZE-half) person(c,px+(px<half?SIZE:-SIZE),py,appearance);
     }
+    drinkEffects(c,game,phase);
     const flash=game.powerExpiring && Math.floor((POWER_WARNING_TICKS-game.power)/12)%2===0;
     for(const b of game.bosses) drawActor(b,{id:b.id,scared:b.scared,flash,returning:b.state==='returning'});
     if(phase!=='death')drawActor(game.player,{style});

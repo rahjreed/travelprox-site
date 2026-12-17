@@ -12,7 +12,7 @@ if('serviceWorker' in navigator){
     const show=()=>{if(update)update.hidden=!reg.waiting;};
     show();
     reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',show);});
-    update?.addEventListener('click',()=>{if(reg.waiting){requested=true;reg.waiting.postMessage({type:'ACTIVATE_ARCADE_UPDATE'});}else reg.update().catch(()=>{});});
+    update?.addEventListener('click',()=>{if(reg.waiting){if(!window.dispatchEvent(new Event('coconut-before-update',{cancelable:true}))){alert('Your saved progress could not be confirmed. Please try Save & Exit before updating.');return;}requested=true;reg.waiting.postMessage({type:'ACTIVATE_ARCADE_UPDATE'});}else reg.update().catch(()=>{});});
     reg.update().catch(()=>{});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{});});
   }).catch(()=>{});

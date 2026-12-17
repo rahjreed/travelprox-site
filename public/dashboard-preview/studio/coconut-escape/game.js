@@ -1,5 +1,5 @@
 import {controllerInput} from './gamepad.js';
-import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot} from './engine.js';
+import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -27,6 +27,15 @@ function refreshSlot(){
   saveError=activeSlot.unavailable?'Device storage is unavailable. Progress cannot be saved.':activeSlot.invalid?'This saved game is incompatible. Start a new attempt to replace it.':'';
 }
 refreshSlot();
+function preserveProgress(){
+  if(!['title','over'].includes(game.phase)&&!saveNow())return false;
+  try{for(const m of ['adventure','classic'])preserveSaveSlot(localStorage,savePrefix+m);return true;}catch{return false;}
+}
+// A service-worker update must not reload an unsaved or unconfirmed game.
+window.addEventListener('coconut-before-update',event=>{
+  if(!preserveProgress())event.preventDefault();
+});
+try{for(const m of ['adventure','classic'])preserveSaveSlot(localStorage,savePrefix+m);}catch{}
 function setMode(next){
   if(!['adventure','classic'].includes(next)||!['title','over'].includes(game.phase))return;
   mode=next;try{localStorage.setItem(modeKey,mode);}catch{}
@@ -141,12 +150,14 @@ function update() {
   }
   setText($('recordLevel'),String(records.level));setText($('recordLife'),timeLabel(records.lifeSeconds));
   setText($('recordRank'),achievementFor(records.cleared)||'Clear level 25 to earn your first title');
-  setText($('score'),pad(game.score,6));
+  const menuSave=game.phase==='title'?activeSlot?.slot.active?.state:null;
+  const menuLevel=game.phase==='title'?(menuSave?.level??(mode==='adventure'?activeSlot?.slot.unlocked:1)??1):game.level;
+  setText($('score'),pad(menuSave?.score??(game.phase==='title'?0:game.score),6));
   if(game.score>best) {
     best=game.score;try{localStorage.setItem(bestKey,String(best));}catch{}
   }
-  setText($('best'),pad(best,6));setText($('level'),pad(game.level,2));setText($('lives'),String(game.lives));
-  setText($('islandName'),game.destination.toUpperCase()+(game.phase==='title'?'':' · LEVEL '+pad(game.level,2)));
+  setText($('best'),pad(best,6));setText($('level'),pad(menuLevel,2));setText($('lives'),String(menuSave?.lives??(game.phase==='title'?3:game.lives)));
+  setText($('islandName'),game.phase==='title'&&menuSave?'SAVED LEVEL '+pad(menuLevel,2):game.destination.toUpperCase()+(game.phase==='title'?'':' · LEVEL '+pad(game.level,2)));
   setText($('titleIslandName'),game.destination.toUpperCase());
   canvas.setAttribute('aria-label',game.destination+' maze. Steer with a controller, keyboard, swipe or the arcade touch pad.');
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
@@ -161,7 +172,7 @@ function update() {
   $('newAttempt').hidden=!(title||over)||(!hasSave&&!activeSlot?.invalid);
   $('saveExit').hidden=!paused;
   $('modeInfo').textContent=mode==='classic'?'Three lives. Game over returns you to level 1.':'Keep your unlocked level when an attempt ends.';
-  $('saveInfo').textContent=saveError||(hasSave?'Saved on this device · Level '+activeSlot.slot.active.state.level:'This device only · '+(mode==='adventure'?'Unlocked level '+activeSlot.slot.unlocked:'Start at level 1'));
+  $('saveInfo').textContent=saveError||(hasSave?'Saved on this device · Level '+activeSlot.slot.active.state.level+' · Score '+activeSlot.slot.active.state.score+' · Lives '+activeSlot.slot.active.state.lives:'This device only · '+(mode==='adventure'?'Unlocked level '+activeSlot.slot.unlocked:'Start at level 1'));
   $('saveNotice').hidden=!saveError||title||over;
   $('saveNotice').textContent=saveError;
 
@@ -171,7 +182,7 @@ function update() {
   $('banner').hidden=!banner;
   if(banner)setText($('banner'),banner);
   $('action').hidden=!title&&!over&&!paused;
-  setText($('action').querySelector('b'),paused?'Resume':hasSave?'Continue game':mode==='adventure'&&activeSlot.slot.unlocked>1?'Retry level '+activeSlot.slot.unlocked:over?'Play again':'Start game');
+  setText($('action').querySelector('b'),paused?'Resume':hasSave?'Continue level '+activeSlot.slot.active.state.level:mode==='adventure'&&activeSlot.slot.unlocked>1?'Retry level '+activeSlot.slot.unlocked:over?'Play again':'Start game');
   $('restart').hidden=!paused||stale;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
   const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:'Get ready',clear:'Next: new island',death:'Caught by a boss'};
