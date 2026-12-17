@@ -65,7 +65,7 @@ async function context(tx,key){
 }
 export async function arcadePublic(db,key,period='week',now=Date.now()){
  check(['week','all'].includes(period));return db.runTransaction(async tx=>{const ctx=await context(tx,key),board=ctx.data.leaderboard?await tx.get(campaignPath(ctx,key)+'/boards/'+(period==='week'?week(now):'all')):null;
- return {gameId:'coconut-escape',data:ctx.data,revision:ctx.revision,urls:routes(key),leaderboard:(board?.entries||[]).slice(0,20).map(({nickname,score,level,at},i)=>({rank:i+1,nickname,score,level,at})),verification:'original-engine-replay',privacy:'Your inquiry goes to this campaign’s host. Marketing updates are optional. Nicknames and verified scores are public; contact details are private.'};});
+ return {gameId:'coconut-escape',data:ctx.data,revision:ctx.revision,urls:routes(key),leaderboard:publicBoard(board?.entries),leaderboards:{score:publicBoard(board?.entries),level:publicBoard(board?.levels||rankBoard(board?.entries||[],'level')),life:publicBoard(board?.lives)},verification:'original-engine-replay',privacy:'Your inquiry goes to this campaign’s host. Marketing updates are optional. Nicknames and verified scores are public; contact details are private.'};});
 }
 export function arcadeManifest(key,hub=false){check(slug(key),'campaign-unavailable',404);const url=routes(key)[hub?'hub':'game'];return {id:url,start_url:url,scope:hub?routes(key).hub:routes(key).game,name:hub?'TPX Arcade':'Coconut Escape',short_name:hub?'TPX Arcade':'Coconut Escape',display:'standalone',background_color:'#081725',theme_color:'#081725',icons:[{src:'/signature/icons/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/signature/icons/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/signature/icons/icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]};}
 export function verifyReplay(input,run,now){
@@ -74,10 +74,19 @@ export function verifyReplay(input,run,now){
  const game=new Game();game.start();let index=0,last=-1;
  for(const row of input.inputs){check(row&&Object.keys(row).length===2&&Number.isInteger(row.tick)&&row.tick>=last&&row.tick>=0&&row.tick<input.ticks&&['up','down','left','right'].includes(row.direction),'invalid-replay');last=row.tick;}
  for(let t=0;t<input.ticks;t++){while(index<input.inputs.length&&input.inputs[index].tick===t)game.input(input.inputs[index++].direction);check(game.phase!=='over','invalid-replay');game.step();}
- check(game.phase==='over'&&input.score===game.score&&input.level===game.level,'score-verification-failed');return {score:game.score,level:game.level};
+ check(game.phase==='over'&&input.score===game.score&&input.level===game.level,'score-verification-failed');return {score:game.score,level:game.level,longestLifeTicks:game.longestLifeTicks};
 }
 function nickname(v){check(typeof v==='string'&&/^[\p{L}\p{N} _-]{2,24}$/u.test(v)&&!/(admin|moderator|fuck|shit|nigger|nazi)/i.test(v),'nickname-not-allowed');return v.trim();}
-const boardEntry=(entries,entry)=>[...entries.filter(v=>v.runId!==entry.runId),entry].sort((a,b)=>b.score-a.score||b.level-a.level||a.at.localeCompare(b.at)||a.runId.localeCompare(b.runId)).slice(0,100);
+// Keep three independent top-100 lists; prior score entries remain intact.
+const rankBoard=(entries,metric)=>entries.filter(e=>metric!=='life'||Number.isSafeInteger(e.longestLifeTicks)).sort((a,b)=>
+ (metric==='level'?b.level-a.level:metric==='life'?b.longestLifeTicks-a.longestLifeTicks:0)||
+ b.score-a.score||b.level-a.level||a.at.localeCompare(b.at)||a.runId.localeCompare(b.runId)).slice(0,100);
+const boardEntry=(entries,entry,metric)=>rankBoard([...entries.filter(v=>v.runId!==entry.runId),entry],metric);
+const boardUpdate=(board,entry)=>({entries:boardEntry(board?.entries||[],entry,'score'),
+ levels:boardEntry(board?.levels||board?.entries||[],entry,'level'),
+ lives:boardEntry(board?.lives||[],entry,'life')});
+const allBoardEntries=board=>[...(board?.entries||[]),...(board?.levels||[]),...(board?.lives||[])];
+const publicBoard=(entries=[])=>entries.slice(0,20).map(({nickname,score,level,at,longestLifeTicks},i)=>({rank:i+1,nickname,score,level,at,...(Number.isSafeInteger(longestLifeTicks)?{longestLifeTicks}:{})}));
 export async function arcadeWrite(db,input,{network=null,now=Date.now()}={}){
  check(input&&['start','finish','nickname','offer','share','lead'].includes(input.operation)&&slug(input.campaign)&&id(input.requestId));
  const allowed={start:['visitorId','traveler'],finish:['runId','token','ticks','inputs','score','level'],nickname:['runId','token','nickname'],offer:[],share:[],lead:['name','email','interest','contactConsent','marketingConsent','revision']};
@@ -101,12 +110,12 @@ export async function arcadeWrite(db,input,{network=null,now=Date.now()}={}){
    const rp=base+'/runs/'+input.runId,run=await tx.get(rp);check(run&&timingSafeEqual(Buffer.from(run.tokenHash),Buffer.from(hash(input.token))),'run-unavailable',404);
    if(input.operation==='finish'){
     const trace=hash(JSON.stringify({ticks:input.ticks,inputs:input.inputs,score:input.score,level:input.level}));
-    if(run.status==='verified'){check(run.trace===trace,'run-already-finished',409);return {verified:true,score:run.score,level:run.level};}
+    if(run.status==='verified'){check(run.trace===trace,'run-already-finished',409);return {verified:true,score:run.score,level:run.level,...(Number.isSafeInteger(run.longestLifeTicks)?{longestLifeTicks:run.longestLifeTicks}:{})};}
     const score=verifyReplay(input,run,now);stats.completions++;writes.push([rp,{...run,...score,trace,status:'verified',finishedAt:stamp(now)}]);result={verified:true,...score};
    }else{
-    check(ctx.data.leaderboard,'leaderboard-disabled',409);check(run.status==='verified'&&!run.nickname,'score-not-eligible',409);const name=nickname(input.nickname),entry={runId:input.runId,nickname:name,score:run.score,level:run.level,at:run.finishedAt};
+    check(ctx.data.leaderboard,'leaderboard-disabled',409);check(run.status==='verified'&&!run.nickname,'score-not-eligible',409);const name=nickname(input.nickname),entry={runId:input.runId,nickname:name,score:run.score,level:run.level,at:run.finishedAt,...(Number.isSafeInteger(run.longestLifeTicks)?{longestLifeTicks:run.longestLifeTicks}:{})};
     const wp=base+'/boards/'+week(Date.parse(run.finishedAt)),ap=base+'/boards/all',wb=await tx.get(wp),ab=await tx.get(ap);
-    writes.push([wp,{entries:boardEntry(wb?.entries||[],entry)}],[ap,{entries:boardEntry(ab?.entries||[],entry)}],[rp,{...run,nickname:name}]);
+    writes.push([wp,boardUpdate(wb,entry)],[ap,boardUpdate(ab,entry)],[rp,{...run,nickname:name}]);
    }
   }
   if(input.operation==='offer')stats.offers++;if(input.operation==='share'){check(ctx.data.sharing,'sharing-disabled',409);stats.shares++;}
@@ -122,6 +131,7 @@ export async function arcadeWrite(db,input,{network=null,now=Date.now()}={}){
   reserve();for(const [p,v]of writes)tx.set(p,v);enqueue();tx.set(base+'/stats/current',stats);tx.set(receiptPath,{fingerprint:fp,result,expiresAt:stamp(now+7*86400000)},true);return result;
  });
 }
-export async function arcadeMetrics(db,uid,key){check(slug(key));return db.runTransaction(async tx=>{const ctx=await owner(tx,uid),row=await tx.get(campaignPath(ctx,key));check(row?.ownerUid===uid&&row.workspaceId===ctx.workspaceId,'campaign-not-found',404);const base=campaignPath(ctx,key),stats=await tx.get(base+'/stats/current')||{uniquePlayers:0,starts:0,completions:0,offers:0,shares:0,leads:0,consentedLeads:0},all=await tx.get(base+'/boards/all'),weekly=await tx.get(base+'/boards/'+week(Date.now()));return {...stats,moderation:[...new Map([...(all?.entries||[]),...(weekly?.entries||[])].map(e=>[e.runId,e])).values()]};});}
+export async function arcadeMetrics(db,uid,key){check(slug(key));return db.runTransaction(async tx=>{const ctx=await owner(tx,uid),row=await tx.get(campaignPath(ctx,key));check(row?.ownerUid===uid&&row.workspaceId===ctx.workspaceId,'campaign-not-found',404);const base=campaignPath(ctx,key),stats=await tx.get(base+'/stats/current')||{uniquePlayers:0,starts:0,completions:0,offers:0,shares:0,leads:0,consentedLeads:0},all=await tx.get(base+'/boards/all'),weekly=await tx.get(base+'/boards/'+week(Date.now()));return {...stats,moderation:[...new Map([...allBoardEntries(all),...allBoardEntries(weekly)].map(e=>[e.runId,e])).values()]};});}
 
-export async function arcadeModerate(db,uid,input){check(slug(input.id)&&id(input.runId)&&id(input.requestId)&&Object.keys(input).every(k=>['operation','id','runId','requestId'].includes(k)));return db.runTransaction(async tx=>{const ctx=await owner(tx,uid),base=campaignPath(ctx,input.id),campaign=await tx.get(base),run=await tx.get(base+'/runs/'+input.runId);check(campaign?.ownerUid===uid&&campaign.workspaceId===ctx.workspaceId&&run?.nickname,'score-not-found',404);const wp=base+'/boards/'+week(Date.parse(run.finishedAt)),ap=base+'/boards/all',wb=await tx.get(wp),ab=await tx.get(ap),auditPath=ctx.path+'/arcadeModeration/'+input.requestId,old=await tx.get(auditPath);if(old){check(old.runId===input.runId&&old.campaignId===input.id,'arcade-operation-conflict',409);return {ok:true};}for(const[p,b]of [[wp,wb],[ap,ab]])if(b)tx.set(p,{entries:b.entries.filter(v=>v.runId!==input.runId)});tx.set(base+'/runs/'+input.runId,{...run,moderatedAt:stamp(Date.now())});tx.set(auditPath,{actorUid:uid,campaignId:input.id,runId:input.runId,action:'remove-public-nickname',at:stamp(Date.now())},true);return {ok:true};});}
+export async function arcadeModerate(db,uid,input){check(slug(input.id)&&id(input.runId)&&id(input.requestId)&&Object.keys(input).every(k=>['operation','id','runId','requestId'].includes(k)));return db.runTransaction(async tx=>{const ctx=await owner(tx,uid),base=campaignPath(ctx,input.id),campaign=await tx.get(base),run=await tx.get(base+'/runs/'+input.runId);check(campaign?.ownerUid===uid&&campaign.workspaceId===ctx.workspaceId&&run?.nickname,'score-not-found',404);const wp=base+'/boards/'+week(Date.parse(run.finishedAt)),ap=base+'/boards/all',wb=await tx.get(wp),ab=await tx.get(ap),auditPath=ctx.path+'/arcadeModeration/'+input.requestId,old=await tx.get(auditPath);if(old){check(old.runId===input.runId&&old.campaignId===input.id,'arcade-operation-conflict',409);return {ok:true};}for(const[p,b]of [[wp,wb],[ap,ab]])if(b)tx.set(p,{entries:(b.entries||[]).filter(v=>v.runId!==input.runId),levels:rankBoard((b.levels||b.entries||[]).filter(v=>v.runId!==input.runId),'level'),lives:(b.lives||[]).filter(v=>v.runId!==input.runId)});tx.set(base+'/runs/'+input.runId,{...run,moderatedAt:stamp(Date.now())});tx.set(auditPath,{actorUid:uid,campaignId:input.id,runId:input.runId,action:'remove-public-nickname',at:stamp(Date.now())},true);return {ok:true};});}
+

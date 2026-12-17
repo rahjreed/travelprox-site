@@ -1,5 +1,5 @@
 import {controllerInput} from './gamepad.js';
-import {Game,HZ} from './engine.js';
+import {Game,HZ,achievementFor} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -10,6 +10,10 @@ const game=new Game(), audio=new ArcadeAudio(), canvas=$('maze'), render=createR
 const bestKey='tpx-coconut-best-v1';
 let best=0, style='man', lastTime=null, debt=0, dirty=true;
 try {best=Math.max(0,parseInt(localStorage.getItem(bestKey),10)||0);} catch {}
+const recordsKey=bestKey+'-records-v2';
+let records={level:0,cleared:0,lifeSeconds:0};
+try{const saved=JSON.parse(localStorage.getItem(recordsKey)||'null');if(saved)for(const k of Object.keys(records))if(Number.isSafeInteger(saved[k])&&saved[k]>=0)records[k]=saved[k];}catch{}
+const timeLabel=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
 const pad=(n,len)=>String(n).padStart(len,'0');
 function headshot(canvas,options) {
@@ -42,6 +46,12 @@ for(let y=0;y<26;y++){
 palm(logo,8,31,.88);logo.fillStyle='#65bca9';logo.fillRect(1,31,33,2);
 
 function update() {
+  if(game.phase!=='title'){
+    const next={level:Math.max(records.level,game.level),cleared:Math.max(records.cleared,game.clearedLevel),lifeSeconds:Math.max(records.lifeSeconds,Math.floor(game.longestLifeTicks/HZ))};
+    if(Object.keys(next).some(k=>next[k]!==records[k])){records=next;try{localStorage.setItem(recordsKey,JSON.stringify(records));}catch{}}
+  }
+  setText($('recordLevel'),String(records.level));setText($('recordLife'),timeLabel(records.lifeSeconds));
+  setText($('recordRank'),achievementFor(records.cleared)||'Clear level 25 to earn your first title');
   setText($('score'),pad(game.score,6));
   if(game.score>best) {
     best=game.score;try{localStorage.setItem(bestKey,String(best));}catch{}
@@ -56,7 +66,7 @@ function update() {
   $('travelerSelect').hidden=!title&&!over;
   $('padDeck').hidden=title||over;
   if(!['play','ready'].includes(phase))resetPad();
-  const banner={ready:'Ready!',paused:'Game paused',clear:'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
+  const banner={ready:'Ready!',paused:'Game paused',clear:achievementFor(game.level)&&[25,50,100,200,300,400,500,1000].includes(game.level)?'Milestone unlocked!':'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
   $('banner').hidden=!banner;
   if(banner)setText($('banner'),banner);
   $('action').hidden=!title&&!over&&!paused;
@@ -180,3 +190,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+

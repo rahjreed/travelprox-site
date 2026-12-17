@@ -7,7 +7,24 @@ const EPS = 1e-7;
 export const ROLES = ['Manager','Supervisor','Executive','Director'];
 const CORNERS = [{x:23,y:-2},{x:-1,y:-2},{x:23,y:24},{x:-1,y:24}];
 const WAVES = Object.freeze([12,10,12,10,12,10,12,10].map(s=>s*HZ));
-const RATES = Object.freeze({player:.8,powered:.9,boss:.336,scared:.224,tunnel:.1792,scaredTunnel:.1792});
+const BASE_PLAYER=.8;
+const FIXED_RATES=Object.freeze({scared:.224,tunnel:.1792,scaredTunnel:.1792});
+export const ACHIEVEMENTS=Object.freeze([[25,'Weekend Traveler'],[50,'Frequent Flyer'],[100,'World Traveler'],[200,'Global Explorer'],[300,'First Class Traveler'],[400,'Ultimate Escape Artist'],[500,'Coconut Escape Legend'],[1000,'Immortal Traveler']].map(Object.freeze));
+export function achievementFor(cleared){return ACHIEVEMENTS.findLast(([level])=>cleared>=level)?.[1]||null;}
+// Each 32-level wave rotates one boss per level, up for 16 steps and down for 16.
+export function speedProfile(level){
+  const step=Math.max(0,level-1),cycle=Math.floor(step/32),phase=step%32,ceiling=cycle===0?95:100;
+  const bosses=Array.from({length:4},(_,id)=>phase<=16?
+    Math.min(ceiling,42+15*Math.max(0,Math.floor((phase+3-id)/4))):
+    Math.max(42,ceiling-15*Math.max(0,Math.floor((phase-16+3-id)/4))));
+  const player=step<=16?100:Math.min(100,Math.max(...bosses)+5);
+  return {player,bosses,cycle,phase};
+}
+function ratesFor(level){
+  const profile=speedProfile(level);
+  return Object.freeze({...FIXED_RATES,player:BASE_PLAYER*profile.player/100,powered:.9*profile.player/100,
+    boss:BASE_PLAYER*profile.bosses[0]/100,bosses:Object.freeze(profile.bosses.map(n=>BASE_PLAYER*n/100))});
+}
 const POWER_TICKS = 10 * HZ;
 export const POWER_WARNING_TICKS = 3 * HZ;
 export const FRUITS=Object.freeze([
@@ -60,10 +77,11 @@ function advance(a, budget, choose) {
 
 export class Game {
   constructor() { this.start(); this.phase='title'; }
-  start() { this.score=0; this.lives=3; this.level=1; this.loadLevel(); }
+  start() { this.score=0; this.lives=3; this.level=1; this.clearedLevel=0;this.lifeTicks=0;this.longestLifeTicks=0; this.loadLevel(); }
   loadLevel() {
     this.layout=LEVELS[(this.level-1)%LEVELS.length];
     this.destination=DESTINATIONS[(this.level-1)%DESTINATIONS.length];
+    this.artStyle=((this.level-1+Math.floor((this.level-1)/LEVELS.length))%2===0)?'classic':'modern';
     this.homeDistance=distancesFrom(BASE,this.layout.rows);this.exitDistance=distancesFrom(GATE,this.layout.rows);
     this.items=new Map();
     this.layout.rows.forEach((row,y)=>[...row].forEach((item,x)=>{
@@ -71,7 +89,7 @@ export class Game {
     }));
     this.eaten=0;this.coconuts=0;this.totalCoconuts=[...this.items.values()].filter(item=>item==='.').length;
     this.fruit=null;this.fruitMilestones=0;this.fruitPending=0;
-    this.rates=RATES; this.resetActors();
+    this.rates=ratesFor(this.level); this.resetActors();
   }
   resetActors() {
     this.player={...actor(SPAWN,'left'),want:null,align:null,delay:0};
@@ -160,6 +178,20 @@ export class Game {
       this.waveTime=0; this.wave=(this.wave+1)%this.waves.length; this.signalReverse();
     }
   }
+  routeField(target){
+    let nearest=null,best=Infinity;
+    for(let y=0;y<this.layout.rows.length;y++)for(let x=0;x<COLS;x++){
+      if(!' .o'.includes(this.layout.rows[y][x]))continue;
+      const d=squared({x,y},target);
+      if(d<best){best=d;nearest={x,y};}
+    }
+    const queue=[nearest],field=new Map([[index(nearest),0]]);
+    for(let i=0;i<queue.length;i++)for(const dir of ORDER){
+      const next=neighbor(queue[i],dir,false,this.layout.rows);
+      if(next&&!field.has(index(next))){field.set(index(next),field.get(index(queue[i]))+1);queue.push(next);}
+    }
+    return field;
+  }
   bossDirection(b,tile) {
     if(b.state==='returning' && index(tile)===index(BASE)) {
       b.scared=false;
@@ -181,6 +213,10 @@ export class Game {
       return options[Math.floor(this.seed/4294967296*options.length)].dir;
     }
     const target=targetFor(b.id,this.player,this.bosses[0],b,this.wave%2===0);
+    if(this.level>=34&&this.wave%2!==0&&!(b.id===3&&squared(tile,tileOf(this.player))<64)){
+      const field=this.routeField(target);
+      return options.sort((a,c)=>field.get(index(a.next))-field.get(index(c.next))||squared(a.next,target)-squared(c.next,target))[0].dir;
+    }
     return options.sort((a,c)=>squared(a.next,target)-squared(c.next,target))[0].dir;
   }
   moveBoss(b) {
@@ -193,7 +229,7 @@ export class Game {
       b.state='exiting';
     }
     const tunnel=b.y===TUNNEL && (b.x<5||b.x>COLS-6);
-    let rate=this.rates.boss;
+    let rate=this.rates.bosses[b.id];
     if(b.state==='returning') rate=1.65;
     else if(tunnel) rate=b.scared?this.rates.scaredTunnel:this.rates.tunnel;
     else if(b.scared) rate=this.rates.scared;
@@ -208,7 +244,7 @@ export class Game {
       this.score+=points; this.captureFreeze=36; this.popup={x:b.x,y:b.y,points,ticks:42};
       b.state='returning'; b.scared=false; b.reverse=false; this.events.push('capture');
     } else {
-      this.lives--; this.phase='death'; this.timer=72; this.events.push('death');
+      this.lives--; this.lifeTicks=0; this.phase='death'; this.timer=72; this.events.push('death');
     }
   }
   step() {
@@ -223,8 +259,9 @@ export class Game {
       return;
     }
     if(this.captureFreeze>0) {this.captureFreeze--; return;}
+    this.lifeTicks++;this.longestLifeTicks=Math.max(this.longestLifeTicks,this.lifeTicks);
     this.age++; this.clocks(); this.movePlayer(); this.collect();this.updateFruit();
-    if(!this.items.size) {this.phase='clear'; this.timer=108; this.events.push('clear'); return;}
+    if(!this.items.size) {this.clearedLevel=this.level;this.phase='clear'; this.timer=108; this.events.push('clear'); return;}
     if(this.popup && --this.popup.ticks===0) this.popup=null;
     for(const boss of this.bosses) {
       this.moveBoss(boss); this.contact(boss);
@@ -232,3 +269,4 @@ export class Game {
     }
   }
 }
+

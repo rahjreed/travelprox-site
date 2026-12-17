@@ -9,7 +9,7 @@ function layer(paint) {
   const image=document.createElement('canvas');image.width=SIZE;image.height=ROWS*TILE;
   paint(image.getContext('2d'));return image;
 }
-// Destination art palettes: independent of the four reusable collision maps.
+// Destination art palettes: independent of the reusable collision maps.
 const MAZE_THEMES = Object.freeze({
   "Aruba": [
     "#244453",
@@ -102,6 +102,12 @@ const MAZE_THEMES = Object.freeze({
     "#d8ecff",
     "#397ea8"
   ],
+  "Lagoon Loop": ["#225358", "#80f1db", "#3da9ab", "#80f1db", "#398f9a"],
+  "Island Harbour": ["#494364", "#d0b4ed", "#9b85c8", "#d0b4ed", "#398f9a"],
+  "Mango Bay": ["#635029", "#ffe295", "#c29c49", "#ffe295", "#398f9a"],
+  "Tiki Trails": ["#493426", "#f2a76e", "#a77147", "#f2a76e", "#398f9a"],
+  "Golden Palms": ["#535126", "#f4db74", "#bfa547", "#f4db74", "#398f9a"],
+  "Paradise Point": ["#314946", "#a7f0c8", "#5aa58d", "#a7f0c8", "#398f9a"],
   "Midnight Marina": [
     "#292e45",
     "#9380ba",
@@ -126,7 +132,34 @@ function destinationColors(destination,lit){
     tileBlue:mosaic,tileShade:blend(mosaic,accent,.25),
     water:blend(water,'#132b44',.35),wave:water,foam:blend(water,'#ffffff',.5)};
 }
-function walls(c,lit,layout,destination=layout.name) {
+function classicWalls(c,lit,layout) {
+  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+  r(0,0,SIZE,ROWS*TILE,'#16192f');
+  const wall=(x,y)=>layout.rows[y]?.[x]==='#';
+  for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++) {
+    const px=x*TILE,py=y*TILE;
+    if(!wall(x,y)) continue;
+    r(px,py,TILE,TILE,lit?'#70597c':layout.palette.wall);
+    const edge=lit?'#ffe4ad':layout.palette.edge,shade=lit?'#eebc97':layout.palette.shade;
+    if(!wall(x,y-1)){r(px,py,TILE,2,edge);r(px,py+2,TILE,1,shade);}
+    if(!wall(x-1,y)){r(px,py,2,TILE,shade);r(px+2,py+2,1,TILE-3,'#457878');}
+    if(!wall(x+1,y))r(px+TILE-2,py,2,TILE,shade);
+    if(!wall(x,y+1)){r(px,py+TILE-3,TILE,1,shade);r(px,py+TILE-2,TILE,2,lit?'#ffbda2':'#71979a');}
+    if((x*7+y*13)%5===0){r(px+5,py+7,4,1,'#315864');r(px+7,py+5,1,2,'#315864');}
+  }
+  for(const [x,y] of [[3,4],[19,4],[10,8],[8,14],[14,14],[4,20],[18,20]]) {
+    if(wall(x,y))palm(c,center(x)-2,center(y)+6,.49);
+  }
+  // A candy-striped awning and neon entrance mark the bosses' resort office.
+  r(9*TILE,11*TILE,5*TILE,TILE,'#382940');
+  for(let i=0;i<16;i++)r(9*TILE+i*5,11*TILE,5,3,i%2?'#ff997d':'#f3d3a0');
+  r(11*TILE+1,10*TILE+7,14,2,'#ff969f');
+  for(let side of [0,1]){
+    const px=side?SIZE-9:8, sign=side?1:-1, py=center(TUNNEL);
+    for(let i=0;i<3;i++){r(px+sign*i,py-3+i,2,2,'#4a878c');r(px+sign*i,py+3-i,2,2,'#4a878c');}
+  }
+}
+function modernWalls(c,lit,layout,destination=layout.name) {
   // Paint only the cached background. Every decorative wall pixel stays
   // inside its original tile, so the visible lanes still match collision.
   const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
@@ -215,10 +248,10 @@ function walls(c,lit,layout,destination=layout.name) {
 }
 export function createRenderer(canvas) {
   const c=canvas.getContext('2d',{alpha:false});c.imageSmoothingEnabled=false;
-  const beach=layer(postcard);let current=null,currentDestination=null,board,lit;
+  const beach=layer(postcard);let current=null,currentDestination=null,currentStyle=null,board,lit;
   return (game,style,time)=>{
     if(game.phase==='title'||game.phase==='over'){c.drawImage(beach,0,0);return;}
-    if(current!==game.layout||currentDestination!==game.destination){current=game.layout;currentDestination=game.destination;board=layer(c=>walls(c,false,current,currentDestination));lit=layer(c=>walls(c,true,current,currentDestination));}
+    if(current!==game.layout||currentDestination!==game.destination||currentStyle!==game.artStyle){current=game.layout;currentDestination=game.destination;currentStyle=game.artStyle;const paint=currentStyle==='classic'?classicWalls:modernWalls;board=layer(c=>paint(c,false,current,currentDestination));lit=layer(c=>paint(c,true,current,currentDestination));}
     const phase=game.phase==='paused'?game.beforePause:game.phase;
     c.drawImage(phase==='clear' && Math.floor(game.timer/9)%2?lit:board,0,0);
     for(const [key,item] of game.items) {
@@ -260,3 +293,4 @@ export function createRenderer(canvas) {
     }
   };
 }
+
