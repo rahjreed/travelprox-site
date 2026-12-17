@@ -10,3 +10,7 @@ Game.prototype.step=function(){const count=tracking&&!['title','paused','over'].
 await import('./game.js');armed=true;
 const chosen=new URLSearchParams(location.search).get('traveler');document.querySelector('[data-style="'+(chosen==='maya'?'woman':'man')+'"]').click();
 
+
+// This link exists only on the engine's menu; active players save and exit first.
+const back=document.querySelector('.topbar .back');
+if(back){const link=document.createElement('a');link.className='back';link.href='#';link.textContent='← Back to your host';link.addEventListener('click',event=>{event.preventDefault();send({type:'menu-exit'});});back.replaceWith(link);}

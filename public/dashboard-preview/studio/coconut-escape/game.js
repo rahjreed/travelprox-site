@@ -15,6 +15,17 @@ const recordsKey=bestKey+'-records-v2';
 let records={level:0,cleared:0,lifeSeconds:0};
 try{const saved=JSON.parse(localStorage.getItem(recordsKey)||'null');if(saved)for(const k of Object.keys(records))if(Number.isSafeInteger(saved[k])&&saved[k]>=0)records[k]=saved[k];}catch{}
 const modeKey=bestKey+'-mode',savePrefix=bestKey+'-save-v1:';
+// Control placement is a device/edition preference, independent of the save slots.
+const padSideKey='tpx-coconut-pad-side';
+const sideSelect=$('padSide');
+function setPadSide(value){
+  const side=value==='right'?'right':'left';
+  document.documentElement.dataset.padSide=side;sideSelect.value=side;
+  try{localStorage.setItem(padSideKey,side);}catch{}
+}
+let storedSide='left';try{storedSide=localStorage.getItem(padSideKey)||'left';}catch{}
+setPadSide(storedSide);sideSelect.addEventListener('change',()=>setPadSide(sideSelect.value));
+
 let mode='adventure',activeSlot=null,stale=false,saveError='',lastSaved=0;
 try{if(localStorage.getItem(modeKey)==='classic')mode='classic';}catch{}
 const slotKey=()=>savePrefix+mode;
@@ -96,6 +107,7 @@ function update() {
   canvas.setAttribute('aria-label',game.destination+' maze. Steer with a controller, keyboard, swipe or the arcade touch pad.');
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
+  document.documentElement.classList.toggle('in-game',!title&&!over);
   $('titles').hidden=!title&&!over;
   $('travelerSelect').hidden=!title&&!over;
   $('modeSelect').hidden=!title&&!over;
@@ -117,7 +129,7 @@ function update() {
   setText($('action').querySelector('b'),paused?'Resume':hasSave?'Continue game':mode==='adventure'&&activeSlot.slot.unlocked>1?'Retry level '+activeSlot.slot.unlocked:over?'Play again':'Start game');
   $('restart').hidden=!paused||stale;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
-  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:matchMedia('(pointer:coarse)').matches?'Tap or swipe the pad':'Arrows or WASD to steer',clear:'Next: new island',death:'Caught by a boss'};
+  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:'Get ready',clear:'Next: new island',death:'Caught by a boss'};
   setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
   const notice=$('fruitNotice');notice.hidden=!game.fruit||title||over;
   if(game.fruit)setText(notice,game.fruit.name+' +'+game.fruit.points+' · below the boss house · '+Math.ceil(game.fruit.ticks/HZ)+'s');
