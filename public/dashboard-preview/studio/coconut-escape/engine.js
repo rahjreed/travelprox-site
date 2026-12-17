@@ -77,7 +77,7 @@ function advance(a, budget, choose) {
 
 export class Game {
   constructor() { this.start(); this.phase='title'; }
-  start() { this.score=0; this.lives=3; this.level=1; this.clearedLevel=0;this.lifeTicks=0;this.longestLifeTicks=0; this.loadLevel(); }
+  start(level=1) { if(!Number.isSafeInteger(level)||level<1)throw Error('Invalid starting level');this.score=0; this.lives=3; this.level=level; this.clearedLevel=level-1;this.lifeTicks=0;this.longestLifeTicks=0; this.loadLevel(); }
   loadLevel() {
     this.layout=LEVELS[(this.level-1)%LEVELS.length];
     this.destination=DESTINATIONS[(this.level-1)%DESTINATIONS.length];
@@ -100,6 +100,36 @@ export class Game {
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=WAVES;
     this.seed=1979; this.popup=null; this.captureFreeze=0; this.events=[];
+  }
+  // Local snapshots contain only deterministic mutable game state, not derived maze/rate data.
+  snapshot(){
+    const phase=this.phase==='paused'?this.beforePause:this.phase;
+    if(!['ready','play','death','clear'].includes(phase))return null;
+    const {level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze}=this;
+    return JSON.parse(JSON.stringify({version:1,phase,level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,items:[...this.items],eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze}));
+  }
+  restoreState(data){
+    // Reject malformed/incompatible saves before touching the current game. Local saves
+    // are never evidence for a server-verified score.
+    const fail=()=>{throw Error('Saved game is invalid or incompatible');};
+    const int=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+    const dir=d=>Object.hasOwn(VECTORS,d);
+    const pos=a=>a&&Number.isFinite(a.x)&&a.x>=-1&&a.x<COLS&&Number.isFinite(a.y)&&a.y>=-1&&a.y<this.layout.rows.length&&dir(a.dir)&&Number.isFinite(a.distance)&&a.distance>=0;
+    if(!data||data.version!==1||!['ready','play','death','clear'].includes(data.phase)||!int(data.level)||data.level<1||!int(data.lives,3)||(!data.lives&&data.phase!=='death')||!int(data.score)||!int(data.clearedLevel,data.level)||!int(data.lifeTicks)||!int(data.longestLifeTicks)||data.lifeTicks>data.longestLifeTicks)fail();
+    if(!pos(data.player)||!int(data.player.delay,3)||!(data.player.want===null||dir(data.player.want))||
+      !(data.player.align===null||(data.player.align&&['x','y'].includes(data.player.align.axis)&&Number.isFinite(data.player.align.goal)&&data.player.align.goal>=-1&&data.player.align.goal<=COLS)))fail();
+    if(!Array.isArray(data.bosses)||data.bosses.length!==4||data.bosses.some((b,id)=>!pos(b)||b.id!==id||!['active','waiting','returning','held','exiting'].includes(b.state)||typeof b.reverse!=='boolean'||typeof b.scared!=='boolean'||!int(b.release,1080)||!int(b.dots,42)))fail();
+    if(!int(data.timer,108)||!int(data.age)||!int(data.power,POWER_TICKS)||!int(data.combo,4)||!int(data.wave,WAVES.length-1)||!int(data.waveTime,WAVES[data.wave])||!int(data.seed,0xffffffff)||!int(data.captureFreeze,36)||!int(data.fruitMilestones,2)||!int(data.fruitPending,2))fail();
+    const rows=LEVELS[(data.level-1)%LEVELS.length].rows,initial=new Map();
+    rows.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='.'||v==='o')initial.set(index({x,y}),v);}));
+    if(!Array.isArray(data.items)||data.items.length>initial.size||data.items.some(e=>!Array.isArray(e)||e.length!==2||initial.get(e[0])!==e[1])||new Set(data.items.map(e=>e[0])).size!==data.items.length||!int(data.eaten)||data.eaten!==initial.size-data.items.length||!int(data.coconuts)||data.coconuts!==[...initial.values()].filter(v=>v==='.').length-data.items.filter(e=>e[1]==='.').length)fail();
+    const expectedFruit=FRUITS[Math.min(data.level-1,FRUITS.length-1)];
+    if(data.fruit!==null&&(!data.fruit||data.fruit.x!==FRUIT_TILE.x||data.fruit.y!==FRUIT_TILE.y||data.fruit.kind!==expectedFruit.kind||data.fruit.name!==expectedFruit.name||data.fruit.points!==expectedFruit.points||!int(data.fruit.ticks,FRUIT_TICKS)||data.fruit.ticks===0))fail();
+    if(data.popup!==null&&(!data.popup||!Number.isFinite(data.popup.x)||!Number.isFinite(data.popup.y)||!int(data.popup.points)||!int(data.popup.ticks,42)||data.popup.ticks===0))fail();
+    const copy=JSON.parse(JSON.stringify(data));
+    this.level=copy.level;this.loadLevel();
+    for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze'])this[k]=copy[k];
+    this.items=new Map(copy.items);this.events=[];this.beforePause=copy.phase;this.phase='paused';
   }
   get powerExpiring() { return this.power>0 && this.power<=POWER_WARNING_TICKS; }
   input(dir) {
@@ -270,3 +300,25 @@ export class Game {
   }
 }
 
+
+// One versioned save slot per mode and campaign; compare the exact previous stored
+// value before replacing it so another open tab cannot overwrite a newer revision.
+export const SAVE_VERSION=1;
+export function readSaveSlot(storage,key){
+  const raw=storage.getItem(key);
+  if(raw===null)return {raw,slot:{version:SAVE_VERSION,unlocked:1,active:null},invalid:false};
+  let slot;
+  try{slot=JSON.parse(raw);}catch{}
+  if(!slot||slot.version!==SAVE_VERSION||!Number.isSafeInteger(slot.unlocked)||slot.unlocked<1||
+     !(slot.active===null||(slot.active&&['man','woman'].includes(slot.active.style)&&slot.active.state?.version===1&&Number.isSafeInteger(slot.active.state.level)&&slot.active.state.level>=1)))
+    return {raw,slot:{version:SAVE_VERSION,unlocked:1,active:null},invalid:true};
+  return {raw,slot,invalid:false};
+}
+export function writeSaveSlot(storage,key,expectedRaw,slot){
+  if(storage.getItem(key)!==expectedRaw)throw Error('This save changed in another tab');
+  let revision=0;try{revision=JSON.parse(expectedRaw)?.revision||0;}catch{}
+  const raw=JSON.stringify({...slot,version:SAVE_VERSION,revision:revision+1});
+  storage.setItem(key,raw);
+  if(storage.getItem(key)!==raw)throw Error('Unable to confirm the saved game');
+  return raw;
+}

@@ -24,6 +24,16 @@
               <button data-style="woman" aria-pressed="false"><canvas width="62" height="34" aria-hidden="true"></canvas><span>Maya</span><i aria-hidden="true"></i></button>
             </div>
           </section>
+      <section id="modeSelect" class="side-card mode-select" aria-label="Game mode">
+        <h2>Choose your game</h2>
+        <div class="choices" role="group" aria-label="Mode">
+          <button type="button" data-mode="adventure" aria-pressed="true"><span>Endless Adventure</span></button>
+          <button type="button" data-mode="classic" aria-pressed="false"><span>Classic Arcade</span></button>
+        </div>
+        <p id="modeInfo" class="hint">Keep your unlocked level when an attempt ends.</p>
+        <p id="saveInfo" class="hint" role="status">Device-local saves. No account required.</p>
+        <button type="button" id="newAttempt" class="save-button" hidden>New attempt</button>
+      </section>
       <div class="layout">
         <section class="cabinet" aria-label="Arcade cabinet">
           <div class="metal" aria-hidden="true"><i></i><span></span><i></i></div>
@@ -42,7 +52,8 @@
             <button type="button" class="start" id="action"><span class="play-icon" aria-hidden="true"></span> <b>Start game</b></button>
           </div>
           <div class="deck"><div class="readout"><span></span><output id="status">Ready to play</output></div>
-            <div class="deck-tools"><button id="restart" type="button" hidden>Restart</button> <button id="pause" type="button" disabled>Pause</button></div></div>
+            <div class="deck-tools"><button id="restart" type="button" hidden>New attempt</button> <button id="saveExit" type="button" hidden>Save &amp; exit</button> <button id="pause" type="button" disabled>Pause</button></div></div>
+          <p id="saveNotice" class="save-notice" role="status" hidden></p>
           <div id="fruitNotice" hidden role="status" style="color:#ffe6a3;background:#423043;border:1px solid #ab8064;text-align:center;padding:5px 4px;font-size:12px;border-radius:4px">Bonus fruit</div>
           <div class="pad-deck" id="padDeck" hidden>
             <div class="pad-caption"><b>ARCADE PAD</b><span>Tap a slice or swipe</span></div>
