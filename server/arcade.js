@@ -5,7 +5,7 @@ import {effectiveEntitlements} from './accounts.js';
 import {publicWriteBudget} from './public-rate-limit.js';
 import {prepareKitLead} from './kit-queue.js';
 import {publicContext} from './public-marketing.js';
-import {Game,HZ} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {Game,HZ,PERKS} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const check=(ok,code='invalid-arcade-request',status=400)=>{if(!ok)throw new HttpError(status,code);};
 const id=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{8,100}$/.test(v);
@@ -72,8 +72,8 @@ export function verifyReplay(input,run,now){
  check(Number.isInteger(input.ticks)&&input.ticks>0&&input.ticks<=108000,'invalid-replay');check(Array.isArray(input.inputs)&&input.inputs.length<=6000,'invalid-replay');
  check(now-run.startedAt+5000>=input.ticks/HZ*1000&&now-run.startedAt<86400000,'invalid-run-duration');
  const game=new Game();game.start();let index=0,last=-1;
- for(const row of input.inputs){check(row&&Object.keys(row).length===2&&Number.isInteger(row.tick)&&row.tick>=last&&row.tick>=0&&row.tick<input.ticks&&['up','down','left','right','teleport','fireball','freeze'].includes(row.direction),'invalid-replay');last=row.tick;}
- for(let t=0;t<input.ticks;t++){while(index<input.inputs.length&&input.inputs[index].tick===t){const action=input.inputs[index++].direction;if(['teleport','fireball','freeze'].includes(action))check(game.usePower(action),'invalid-power-replay');else game.input(action);}check(game.phase!=='over','invalid-replay');game.step();}
+ for(const row of input.inputs){check(row&&Object.keys(row).length===2&&Number.isInteger(row.tick)&&row.tick>=last&&row.tick>=0&&row.tick<input.ticks&&['up','down','left','right',...PERKS].includes(row.direction),'invalid-replay');last=row.tick;}
+ for(let t=0;t<input.ticks;t++){while(index<input.inputs.length&&input.inputs[index].tick===t){const action=input.inputs[index++].direction;if(PERKS.includes(action))check(game.usePower(action),'invalid-power-replay');else game.input(action);}check(game.phase!=='over','invalid-replay');game.step();}
  check(game.phase==='over'&&input.score===game.score&&input.level===game.level,'score-verification-failed');return {score:game.score,level:game.level,longestLifeTicks:game.longestLifeTicks};
 }
 function nickname(v){check(typeof v==='string'&&/^[\p{L}\p{N} _-]{2,24}$/u.test(v)&&!/(admin|moderator|fuck|shit|nigger|nazi)/i.test(v),'nickname-not-allowed');return v.trim();}

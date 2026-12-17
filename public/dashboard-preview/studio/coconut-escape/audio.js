@@ -1,5 +1,6 @@
 // Each cue uses one synthesizer voice. Notes are [start Hz, end Hz, seconds].
 const CUES = {
+  cocoBomb:{priority:3,wave:'triangle',volume:.14,notes:[[155,47,.22],[47,31,.20]]},
   perkPickup:{priority:2,wave:'triangle',volume:.1,notes:[[520,730,.055],[880,1200,.07]]},
   teleport:{priority:2,wave:'triangle',volume:.1,notes:[[350,1050,.09],[900,380,.10]]},
   fireball:{priority:2,wave:'sawtooth',volume:.045,notes:[[480,125,.13]]},

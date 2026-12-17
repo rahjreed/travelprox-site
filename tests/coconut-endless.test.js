@@ -102,6 +102,9 @@ test('both styles render on each of the 20 maps without exceptions',()=>{
   try{
     const game=new Game(),render=createRenderer(makeCanvas());
     for(let level=1;level<=40;level++){game.level=level;game.loadLevel();render(game,'man',0);render(game,'woman',100);}
+    game.phase='play';
+    assert.ok(game.usePower('cocoBomb'));
+    render(game,'man',200);
     assert.ok(fills>100000);
   }finally{delete globalThis.document;}
 });

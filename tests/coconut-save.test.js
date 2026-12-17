@@ -85,7 +85,7 @@ test('drink effect is visual only, follows actual recent positions, and disappea
 });
 
 test('starter inventory stacks, pickups occur once per level, and retries do not refill',()=>{
-  const g=new Game();g.start(1);assert.deepEqual(g.supplies.inventory,{teleport:1,fireball:1,freeze:1});
+  const g=new Game();g.start(1);assert.deepEqual(g.supplies.inventory,{teleport:1,fireball:1,freeze:1,cocoBomb:1});
   g.phase='play';assert(g.usePower('freeze'));assert.equal(g.supplies.inventory.freeze,0);
   g.coconuts=Math.ceil(g.totalCoconuts*.5)-1;g.updatePerks();assert.equal(g.perkPickup,null);g.coconuts++;g.updatePerks();assert(g.perkPickup);
   const prize={...g.perkPickup},before=g.supplies.inventory[prize.kind];Object.assign(g.player,prize);g.updatePerks();assert.equal(g.supplies.inventory[prize.kind],before+1);assert.equal(g.perkPickup,null);assert.deepEqual(g.supplies.claimed,[1]);
@@ -108,7 +108,7 @@ test('teleport chooses a distant traversable tile and consumes one charge; fireb
 test('power inventory and timers restore exactly; legacy snapshots migrate without resetting level or score',()=>{
   const g=new Game();g.start(200);g.phase='play';g.score=42000;g.usePower('freeze');g.usePower('teleport');g.usePower('fireball');g.step();const saved=g.snapshot();const restored=new Game();restored.restoreState(saved);assert.deepEqual(restored.snapshot(),saved);
   const legacy={...saved};for(const k of ['supplies','perkPickup','freezeTicks','teleportTicks','shot','respawnTicks'])delete legacy[k];
-  const migrated=new Game();migrated.restoreState(legacy);assert.equal(migrated.level,200);assert.equal(migrated.score,saved.score);assert.deepEqual(migrated.supplies.inventory,{teleport:1,fireball:1,freeze:1});
+  const migrated=new Game();migrated.restoreState(legacy);assert.equal(migrated.level,200);assert.equal(migrated.score,saved.score);assert.deepEqual(migrated.supplies.inventory,{teleport:1,fireball:1,freeze:1,cocoBomb:1});
 });
 
 test('power-up lasts 15 active seconds, cannot respawn, and remains spent on retry',()=>{
@@ -153,7 +153,37 @@ test('Classic preserves active save inventory, but fresh attempts discard even l
   const slot=checkpointSlot(g,'classic',{unlocked:1},'woman');
   const resumed=new Game();resumed.restoreState(slot.active.state);assert.deepEqual(resumed.supplies,g.supplies);
   const legacy={version:1,unlocked:1,active:null,supplies:clone(g.supplies)};
-  assert.deepEqual(retrySupplies('classic',legacy),{inventory:{teleport:1,fireball:1,freeze:1},claimed:[],seed:1979});
+  assert.deepEqual(retrySupplies('classic',legacy),{inventory:{teleport:1,fireball:1,freeze:1,cocoBomb:1},claimed:[],seed:1979});
   assert.deepEqual(retrySupplies('classic',slot),retrySupplies('classic',legacy));
   assert.deepEqual(retrySupplies('adventure',legacy),g.supplies);
+});
+
+test('Coco-Bomb pickups appear only at seven-level milestones',()=>{
+  const game=new Game();
+  for(let level=1;level<=21;level++){
+    game.start(level);
+    game.coconuts=Math.ceil(game.totalCoconuts/2);
+    game.updatePerks();
+    assert.equal(game.perkPickup.kind==='cocoBomb',level%7===0);
+    assert.equal(game.perkPickup.ticks,15*HZ);
+  }
+});
+
+test('Coco-Bomb clears active bosses in order without scoring or granting protection',()=>{
+  const game=new Game();game.start(7);game.phase='play';
+  game.bosses[1].state='active';
+  assert.equal(game.usePower('cocoBomb'),true);
+  assert.deepEqual(game.bosses.map(boss=>boss.state),['held','held','waiting','waiting']);
+  assert.deepEqual(game.respawnTicks,[180,192,0,0]);
+  assert.equal(game.supplies.inventory.cocoBomb,0);
+  assert.equal(game.score,0);
+  assert.equal(game.power,0);
+  assert.equal(game.freezeTicks,0);
+  assert.ok(game.bombWave);
+  const saved=game.snapshot(),restored=new Game();restored.restoreState(saved);
+  assert.equal(restored.supplies.inventory.cocoBomb,0);
+  assert.deepEqual(restored.respawnTicks,[180,192,0,0]);
+  delete saved.supplies.inventory.cocoBomb;
+  restored.restoreState(saved);
+  assert.equal(restored.supplies.inventory.cocoBomb,1);
 });

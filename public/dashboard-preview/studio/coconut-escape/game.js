@@ -181,9 +181,9 @@ function update() {
   for(const button of document.querySelectorAll('[data-perk]')){
     const kind=button.dataset.perk,count=game.supplies.inventory[kind],frozen=kind==='freeze'&&game.freezeTicks>0;
     setText(button.querySelector('strong'),frozen?Math.ceil(game.freezeTicks/HZ)+'s':String(count));
-    button.disabled=phase!=='play'||!count||frozen||(kind==='fireball'&&!!game.shot);
+    button.disabled=phase!=='play'||!count||frozen||(kind==='fireball'&&!!game.shot)||(kind==='cocoBomb'&&!game.bosses.some(boss=>boss.state==='active'));
     button.dataset.active=String(frozen);
-    button.setAttribute('aria-label',kind+' · '+count+' available'+(frozen?' · '+Math.ceil(game.freezeTicks/HZ)+' seconds active':''));
+    button.setAttribute('aria-label',(kind==='cocoBomb'?'Coco-Bomb':kind)+' · '+count+' available'+(frozen?' · '+Math.ceil(game.freezeTicks/HZ)+' seconds active':''));
   }
   if(!['play','ready'].includes(phase))resetPad();
   const banner={ready:'Ready!',paused:'Game paused',clear:achievementFor(game.level)&&[25,50,100,200,300,400,500,1000].includes(game.level)?'Milestone unlocked!':'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
@@ -258,7 +258,7 @@ sound.onclick=()=>{
 const keys={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
-  const perk={'1':'teleport','2':'fireball','3':'freeze'}[e.key];
+  const perk={'1':'teleport','2':'fireball','3':'freeze','4':'cocoBomb'}[e.key];
   if(perk&&!e.repeat&&game.phase==='play'){e.preventDefault();activatePerk(perk);return;}
   const dir=keys[e.key.toLowerCase()];
   if(dir&&['play','ready'].includes(game.phase)){e.preventDefault();game.input(dir);}

@@ -162,13 +162,14 @@ html.in-game body{touch-action:none}
 .power-tools button[data-perk=teleport]{border-color:#a38bd4}
 .power-tools button[data-perk=fireball]{border-color:#d98f6b}
 .power-tools button[data-perk=freeze]{border-color:#7fcfde}
+.power-tools button[data-perk=cocoBomb]{border-color:#f5bd72}
 .power-tools button:disabled{opacity:.45}
 .power-tools button[data-active="true"]{opacity:1;background:#2f6579;color:#d3f8ff}
 @media (pointer:coarse),(any-pointer:coarse),(max-width:720px){
   .in-game .control-deck{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:0}
   .in-game .control-deck .pad-deck:not([hidden]){grid-column:2;grid-row:1;width:auto;min-width:0}
   .in-game .power-tools{grid-column:1;grid-row:1;justify-self:center;flex-direction:column;gap:4px;padding:0;min-width:0}
-  .in-game .power-tools button{height:clamp(28px,calc((var(--game-pad,132px) + 6px)/3),42px)}
+  .in-game .power-tools button{height:clamp(28px,calc((var(--game-pad,132px) + 4px)/4),42px)}
 }
 /* Desktop keyboard and gamepad users still have clickable power-up icons. */
 @media (pointer:fine) and (min-width:721px) and (hover:hover){

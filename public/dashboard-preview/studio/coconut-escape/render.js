@@ -1,4 +1,4 @@
-import {POWER_WARNING_TICKS} from './engine.js';
+import {POWER_WARNING_TICKS,BOMB_WAVE_TICKS} from './engine.js';
 import {COLS,ROWS,TUNNEL} from './maze.js';
 import {palm,coconut,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -300,7 +300,7 @@ export function createDrinkEffects(){
   };
 }
 function perkIcon(c,kind,x,y,tick){
-  const colors={teleport:'#c8a2ff',fireball:'#ffad60',freeze:'#97efff'};
+  const colors={teleport:'#c8a2ff',fireball:'#ffad60',freeze:'#97efff',cocoBomb:'#ffca87'};
   c.save();c.fillStyle='#20243d';c.fillRect(x-7,y-7,14,14);
   c.strokeStyle=colors[kind];c.lineWidth=1;c.strokeRect(x-7.5,y-7.5,15,15);
   c.fillStyle=colors[kind];
@@ -309,8 +309,39 @@ function perkIcon(c,kind,x,y,tick){
   }else if(kind==='fireball'){
     c.fillRect(x-4,y-2,8,5);c.fillRect(x-2,y-5,4,8);c.fillStyle='#fff0a0';c.fillRect(x-1,y-1,3,3);
   }else{
-    for(const [dx,dy] of [[0,1],[1,0],[1,1],[1,-1]])for(let k=-4;k<=4;k++)c.fillRect(x+dx*k,y+dy*k,1,1);
+    if(kind==='cocoBomb'){
+      c.fillStyle='#bc794b';c.fillRect(x-4,y-2,8,7);c.fillRect(x-3,y-3,6,9);
+      c.fillStyle='#ffe099';c.fillRect(x+1,y-5,2,3);c.fillRect(x+3,y-6,2,2);
+    }else for(const [dx,dy] of [[0,1],[1,0],[1,1],[1,-1]])for(let k=-4;k<=4;k++)c.fillRect(x+dx*k,y+dy*k,1,1);
     c.fillStyle='#fff';c.fillRect(x-1,y-1,3,3);
+  }
+  c.restore();
+}
+function drawBombWave(c,canvas,wave){
+  const x=center(wave.x),y=center(wave.y);
+  const progress=1-wave.ticks/BOMB_WAVE_TICKS;
+  const radius=12+progress*Math.hypot(SIZE,SIZE);
+  const strength=(1-progress)**2;
+  c.save();
+  if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+    // Magnify only the moving band so walls and actors visibly ripple.
+    c.save();
+    c.beginPath();
+    c.arc(x,y,radius+14,0,2*Math.PI);
+    c.moveTo(x+Math.max(0,radius-14),y);
+    c.arc(x,y,Math.max(0,radius-14),0,2*Math.PI);
+    c.clip('evenodd');
+    const scale=1+.085*strength;
+    c.drawImage(canvas,x*(1-scale),y*(1-scale),SIZE*scale,SIZE*scale);
+    c.restore();
+  }
+  for(let ring=0;ring<3;ring++){
+    const ringRadius=radius-ring*18;
+    if(ringRadius<=0)continue;
+    c.globalAlpha=strength*(.72-ring*.17);
+    c.strokeStyle=ring===0?'#ffe0a1':'#ff9661';
+    c.lineWidth=5-ring;
+    c.beginPath();c.arc(x,y,ringRadius,0,2*Math.PI);c.stroke();
   }
   c.restore();
 }
@@ -373,6 +404,7 @@ export function createRenderer(canvas) {
         c.fillRect(Math.round(center(p.x)+Math.cos(a)*d),Math.round(center(p.y)+Math.sin(a)*d),3,3);
       }
     }
+    if(game.bombWave)drawBombWave(c,canvas,game.bombWave);
     if(game.popup) {
       c.font='10px Cabinet, monospace';c.textAlign='center';c.fillStyle='#fff1b2';
       c.fillText(game.popup.points,center(game.popup.x),center(game.popup.y)-6-(42-game.popup.ticks)/7);
