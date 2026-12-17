@@ -218,7 +218,7 @@ function start(forceNew=false) {
   if(existing&&!forceNew){
     wakeSound();
     try{
-      game.mode=mode;game.restoreState(existing.state);style=existing.style;
+      game.mode=mode;game.restoreState(existing.state);audio.stopTitle();style=existing.style;
       document.querySelectorAll('[data-style]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.style===style)));
       headshot($('head'),{style});saveNow();resetClock();update();
       // Restored games deliberately reopen paused so no lives are lost while loading.
@@ -265,9 +265,10 @@ sound.onclick=()=>{
 };
 // A controller start or an interruption can leave audio waiting for a browser gesture.
 function recoverSoundOnInput(event){
-  if(event.isTrusted&&['ready','play'].includes(game.phase))wakeSound();
+  if(event.isTrusted&&['title','ready','play'].includes(game.phase))wakeSound();
 }
 document.addEventListener('pointerup',recoverSoundOnInput,true);
+document.addEventListener('click',recoverSoundOnInput,true);
 document.addEventListener('keydown',recoverSoundOnInput,true);
 const keys={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
 document.addEventListener('keydown',e=>{
@@ -348,6 +349,7 @@ const pollController=controllerInput({
   status:message=>setText($('controllerStatus'),message)
 });
 function frame(now) {
+  audio.syncTitle(game.phase==='title'&&!document.hidden);
   pollController();
   const active=!['title','over','paused'].includes(game.phase);
   if(lastTime!==null && active) debt+=Math.min(now-lastTime,250);
