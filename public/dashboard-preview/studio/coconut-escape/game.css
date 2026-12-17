@@ -163,6 +163,7 @@ html.in-game body{touch-action:none}
 .power-tools button[data-perk=fireball]{border-color:#d98f6b}
 .power-tools button[data-perk=freeze]{border-color:#7fcfde}
 .power-tools button[data-perk=cocoBomb]{border-color:#f5bd72}
+.power-tools button[data-perk=cocoBomb] canvas{width:28px;height:28px;image-rendering:pixelated;transform:translate(-2px,-1px)}
 .power-tools button:disabled{opacity:.45}
 .power-tools button[data-active="true"]{opacity:1;background:#2f6579;color:#d3f8ff}
 @media (pointer:coarse),(any-pointer:coarse),(max-width:720px){

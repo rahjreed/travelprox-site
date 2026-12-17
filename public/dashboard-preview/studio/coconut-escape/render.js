@@ -1,6 +1,6 @@
 import {POWER_WARNING_TICKS,BOMB_WAVE_TICKS} from './engine.js';
 import {COLS,ROWS,TUNNEL} from './maze.js';
-import {palm,coconut,drink,fruit} from './sprites.js';
+import {palm,coconut,cocoBomb,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
 import {postcard} from './scenery.js';
 const TILE=16, SIZE=COLS*TILE;
@@ -308,11 +308,10 @@ function perkIcon(c,kind,x,y,tick){
     c.fillRect(x-1,y-5,3,4);c.fillRect(x-3,y-1,6,2);c.fillRect(x-2,y+1,3,4);
   }else if(kind==='fireball'){
     c.fillRect(x-4,y-2,8,5);c.fillRect(x-2,y-5,4,8);c.fillStyle='#fff0a0';c.fillRect(x-1,y-1,3,3);
+  }else if(kind==='cocoBomb'){
+    cocoBomb(c,x,y);
   }else{
-    if(kind==='cocoBomb'){
-      c.fillStyle='#bc794b';c.fillRect(x-4,y-2,8,7);c.fillRect(x-3,y-3,6,9);
-      c.fillStyle='#ffe099';c.fillRect(x+1,y-5,2,3);c.fillRect(x+3,y-6,2,2);
-    }else for(const [dx,dy] of [[0,1],[1,0],[1,1],[1,-1]])for(let k=-4;k<=4;k++)c.fillRect(x+dx*k,y+dy*k,1,1);
+    for(const [dx,dy] of [[0,1],[1,0],[1,1],[1,-1]])for(let k=-4;k<=4;k++)c.fillRect(x+dx*k,y+dy*k,1,1);
     c.fillStyle='#fff';c.fillRect(x-1,y-1,3,3);
   }
   c.restore();
