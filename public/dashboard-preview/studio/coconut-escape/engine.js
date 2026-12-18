@@ -44,7 +44,9 @@ export const FRUITS=Object.freeze([
   {kind:'dragonfruit',name:'Dragon fruit',points:5000},
 ].map(Object.freeze));
 const FRUIT_TICKS=12*HZ;
+// The fireball ID is retained for existing inventories and input logs.
 const STANDARD_PERKS=['teleport','fireball','freeze'];
+const TRAP_TICKS=8*HZ;
 export const PERKS=Object.freeze([...STANDARD_PERKS,'cocoBomb']);
 export const BOMB_WAVE_TICKS=42;
 const BOMB_HOLD_TICKS=3*HZ;
@@ -121,14 +123,14 @@ export class Game {
     }));
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=WAVES;
-    this.seed=1979; this.popup=null; this.captureFreeze=0; this.freezeTicks=0;this.teleportTicks=0;this.shot=null;this.bombWave=null;this.respawnTicks=[0,0,0,0];this.events=[];
+    this.seed=1979; this.popup=null; this.captureFreeze=0; this.freezeTicks=0;this.teleportTicks=0;this.trap=null;this.bombWave=null;this.respawnTicks=[0,0,0,0];this.events=[];
   }
   // Local snapshots contain only deterministic mutable game state, not derived maze/rate data.
   snapshot(){
     const phase=this.phase==='paused'?this.beforePause:this.phase;
     if(!['ready','play','death','clear'].includes(phase))return null;
-    const {level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze,supplies,perkPickup,freezeTicks,teleportTicks,shot,respawnTicks}=this;
-    return JSON.parse(JSON.stringify({version:1,phase,level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,items:[...this.items],eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze,supplies,perkPickup,freezeTicks,teleportTicks,shot,respawnTicks}));
+    const {level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze,supplies,perkPickup,freezeTicks,teleportTicks,trap,respawnTicks}=this;
+    return JSON.parse(JSON.stringify({version:1,phase,level,lives,score,clearedLevel,lifeTicks,longestLifeTicks,player,bosses,items:[...this.items],eaten,coconuts,fruit,fruitMilestones,fruitPending,timer,age,power,combo,wave,waveTime,seed,popup,captureFreeze,supplies,perkPickup,freezeTicks,teleportTicks,trap,respawnTicks}));
   }
   restoreState(data){
     // Reject malformed/incompatible saves before touching the current game. Local saves
@@ -151,15 +153,17 @@ export class Game {
     // Additive fields keep the original v1 saves compatible. Existing players
     // receive their starter inventory once on migration.
     const supplies=data.supplies===undefined?starterSupplies():data.supplies;
-    const pickup=data.perkPickup?{...data.perkPickup,ticks:data.perkPickup.ticks??PERK_PICKUP_TICKS}:null,freeze=data.freezeTicks??0,teleport=data.teleportTicks??0,shot=data.shot??null,respawn=data.respawnTicks??[0,0,0,0];
+    const pickup=data.perkPickup?{...data.perkPickup,ticks:data.perkPickup.ticks??PERK_PICKUP_TICKS}:null,freeze=data.freezeTicks??0,teleport=data.teleportTicks??0,trap=data.trap??null,respawn=data.respawnTicks??[0,0,0,0];
     if(!validSupplies(supplies)||!int(freeze,FREEZE_TICKS)||!int(teleport,18)||!Array.isArray(respawn)||respawn.length!==4||respawn.some(n=>!int(n,RESPAWN_TICKS)))fail();
     if(pickup!==null&&(!PERKS.includes(pickup.kind)||!Number.isInteger(pickup.x)||!Number.isInteger(pickup.y)||!powerTiles(rows).some(t=>t.x===pickup.x&&t.y===pickup.y)||!int(pickup.ticks,PERK_PICKUP_TICKS)||pickup.ticks===0))fail();
-    if(shot!==null&&(!pos(shot)||!int(shot.remaining,120)||shot.remaining===0))fail();
-    const copy=JSON.parse(JSON.stringify({...data,supplies,perkPickup:pickup,freezeTicks:freeze,teleportTicks:teleport,shot,respawnTicks:respawn}));
+    if(trap!==null&&(!Number.isInteger(trap.x)||!Number.isInteger(trap.y)||!int(trap.ticks,TRAP_TICKS)||trap.ticks===0||!'.o '.includes(rows[trap.y]?.[trap.x]??'#')))fail();
+    const copy=JSON.parse(JSON.stringify({...data,supplies,perkPickup:pickup,freezeTicks:freeze,teleportTicks:teleport,trap,respawnTicks:respawn}));
     this.level=copy.level;this.supplies=copySupplies(copy.supplies);
+    // Refund a projectile that was still in flight in an older save.
+    if(!Object.hasOwn(data,'trap')&&data.shot&&pos(data.shot)&&int(data.shot.remaining,120)&&data.shot.remaining>0)this.supplies.inventory.fireball++;
     if(pickup&&!this.supplies.claimed.includes(this.level))this.supplies.claimed.push(this.level);
     this.loadLevel();
-    for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze','perkPickup','freezeTicks','teleportTicks','shot','respawnTicks'])this[k]=copy[k];
+    for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze','perkPickup','freezeTicks','teleportTicks','trap','respawnTicks'])this[k]=copy[k];
     this.items=new Map(copy.items);this.events=[];this.beforePause=copy.phase;this.phase='paused';
   }
   get powerExpiring() { return this.power>0 && this.power<=POWER_WARNING_TICKS; }
@@ -251,7 +255,7 @@ export class Game {
     }
   }
   usePower(kind){
-    if(this.phase!=='play'||!PERKS.includes(kind)||this.supplies.inventory[kind]<=0||kind==='fireball'&&this.shot||kind==='freeze'&&this.freezeTicks>0)return false;
+    if(this.phase!=='play'||!PERKS.includes(kind)||this.supplies.inventory[kind]<=0||kind==='fireball'&&this.trap||kind==='freeze'&&this.freezeTicks>0)return false;
     if(kind==='teleport'){
       const old=tileOf(this.player),tiles=powerTiles(this.layout.rows).filter(t=>squared(t,old)>=25);
       if(!tiles.length)return false;
@@ -269,19 +273,22 @@ export class Game {
       });
       const {x,y}=this.player;
       this.bombWave={x,y,ticks:BOMB_WAVE_TICKS};
-    }else this.shot={...actor(tileOf(this.player),this.player.dir),remaining:120};
+    }else{
+      const tile=tileOf(this.player);
+      if(!'.o '.includes(this.layout.rows[tile.y]?.[tile.x]??'#'))return false;
+      this.trap={...tile,ticks:TRAP_TICKS};
+    }
     this.supplies.inventory[kind]--;return true;
   }
-  moveShot(){
-    if(!this.shot)return;
-    const shot=this.shot;
-    const hit=()=>this.bosses.find(b=>b.state==='active'&&Math.min(Math.abs(shot.x-b.x),COLS-Math.abs(shot.x-b.x))**2+(shot.y-b.y)**2<=.58**2);
-    let boss=hit();const before=shot.distance;
-    if(!boss){advance(shot,.4,t=>neighbor(t,shot.dir,false,this.layout.rows)?shot.dir:null);boss=hit();}
-    if(boss){
-      Object.assign(boss,BASE,{state:'held',scared:false,reverse:false});this.respawnTicks[boss.id]=RESPAWN_TICKS;this.shot=null;this.events.push('fireballHit');return;
-    }
-    if(--shot.remaining<=0||shot.distance===before)this.shot=null;
+  triggerTrap(boss){
+    if(!this.trap||boss.state!=='active')return;
+    const {x,y}=tileOf(boss);
+    if(x!==this.trap.x||y!==this.trap.y)return;
+    Object.assign(boss,BASE,{state:'held',scared:false,reverse:false});
+    this.respawnTicks[boss.id]=RESPAWN_TICKS;
+    this.trap=null;
+    this.events.push('trapCatch');
+    return true;
   }
   clocks() {
     if(this.power>0) {
@@ -372,15 +379,19 @@ export class Game {
     }
     if(this.captureFreeze>0) {this.captureFreeze--; return;}
     this.lifeTicks++;this.longestLifeTicks=Math.max(this.longestLifeTicks,this.lifeTicks);
-    this.age++; this.clocks(); this.movePlayer(); this.collect();this.updateFruit();this.updatePerks();this.moveShot();
+    this.age++; this.clocks(); this.movePlayer(); this.collect();this.updateFruit();this.updatePerks();
     this.respawnTicks=this.respawnTicks.map(n=>Math.max(0,n-1));
     if(this.bombWave&&--this.bombWave.ticks<=0)this.bombWave=null;
     if(!this.items.size) {this.clearedLevel=this.level;this.phase='clear'; this.timer=108; this.events.push('clear'); return;}
     if(this.popup && --this.popup.ticks===0) this.popup=null;
     for(const boss of this.bosses) {
-      if(!this.freezeTicks)this.moveBoss(boss); this.contact(boss);
+      if(this.triggerTrap(boss))continue;
+      if(!this.freezeTicks)this.moveBoss(boss);
+      this.triggerTrap(boss);
+      this.contact(boss);
       if(this.phase==='death') break;
     }
+    if(this.trap&&--this.trap.ticks<=0){this.trap=null;this.events.push('trapExpired');}
     if(this.freezeTicks>0)this.freezeTicks--;if(this.teleportTicks>0)this.teleportTicks--;
   }
 }

@@ -99,16 +99,45 @@ test('freeze stops bosses and prevents contact damage for 300 active ticks; paus
   g.pause();for(let i=0;i<60;i++)g.step();assert.equal(g.freezeTicks,300);g.resume();
   const start={x:boss.x,y:boss.y};for(let i=0;i<299;i++)g.step();assert.equal(g.freezeTicks,1);assert.equal(g.bosses[0].x,start.x);assert.equal(g.bosses[0].y,start.y);g.step();assert.equal(g.freezeTicks,0);
 });
-test('teleport chooses a distant traversable tile and consumes one charge; fireball hits a boss but not through walls',()=>{
+test('teleport chooses a distant traversable tile and consumes one charge; Black Hole catches one boss in its tile',()=>{
   const g=new Game();g.start();g.phase='play';const old={...g.player};assert(g.usePower('teleport'));assert.equal(g.supplies.inventory.teleport,0);assert(' .o'.includes(g.layout.rows[g.player.y][g.player.x]));assert((g.player.x-old.x)**2+(g.player.y-old.y)**2>=25);
-  Object.assign(g.player,{x:1,y:1,dir:'right'});Object.assign(g.bosses[0],{x:3,y:1,state:'active',scared:false});
-  assert(g.usePower('fireball'));for(let i=0;i<15&&g.shot;i++)g.moveShot();assert.equal(g.bosses[0].state,'held');assert.equal(g.respawnTicks[0],300);assert.equal(g.supplies.inventory.fireball,0);
-  g.supplies.inventory.fireball=1;Object.assign(g.player,{x:1,y:1,dir:'up'});Object.assign(g.bosses[0],{x:1,y:0,state:'active'});assert(g.usePower('fireball'));g.moveShot();assert.equal(g.shot,null);assert.equal(g.bosses[0].state,'active');
+  Object.assign(g.player,{x:1,y:1,dir:'right'});
+  assert(g.usePower('fireball'));
+  assert.deepEqual(g.trap,{x:1,y:1,ticks:8*HZ});
+  assert.equal(g.supplies.inventory.fireball,0);
+  g.supplies.inventory.fireball=1;assert.equal(g.usePower('fireball'),false);
+  Object.assign(g.bosses[0],{x:2,y:1,state:'active',scared:false});
+  assert.equal(g.triggerTrap(g.bosses[0]),undefined);
+  Object.assign(g.bosses[0],{x:1,y:1});
+  assert.equal(g.triggerTrap(g.bosses[0]),true);
+  assert.equal(g.bosses[0].state,'held');assert.equal(g.respawnTicks[0],5*HZ);assert.equal(g.trap,null);assert.equal(g.score,0);
+  Object.assign(g.bosses[1],{x:1,y:1,state:'active'});
+  assert.equal(g.triggerTrap(g.bosses[1]),undefined);assert.equal(g.bosses[1].state,'active');
+});
+test('Black Hole takes priority over contact and expires after eight active seconds',()=>{
+  const g=new Game();g.start();g.phase='play';
+  g.movePlayer=()=>{};
+  g.moveBoss=()=>{};
+  assert(g.usePower('fireball'));
+  Object.assign(g.bosses[0],{x:g.player.x,y:g.player.y,state:'active'});
+  g.step();assert.equal(g.lives,3);assert.equal(g.bosses[0].state,'held');assert(g.events.includes('trapCatch'));
+  g.supplies.inventory.fireball=1;assert(g.usePower('fireball'));
+  g.pause();g.step();assert.equal(g.trap.ticks,8*HZ);g.resume();
+  for(let i=0;i<8*HZ-1;i++)g.step();
+  assert.equal(g.trap.ticks,1);g.step();assert.equal(g.trap,null);assert(g.events.includes('trapExpired'));
 });
 test('power inventory and timers restore exactly; legacy snapshots migrate without resetting level or score',()=>{
   const g=new Game();g.start(200);g.phase='play';g.score=42000;g.usePower('freeze');g.usePower('teleport');g.usePower('fireball');g.step();const saved=g.snapshot();const restored=new Game();restored.restoreState(saved);assert.deepEqual(restored.snapshot(),saved);
-  const legacy={...saved};for(const k of ['supplies','perkPickup','freezeTicks','teleportTicks','shot','respawnTicks'])delete legacy[k];
+  const legacy={...saved};for(const k of ['supplies','perkPickup','freezeTicks','teleportTicks','trap','respawnTicks'])delete legacy[k];
   const migrated=new Game();migrated.restoreState(legacy);assert.equal(migrated.level,200);assert.equal(migrated.score,saved.score);assert.deepEqual(migrated.supplies.inventory,{teleport:1,fireball:1,freeze:1,cocoBomb:1});
+});
+test('an old save with a Fireball in flight refunds the slot as one Black Hole charge',()=>{
+  const g=new Game();g.start();g.phase='play';
+  const saved=g.snapshot();delete saved.trap;saved.supplies.inventory.fireball=0;
+  saved.shot={x:1,y:1,dir:'right',distance:0,remaining:30};
+  const restored=new Game();restored.restoreState(saved);
+  assert.equal(restored.supplies.inventory.fireball,1);assert.equal(restored.trap,null);
+  restored.restoreState(restored.snapshot());assert.equal(restored.supplies.inventory.fireball,1);
 });
 
 test('power-up lasts 15 active seconds, cannot respawn, and remains spent on retry',()=>{

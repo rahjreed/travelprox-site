@@ -160,7 +160,7 @@ html.in-game body{touch-action:none}
 .power-tools button span{font-size:22px;line-height:1;transform:translate(-2px,-2px)}
 .power-tools button strong{position:absolute;right:2px;bottom:2px;padding:2px 3px;border-radius:4px;background:#101421;font:10px/1 var(--pixel);color:#ffe6a3;max-width:100%;overflow:hidden;text-overflow:clip}
 .power-tools button[data-perk=teleport]{border-color:#a38bd4}
-.power-tools button[data-perk=fireball]{border-color:#d98f6b}
+.power-tools button[data-perk=fireball]{border-color:#b88aff}
 .power-tools button[data-perk=freeze]{border-color:#7fcfde}
 .power-tools button[data-perk=cocoBomb]{border-color:#f5bd72}
 .power-tools button[data-perk=cocoBomb] canvas{width:28px;height:28px;image-rendering:pixelated;transform:translate(-2px,-1px)}

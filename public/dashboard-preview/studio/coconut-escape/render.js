@@ -299,15 +299,24 @@ export function createDrinkEffects(){
     c.restore();
   };
 }
+function blackHole(c,x,y,radius,tick){
+  c.save();
+  c.fillStyle='#100824';
+  c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fill();
+  c.strokeStyle='#aa69ff';c.lineWidth=1.5;c.stroke();
+  c.strokeStyle='#f2cfff';
+  c.beginPath();c.arc(x,y,radius-2,tick*.09,tick*.09+Math.PI);c.stroke();
+  c.restore();
+}
 function perkIcon(c,kind,x,y,tick){
-  const colors={teleport:'#c8a2ff',fireball:'#ffad60',freeze:'#97efff',cocoBomb:'#ffca87'};
+  const colors={teleport:'#c8a2ff',fireball:'#bd95ff',freeze:'#97efff',cocoBomb:'#ffca87'};
   c.save();c.fillStyle='#20243d';c.fillRect(x-7,y-7,14,14);
   c.strokeStyle=colors[kind];c.lineWidth=1;c.strokeRect(x-7.5,y-7.5,15,15);
   c.fillStyle=colors[kind];
   if(kind==='teleport'){
     c.fillRect(x-1,y-5,3,4);c.fillRect(x-3,y-1,6,2);c.fillRect(x-2,y+1,3,4);
   }else if(kind==='fireball'){
-    c.fillRect(x-4,y-2,8,5);c.fillRect(x-2,y-5,4,8);c.fillStyle='#fff0a0';c.fillRect(x-1,y-1,3,3);
+    blackHole(c,x,y,5,tick);
   }else if(kind==='cocoBomb'){
     cocoBomb(c,x,y);
   }else{
@@ -368,10 +377,9 @@ export function createRenderer(canvas) {
       fruit(c,x,y,f.kind);
     }
     if(game.perkPickup){const p=game.perkPickup;c.save();c.globalAlpha=Math.min(1,p.ticks/(3*60));perkIcon(c,p.kind,center(p.x),center(p.y),game.age);c.restore();}
-    if(game.shot){
-      const p=game.shot,x=center(p.x),y=center(p.y),v={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.dir];
-      c.fillStyle='#ef7648';c.fillRect(x-4-v[0]*4,y-4-v[1]*4,8,8);
-      c.fillStyle='#ffb448';c.fillRect(x-4,y-4,8,8);c.fillStyle='#fff2aa';c.fillRect(x-2,y-2,4,4);
+    if(game.trap){
+      const {x,y,ticks}=game.trap;
+      blackHole(c,center(x),center(y),7,ticks);
     }
     if(game.teleportTicks>0){
       const x=center(game.player.x),y=center(game.player.y);

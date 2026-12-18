@@ -199,9 +199,9 @@ function update() {
   for(const button of document.querySelectorAll('[data-perk]')){
     const kind=button.dataset.perk,count=game.supplies.inventory[kind],frozen=kind==='freeze'&&game.freezeTicks>0;
     setText(button.querySelector('strong'),frozen?Math.ceil(game.freezeTicks/HZ)+'s':String(count));
-    button.disabled=phase!=='play'||!count||frozen||(kind==='fireball'&&!!game.shot)||(kind==='cocoBomb'&&!game.bosses.some(boss=>boss.state==='active'));
+    button.disabled=phase!=='play'||!count||frozen||(kind==='fireball'&&!!game.trap)||(kind==='cocoBomb'&&!game.bosses.some(boss=>boss.state==='active'));
     button.dataset.active=String(frozen);
-    button.setAttribute('aria-label',(kind==='cocoBomb'?'Coco-Bomb':kind)+' · '+count+' available'+(frozen?' · '+Math.ceil(game.freezeTicks/HZ)+' seconds active':''));
+    button.setAttribute('aria-label',(kind==='cocoBomb'?'Coco-Bomb':kind==='fireball'?'Black Hole Trap':kind)+' · '+count+' available'+(frozen?' · '+Math.ceil(game.freezeTicks/HZ)+' seconds active':''));
   }
   if(!['play','ready'].includes(phase))resetPad();
   const banner={ready:'Ready!',paused:'Game paused',clear:achievementFor(game.level)&&[25,50,100,200,300,400,500,1000].includes(game.level)?'Milestone unlocked!':'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
@@ -397,7 +397,7 @@ function frame(now) {
   lastTime=now;
   while(debt+1e-7>=1000/HZ){
     debt-=1000/HZ;const previousPhase=game.phase;game.step();
-    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||game.events.includes('perkSpawn')||game.events.includes('perkExpired')||game.events.includes('perkPickup')||game.events.includes('fireballHit')||now-lastSaved>=1000)saveNow();
+    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||game.events.includes('perkSpawn')||game.events.includes('perkExpired')||game.events.includes('perkPickup')||game.events.includes('trapCatch')||game.events.includes('trapExpired')||now-lastSaved>=1000)saveNow();
     audio.sync(game);
     for(const event of game.events)audio.effect(event);
     dirty=true;
