@@ -282,12 +282,14 @@ function recoverSoundOnInput(event){
 document.addEventListener('pointerup',recoverSoundOnInput,true);
 document.addEventListener('click',recoverSoundOnInput,true);
 document.addEventListener('keydown',recoverSoundOnInput,true);
-const keys={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
+const directionKeys={arrowleft:'left',arrowright:'right',arrowup:'up',arrowdown:'down'};
+const perkKeys={a:'teleport',s:'fireball',d:'freeze',f:'cocoBomb','1':'teleport','2':'fireball','3':'freeze','4':'cocoBomb'};
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
-  const perk={'1':'teleport','2':'fireball','3':'freeze','4':'cocoBomb'}[e.key];
+  const key=e.key.toLowerCase();
+  const perk=perkKeys[key];
   if(perk&&!e.repeat&&game.phase==='play'){e.preventDefault();activatePerk(perk);return;}
-  const dir=keys[e.key.toLowerCase()];
+  const dir=directionKeys[key];
   if(dir&&['play','ready'].includes(game.phase)){e.preventDefault();game.input(dir);}
   else if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,a')&&!['title','over'].includes(game.phase)){
     e.preventDefault();game.phase==='paused'?resume():pause();
