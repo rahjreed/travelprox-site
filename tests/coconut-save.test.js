@@ -103,7 +103,7 @@ test('teleport chooses a distant traversable tile and consumes one charge; Black
   const g=new Game();g.start();g.phase='play';const old={...g.player};assert(g.usePower('teleport'));assert.equal(g.supplies.inventory.teleport,0);assert(' .o'.includes(g.layout.rows[g.player.y][g.player.x]));assert((g.player.x-old.x)**2+(g.player.y-old.y)**2>=25);
   Object.assign(g.player,{x:1,y:1,dir:'right'});
   assert(g.usePower('fireball'));
-  assert.deepEqual(g.trap,{x:1,y:1,ticks:8*HZ});
+  assert.deepEqual(g.trap,{x:1,y:1});
   assert.equal(g.supplies.inventory.fireball,0);
   g.supplies.inventory.fireball=1;assert.equal(g.usePower('fireball'),false);
   Object.assign(g.bosses[0],{x:2,y:1,state:'active',scared:false});
@@ -114,17 +114,38 @@ test('teleport chooses a distant traversable tile and consumes one charge; Black
   Object.assign(g.bosses[1],{x:1,y:1,state:'active'});
   assert.equal(g.triggerTrap(g.bosses[1]),undefined);assert.equal(g.bosses[1].state,'active');
 });
-test('Black Hole takes priority over contact and expires after eight active seconds',()=>{
+test('Black Hole outlasts its former timer and stays through a life loss until a boss enters',()=>{
   const g=new Game();g.start();g.phase='play';
-  g.movePlayer=()=>{};
+  Object.assign(g.player,{x:3,y:1,dir:'right'});
   g.moveBoss=()=>{};
   assert(g.usePower('fireball'));
-  Object.assign(g.bosses[0],{x:g.player.x,y:g.player.y,state:'active'});
-  g.step();assert.equal(g.lives,3);assert.equal(g.bosses[0].state,'held');assert(g.events.includes('trapCatch'));
-  g.supplies.inventory.fireball=1;assert(g.usePower('fireball'));
-  g.pause();g.step();assert.equal(g.trap.ticks,8*HZ);g.resume();
-  for(let i=0;i<8*HZ-1;i++)g.step();
-  assert.equal(g.trap.ticks,1);g.step();assert.equal(g.trap,null);assert(g.events.includes('trapExpired'));
+  const tile={x:3,y:1};
+  Object.assign(g.player,{x:2,y:1});
+  for(let i=0;i<10*HZ;i++)g.step();
+  assert(g.player.x>tile.x);
+  assert.equal(g.lives,3);
+  assert.deepEqual(g.trap,tile);
+
+  g.movePlayer=()=>{};
+  Object.assign(g.bosses[0],{x:g.player.x,y:g.player.y,state:'active',scared:false});
+  g.step();assert.equal(g.lives,2);
+  for(let i=0;i<3*HZ;i++)g.step();
+  assert.equal(g.phase,'play');
+  assert.deepEqual(g.trap,tile);
+
+  Object.assign(g.player,tile);
+  Object.assign(g.bosses[0],tile,{state:'active'});
+  g.step();assert.equal(g.lives,2);assert.equal(g.bosses[0].state,'held');
+  assert(g.events.includes('trapCatch'));assert.equal(g.trap,null);
+});
+test('an older timed Black Hole becomes permanent when the saved maze resumes',()=>{
+  const g=new Game();g.start();g.phase='play';
+  assert(g.usePower('fireball'));
+  const saved=g.snapshot();saved.trap.ticks=1;
+  const restored=new Game();restored.restoreState(saved);restored.resume();restored.step();
+  assert.deepEqual(restored.trap,g.trap);
+  assert.equal(restored.supplies.inventory.fireball,0);
+  restored.level++;restored.loadLevel();assert.equal(restored.trap,null);
 });
 test('power inventory and timers restore exactly; legacy snapshots migrate without resetting level or score',()=>{
   const g=new Game();g.start(200);g.phase='play';g.score=42000;g.usePower('freeze');g.usePower('teleport');g.usePower('fireball');g.step();const saved=g.snapshot();const restored=new Game();restored.restoreState(saved);assert.deepEqual(restored.snapshot(),saved);

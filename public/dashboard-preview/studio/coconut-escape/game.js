@@ -397,7 +397,7 @@ function frame(now) {
   lastTime=now;
   while(debt+1e-7>=1000/HZ){
     debt-=1000/HZ;const previousPhase=game.phase;game.step();
-    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||game.events.includes('perkSpawn')||game.events.includes('perkExpired')||game.events.includes('perkPickup')||game.events.includes('trapCatch')||game.events.includes('trapExpired')||now-lastSaved>=1000)saveNow();
+    if(previousPhase!==game.phase||game.events.includes('death')||game.events.includes('clear')||game.events.includes('perkSpawn')||game.events.includes('perkExpired')||game.events.includes('perkPickup')||game.events.includes('trapCatch')||now-lastSaved>=1000)saveNow();
     audio.sync(game);
     for(const event of game.events)audio.effect(event);
     dirty=true;

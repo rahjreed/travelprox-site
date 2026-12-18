@@ -378,8 +378,8 @@ export function createRenderer(canvas) {
     }
     if(game.perkPickup){const p=game.perkPickup;c.save();c.globalAlpha=Math.min(1,p.ticks/(3*60));perkIcon(c,p.kind,center(p.x),center(p.y),game.age);c.restore();}
     if(game.trap){
-      const {x,y,ticks}=game.trap;
-      blackHole(c,center(x),center(y),7,ticks);
+      const {x,y}=game.trap;
+      blackHole(c,center(x),center(y),7,game.age);
     }
     if(game.teleportTicks>0){
       const x=center(game.player.x),y=center(game.player.y);

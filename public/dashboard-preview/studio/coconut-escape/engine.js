@@ -46,7 +46,6 @@ export const FRUITS=Object.freeze([
 const FRUIT_TICKS=12*HZ;
 // The fireball ID is retained for existing inventories and input logs.
 const STANDARD_PERKS=['teleport','fireball','freeze'];
-const TRAP_TICKS=8*HZ;
 export const PERKS=Object.freeze([...STANDARD_PERKS,'cocoBomb']);
 export const BOMB_WAVE_TICKS=42;
 const BOMB_HOLD_TICKS=3*HZ;
@@ -113,7 +112,7 @@ export class Game {
     }));
     this.eaten=0;this.coconuts=0;this.totalCoconuts=[...this.items.values()].filter(item=>item==='.').length;
     this.fruit=null;this.fruitMilestones=0;this.fruitPending=0;this.perkPickup=null;
-    this.rates=ratesFor(this.level); this.resetActors();
+    this.rates=ratesFor(this.level); this.trap=null; this.resetActors();
   }
   resetActors() {
     this.player={...actor(SPAWN,'left'),want:null,align:null,delay:0};
@@ -123,7 +122,7 @@ export class Game {
     }));
     this.phase='ready'; this.timer=90; this.age=0; this.power=0; this.combo=0;
     this.wave=0; this.waveTime=0; this.waves=WAVES;
-    this.seed=1979; this.popup=null; this.captureFreeze=0; this.freezeTicks=0;this.teleportTicks=0;this.trap=null;this.bombWave=null;this.respawnTicks=[0,0,0,0];this.events=[];
+    this.seed=1979; this.popup=null; this.captureFreeze=0; this.freezeTicks=0;this.teleportTicks=0;this.bombWave=null;this.respawnTicks=[0,0,0,0];this.events=[];
   }
   // Local snapshots contain only deterministic mutable game state, not derived maze/rate data.
   snapshot(){
@@ -153,10 +152,11 @@ export class Game {
     // Additive fields keep the original v1 saves compatible. Existing players
     // receive their starter inventory once on migration.
     const supplies=data.supplies===undefined?starterSupplies():data.supplies;
-    const pickup=data.perkPickup?{...data.perkPickup,ticks:data.perkPickup.ticks??PERK_PICKUP_TICKS}:null,freeze=data.freezeTicks??0,teleport=data.teleportTicks??0,trap=data.trap??null,respawn=data.respawnTicks??[0,0,0,0];
+    const trap=data.trap==null?null:{x:data.trap.x,y:data.trap.y};
+    const pickup=data.perkPickup?{...data.perkPickup,ticks:data.perkPickup.ticks??PERK_PICKUP_TICKS}:null,freeze=data.freezeTicks??0,teleport=data.teleportTicks??0,respawn=data.respawnTicks??[0,0,0,0];
     if(!validSupplies(supplies)||!int(freeze,FREEZE_TICKS)||!int(teleport,18)||!Array.isArray(respawn)||respawn.length!==4||respawn.some(n=>!int(n,RESPAWN_TICKS)))fail();
     if(pickup!==null&&(!PERKS.includes(pickup.kind)||!Number.isInteger(pickup.x)||!Number.isInteger(pickup.y)||!powerTiles(rows).some(t=>t.x===pickup.x&&t.y===pickup.y)||!int(pickup.ticks,PERK_PICKUP_TICKS)||pickup.ticks===0))fail();
-    if(trap!==null&&(!Number.isInteger(trap.x)||!Number.isInteger(trap.y)||!int(trap.ticks,TRAP_TICKS)||trap.ticks===0||!'.o '.includes(rows[trap.y]?.[trap.x]??'#')))fail();
+    if(trap!==null&&(!Number.isInteger(trap.x)||!Number.isInteger(trap.y)||!'.o '.includes(rows[trap.y]?.[trap.x]??'#')))fail();
     const copy=JSON.parse(JSON.stringify({...data,supplies,perkPickup:pickup,freezeTicks:freeze,teleportTicks:teleport,trap,respawnTicks:respawn}));
     this.level=copy.level;this.supplies=copySupplies(copy.supplies);
     // Refund a projectile that was still in flight in an older save.
@@ -276,7 +276,7 @@ export class Game {
     }else{
       const tile=tileOf(this.player);
       if(!'.o '.includes(this.layout.rows[tile.y]?.[tile.x]??'#'))return false;
-      this.trap={...tile,ticks:TRAP_TICKS};
+      this.trap=tile;
     }
     this.supplies.inventory[kind]--;return true;
   }
@@ -391,7 +391,6 @@ export class Game {
       this.contact(boss);
       if(this.phase==='death') break;
     }
-    if(this.trap&&--this.trap.ticks<=0){this.trap=null;this.events.push('trapExpired');}
     if(this.freezeTicks>0)this.freezeTicks--;if(this.teleportTicks>0)this.teleportTicks--;
   }
 }
