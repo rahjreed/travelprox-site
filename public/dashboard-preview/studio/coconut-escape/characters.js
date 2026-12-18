@@ -189,6 +189,14 @@ function face(brush, name, colors, scared, dir) {
     r('#372d6e',5,-6,3,3); r('#cab9fa',-3,-7,1,2); r('#cab9fa',5,-6,1,2);
     p(OUTLINE,0,-1, 8,-1, 6,2, 2,2); r(WHITE,2,0,5,1);
   } else {
+    if(name==='supervisor'){
+      // Thin cat-eye rims surround the same open eyes used by Victoria.
+      r('#ed78f7',-6,-7,8,1);r('#ed78f7',4,-7,6,1);
+      r('#ce55e8',-5,-6,1,5);r('#ce55e8',1,-6,1,5);
+      r('#ce55e8',4,-6,1,5);r('#ce55e8',9,-6,1,5);
+      r('#ce55e8',-4,-1,5,1);r('#ce55e8',5,-1,4,1);
+      r('#b041d0',2,-5,2,1);
+    }
     r(WHITE,-3,-5,4,4); r(WHITE,5,-5,4,3);
     r('#24192a',-1+eyeShift,pupilY,2,3); r('#24192a',7+eyeShift,pupilY,1,2);
     if (manager) {
@@ -203,12 +211,7 @@ function face(brush, name, colors, scared, dir) {
     } else {
       r('#452743',-3,-6,4,1); r('#452743',5,-6,4,1);
       r('#68405a',3,0,4,1);
-      if(name==='supervisor'){
-        p('#ce55e8',-6,-6,2,-6,3,-5,10,-6,9,-2,5,-1,3,-4,1,-2,-3,-1);
-        r('#382645',-3,-5,4,3);r('#382645',5,-5,4,3);
-        r('#fff3ff',-2,-5,2,1);r('#fff3ff',6,-5,2,1);
-        r('#b74872',4,1,2,1);
-      }
+      if(name==='supervisor')r('#b74872',4,1,2,1);
       if(name==='executive'){
         r('#302348',-3,-11,5,2);r('#302348',4,-11,5,2);r('#302348',2,-11,2,1);
         r('#eee0ff',-2,-11,2,1);r('#eee0ff',5,-11,2,1);
