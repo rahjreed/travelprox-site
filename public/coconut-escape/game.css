@@ -35,7 +35,7 @@ footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:w
 .start-select{margin:0 0 12px;max-width:100%}.start-select .choices button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px}.start-select .choices canvas{width:62px}.start-select h2{margin-bottom:8px}
 
 .pad-deck{display:none}
-@media (pointer:coarse),(max-width:720px){
+@media (pointer:coarse),(any-pointer:coarse),(max-width:720px){
 .pad-deck{display:flex;align-items:center;justify-content:center;gap:16px;margin:5px 0 2px;padding:7px 8px;border:1px solid #555c70;border-radius:7px;background:linear-gradient(150deg,#30374a,#1b2031);box-shadow:inset 0 1px #8a91a333}
 .pad-caption{display:grid;gap:5px;max-width:100px}.pad-caption b{font:10px/1.5 var(--pixel);color:var(--mint)}.pad-caption span{font-size:11px;color:var(--dim)}
 .arcade-pad{position:relative;width:156px;height:156px;flex:0 0 156px;border-radius:50%;overflow:hidden;touch-action:none;user-select:none;background:#101421;border:3px solid #76828d;box-shadow:0 4px 0 #090c16,inset 0 0 8px #000}
@@ -49,3 +49,143 @@ footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:w
 .arcade-pad:after{content:'';position:absolute;width:18px;height:18px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#101421;border:2px solid #76828d;pointer-events:none}
 .playing .mast{margin:7px 1px 8px}.playing .topbar{height:39px}.playing aside,.playing footer{display:none}
 }
+
+
+/* Mode and save controls only appear at the menu or while paused. */
+.mode-select{margin:0 0 12px}.mode-select h2{margin-bottom:8px}
+.mode-select .choices button{padding:9px 4px;min-height:38px}
+.mode-select .choices span{font-size:10px;line-height:1.5;text-align:center}
+.mode-select .hint{margin:6px 0 0}
+.save-button{margin-top:8px;padding:6px 10px;border:1px solid var(--edge);border-radius:4px;background:#242a40;font-size:12px}
+.deck-tools{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.save-notice{font-size:12px;line-height:1.3;color:var(--cream);margin:4px 0;padding:6px;background:#423043;border:1px solid #ab8064;border-radius:4px}
+
+/* Portrait cabinet: keep branding and scoreboard, remove only the guide during play. */
+.in-game aside,.in-game footer,.in-game .pad-caption{display:none}
+.in-game .shell{max-width:560px}
+.in-game .layout{grid-template-columns:minmax(0,1fr);max-width:none;margin-inline:auto}
+.in-game .mast{display:flex;align-items:center;justify-content:center;text-align:left;gap:9px;margin:8px 0}
+.in-game .mast canvas{width:43px;height:auto}
+.in-game .mast h1{font:bold clamp(21px,5.4vw,30px)/1.08 'Trebuchet MS',Arial,sans-serif;color:var(--cream);letter-spacing:-.045em;margin:0}
+.in-game .mast .kicker{color:var(--mint);font:9px/1.4 var(--pixel);letter-spacing:.025em;margin:0 0 3px}
+.in-game .topbar{height:34px}
+.in-game .save-notice{overflow-wrap:anywhere}
+.in-game .pad-deck:not([hidden]){display:flex;align-items:center;justify-content:center;margin:0;padding:7px 0 9px;border:0;background:none;box-shadow:none;touch-action:none;min-width:0}
+.in-game .arcade-pad{--pad-size:clamp(148px,calc(100dvh - min(100vw,560px) - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),288px);width:min(86%,var(--pad-size));height:auto;aspect-ratio:1;flex:none;border-radius:15%;border-width:3px}
+.in-game .arcade-pad button{font-size:clamp(28px,9vw,44px)}
+.in-game .arcade-pad button[data-direction=up]{padding:0 0 60%}
+.in-game .arcade-pad button[data-direction=right]{padding:0 0 0 60%}
+.in-game .arcade-pad button[data-direction=down]{padding:60% 0 0}
+.in-game .arcade-pad button[data-direction=left]{padding:0 60% 0 0}
+.in-game .arcade-pad:after{width:clamp(18px,6vw,26px);height:clamp(18px,6vw,26px)}
+@media (max-width:720px),(pointer:coarse){
+  .in-game .shell{padding:0 max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+  .in-game .cabinet{--board-size:min(100%,calc(100dvh - 265px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));display:flex;flex-direction:column;align-items:center;padding:0 6px 3px}
+  .in-game .metal,.in-game .hud,.in-game .screen,.in-game .deck,.in-game .pad-deck{width:100%}
+  .in-game .metal{height:8px}
+  .in-game .hud{width:var(--board-size);min-height:39px;padding:5px 3px}
+  .in-game .hud small{font-size:8px;letter-spacing:0}
+  .in-game .hud strong{font-size:16px;margin-top:2px}
+  .in-game .screen{width:var(--board-size);aspect-ratio:1}
+  .in-game .deck{width:var(--board-size);padding:4px 0 0;min-height:32px}
+  .in-game .deck button{min-height:30px}
+  .in-game #fruitNotice{width:var(--board-size);font-size:10px!important;line-height:1.2;padding:2px!important}
+  .in-game .save-notice{width:var(--board-size)}
+}
+@media (pointer:fine) and (min-width:721px) and (hover:hover){
+  .in-game .pad-deck:not([hidden]){display:none}
+}
+/* Keep the active title and controls in one compact branded row on phones. */
+@media (max-width:720px),(pointer:coarse){
+  .in-game .shell{position:relative;padding-top:env(safe-area-inset-top)}
+  .in-game .topbar{height:0;border:0;position:relative;z-index:2}
+  .in-game .topbar .back,.in-game #installArcade,.in-game #updateArcade{display:none}
+  .in-game .topbar .sound-tools{position:absolute;top:8px;right:0}
+  .in-game .mast{justify-content:flex-start;margin:5px 0 7px;padding-right:82px;min-height:39px;gap:7px}
+  .in-game .mast canvas{width:40px}
+  .in-game .mast h1{font-size:clamp(19px,5.3vw,27px)}
+  .in-game .mast .kicker{font-size:8px}
+  .in-game .cabinet{
+    --board-size:min(calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)),calc(100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),526px);
+    --notice-space:0px
+  }
+  .in-game .cabinet:has(#fruitNotice:not([hidden])){--notice-space:17px}
+  .in-game .hud,.in-game .screen,.in-game .deck{max-width:100%}
+  .in-game .arcade-pad{--pad-size:clamp(132px,calc(100dvh - var(--board-size) - 155px - var(--notice-space) - env(safe-area-inset-top) - env(safe-area-inset-bottom)),288px)}
+}
+/* Fixed, fitted portrait gameplay. Menus can scroll; an active cabinet cannot. */
+html.in-game,html.in-game body,html.portrait-turned,html.portrait-turned body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+html.in-game body{touch-action:none}
+.in-game .shell,.portrait-turned .shell{
+  position:fixed;left:var(--view-center-x,50%);top:var(--view-center-y,50%);margin:0;
+  width:min(560px,var(--portrait-w,100vw));height:var(--portrait-h,100dvh);max-width:none;
+  transform:translate(-50%,-50%) rotate(var(--portrait-turn,0deg));
+  padding:var(--game-safe-top,env(safe-area-inset-top)) var(--game-safe-right,max(6px,env(safe-area-inset-right))) var(--game-safe-bottom,max(4px,env(safe-area-inset-bottom))) var(--game-safe-left,max(6px,env(safe-area-inset-left)));
+  overflow:hidden;overscroll-behavior:none
+}
+.portrait-turned:not(.in-game) .shell{overflow-y:auto}
+.in-game .shell{display:flex;flex-direction:column;touch-action:none}
+.in-game .shell>main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.in-game .topbar,.in-game .mast{flex:none}
+.in-game .layout{display:block;flex:1;min-height:0;min-width:0;width:100%;max-width:none;margin:0}
+.in-game .cabinet{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;min-height:0;min-width:0;overflow:hidden;padding:0 6px 3px}
+.in-game .cabinet>.metal,.in-game .cabinet>.hud,.in-game .cabinet>.screen,.in-game .cabinet>.deck,.in-game .cabinet>.pad-deck,.in-game .cabinet>.save-notice,.in-game #fruitNotice{flex:none}
+.in-game .cabinet>.metal{width:100%;height:8px}
+.in-game .hud,.in-game .screen,.in-game .deck,.in-game #fruitNotice,.in-game .save-notice{width:var(--game-board,var(--board-size,100%));max-width:100%}
+.in-game .screen{height:var(--game-board,auto);aspect-ratio:1}
+.in-game #maze{width:100%;height:100%;aspect-ratio:1}
+.in-game .pad-deck:not([hidden]){width:100%;padding:4px 0 6px;margin:0}
+.in-game .arcade-pad{width:var(--game-pad,min(86%,var(--pad-size)));height:auto;aspect-ratio:1;flex:none;border-radius:15%}
+.in-game .save-notice{font-size:11px;overflow-wrap:anywhere}
+@media (pointer:fine) and (min-width:721px) and (hover:hover){
+  .in-game .pad-deck:not([hidden]){display:none}
+}
+/* A rotated phone still shows the same portrait cabinet, not a landscape layout. */
+.portrait-turned .shell{--game-safe-top:8px;--game-safe-right:8px;--game-safe-bottom:8px;--game-safe-left:8px}
+.portrait-turned .topbar{height:45px}
+.portrait-turned .mast{margin:5px 0 7px;gap:7px}
+.portrait-turned .layout{grid-template-columns:minmax(0,1fr)}
+.portrait-turned.in-game .topbar{height:0}
+.portrait-turned.in-game .mast{min-height:39px}
+.portrait-turned.in-game .pad-deck:not([hidden]){display:flex}
+
+.in-game #fruitNotice{height:18px;line-height:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px!important}
+.in-game #fruitNotice[hidden]{display:block!important;visibility:hidden}
+
+
+/* Power-ups share the pad's row, reclaiming its full vertical space. */
+.control-deck{display:flex;align-items:center;justify-content:center;width:100%;flex:none;min-width:0}
+.power-tools{display:flex;align-items:center;justify-content:center;gap:5px;padding:3px 0;flex:none}
+.power-tools button{position:relative;display:grid;place-items:center;width:42px;height:42px;min-width:0;padding:0;background:#202b41;border:1px solid #536277;border-radius:8px;color:var(--cream);touch-action:manipulation}
+.power-tools button span{font-size:22px;line-height:1;transform:translate(-2px,-2px)}
+.power-tools button strong{position:absolute;right:2px;bottom:2px;padding:2px 3px;border-radius:4px;background:#101421;font:10px/1 var(--pixel);color:#ffe6a3;max-width:100%;overflow:hidden;text-overflow:clip}
+.power-tools button[data-perk=teleport]{border-color:#a38bd4}
+.power-tools button[data-perk=fireball]{border-color:#b88aff}
+.power-tools button[data-perk=freeze]{border-color:#7fcfde}
+.power-tools button[data-perk=cocoBomb]{border-color:#f5bd72}
+.power-tools button[data-perk=cocoBomb] canvas{width:28px;height:28px;image-rendering:pixelated;transform:translate(-2px,-1px)}
+.power-tools button:disabled{opacity:.45}
+.power-tools button kbd{display:none}
+@media(pointer:fine){.power-tools button kbd{display:block;position:absolute;top:1px;left:1px;padding:0 2px;border:0;background:#101421;color:#fff;font-size:9px;line-height:11px}}
+.power-tools button[data-active="true"]{opacity:1;background:#2f6579;color:#d3f8ff}
+@media (pointer:coarse),(any-pointer:coarse),(max-width:720px){
+  .in-game .control-deck{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:0}
+  .in-game .control-deck .pad-deck:not([hidden]){grid-column:2;grid-row:1;width:auto;min-width:0}
+  .in-game .power-tools{grid-column:1;grid-row:1;justify-self:center;flex-direction:column;gap:4px;padding:0;min-width:0}
+  .in-game .power-tools button{height:clamp(28px,calc((var(--game-pad,132px) + 4px)/4),42px)}
+}
+/* Desktop keyboard and gamepad users still have clickable power-up icons. */
+@media (pointer:fine) and (min-width:721px) and (hover:hover){
+  .in-game:not(.portrait-turned) .control-deck{display:flex}
+  .in-game:not(.portrait-turned) .control-deck .power-tools{flex-direction:row;padding:3px 0}
+}
+.start-actions{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);display:grid;gap:12px;max-width:95%;z-index:1}
+.start-actions .start{position:relative;left:auto;bottom:auto;transform:none}
+.start-actions .start:active{bottom:auto;transform:translateY(2px)}
+.download-app{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:2px solid #89ead0;border-radius:6px;background:#12362f;color:#edfff8;font-size:15px;font-weight:800}
+.download-app:hover{background:#1d5044}
+.in-game .download-app{display:none}
+.install-dialog{width:min(90vw,420px);padding:22px;border:2px solid #89ead0;border-radius:10px;background:#182334;color:#f5f0e6}
+.install-dialog::backdrop{background:#080d18bb}
+.install-dialog h2{margin:0 0 12px;font-size:20px}
+.install-dialog button{padding:8px 16px;background:#12362f;border:1px solid #89ead0;border-radius:5px}

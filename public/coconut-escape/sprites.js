@@ -7,6 +7,29 @@ export function coconut(c,x,y) {
   const r=brush(c); r(x-2,y-2,4,5,'#ae623e');r(x-3,y-1,6,3,'#d59054');
   r(x-2,y-2,3,1,'#ffdb8a');r(x-2,y-1,1,2,'#ffe5ac');r(x+1,y-1,1,1,'#66324a');r(x,y+1,1,1,'#76364a');
 }
+export function cocoBomb(c,x,y) {
+  const r=brush(c);
+  // Round shell with a shaded edge, rough fibers and three coconut eyes.
+  r(x-5,y-1,9,7,'#673820');
+  r(x-6,y+1,11,4,'#673820');
+  r(x-4,y-2,7,9,'#673820');
+  r(x-5,y+1,9,4,'#b87543');
+  r(x-4,y-1,7,3,'#ca8c53');
+  r(x-3,y-1,3,1,'#f0bf81');
+  r(x-4,y+1,1,2,'#e4a66a');
+  r(x-2,y+5,5,1,'#94532e');
+  r(x+3,y+2,1,2,'#94532e');
+  r(x-2,y+2,1,1,'#5c301f');
+  r(x,y+1,1,1,'#5c301f');
+  r(x+1,y+3,1,1,'#5c301f');
+  // The stepped fuse ends in a gold cross with a white-hot center.
+  r(x-1,y-4,2,3,'#e1bd83');
+  r(x,y-5,3,2,'#e1bd83');
+  r(x+2,y-6,3,1,'#ffd269');
+  r(x+2,y-5,5,1,'#ffb344');
+  r(x+4,y-7,1,5,'#ffb344');
+  r(x+4,y-5,1,1,'#fffbe0');
+}
 export function drink(c,x,y) {
   const r=brush(c);r(x-3,y,7,2,cream);r(x-2,y+2,5,2,'#ffa655');r(x-1,y+4,3,1,'#ff796c');
   r(x,y+5,1,2,cream);r(x-2,y+7,5,1,cream);r(x+1,y-4,1,4,cream);
@@ -45,3 +68,4 @@ export function fruit(c,x,y,kind='cherries'){
   else {body('#e9509e','#ffc0e0','#a92e75');for(const [a,b]of [[-5,-4],[4,-4],[-5,2],[4,2],[0,-6]])r(a,b,2,2,'#80d58c');}
   c.restore();
 }
+
