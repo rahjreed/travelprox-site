@@ -9,7 +9,8 @@ Game.prototype.input=function(direction){if(tracking&&['play','ready'].includes(
 Game.prototype.usePower=function(kind){const used=original.usePower.call(this,kind);if(used&&tracking){if(starterInventory&&inputs.length<6000)inputs.push({tick:ticks,direction:kind});else{tracking=false;send({type:'local-perks'});}}return used;};
 Game.prototype.step=function(){const count=tracking&&!['title','paused','over'].includes(this.phase);const result=original.step.call(this);if(count)ticks++;if(playing&&this.phase==='over'&&!finished){finished=true;playing=false;const eligible=tracking;tracking=false;send({type:'finish',eligible,mode:this.mode,ticks,inputs,score:this.score,level:this.level});}return result;};
 await import('./game.js');armed=true;
-const chosen=new URLSearchParams(location.search).get('traveler');document.querySelector('[data-style="'+(chosen==='maya'?'woman':'man')+'"]').click();
+const chosen=new URLSearchParams(location.search).get('traveler');
+if(chosen==='kai'||chosen==='maya')document.querySelector('[data-style="'+(chosen==='maya'?'woman':'man')+'"]').click();
 
 
 // This link exists only on the engine's menu; active players save and exit first.

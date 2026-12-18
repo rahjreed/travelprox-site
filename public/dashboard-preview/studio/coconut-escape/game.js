@@ -12,6 +12,7 @@ const game=new Game(), audio=new ArcadeAudio(), canvas=$('maze'), render=createR
 const campaign=location.pathname.match(/^\/arcade\/([a-f0-9]{32})(?:\/|$)/)?.[1];
 const bestKey='tpx-coconut-best-v1'+(campaign?'-'+campaign:'');
 let best=0, style='man', lastTime=null, debt=0, dirty=true;
+let selectedTraveler=null;
 try {best=Math.max(0,parseInt(localStorage.getItem(bestKey),10)||0);} catch {}
 const recordsKey=bestKey+'-records-v2';
 let records={level:0,cleared:0,lifeSeconds:0};
@@ -40,8 +41,9 @@ window.addEventListener('coconut-before-update',event=>{
 try{for(const m of ['adventure','classic'])preserveSaveSlot(localStorage,savePrefix+m);}catch{}
 function setMode(next){
   if(!['adventure','classic'].includes(next)||!['title','over'].includes(game.phase))return;
+  if(mode===next)return;
   mode=next;try{localStorage.setItem(modeKey,mode);}catch{}
-  refreshSlot();update();dirty=true;
+  refreshSlot();syncMenuTraveler();update();
 }
 function saveNow(){
   if(game.phase==='title'||!activeSlot||stale)return false;
@@ -65,12 +67,23 @@ function headshot(canvas,options) {
   c.save();c.translate(canvas.width/2,canvas.height/2+scale);c.scale(scale,scale);
   person(c,0,0,options);c.restore();
 }
-for(const b of document.querySelectorAll('[data-style]')) {
+const travelerButtons=document.querySelectorAll('[data-style]');
+const travelerName=style=>style==='woman'?'Maya':'Kai';
+function showTraveler(next){
+  style=next;
+  for(const button of travelerButtons)button.setAttribute('aria-pressed',String(button.dataset.style===style));
+  headshot($('head'),{style});
+  dirty=true;
+}
+function syncMenuTraveler(){
+  showTraveler(selectedTraveler??activeSlot.slot.active?.style??'man');
+}
+for(const b of travelerButtons) {
   headshot(b.querySelector('canvas'),{style:b.dataset.style});
   b.onclick=()=>{
-    style=b.dataset.style;
-    document.querySelectorAll('[data-style]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
-    headshot($('head'),{style});dirty=true;
+    if(!['title','over'].includes(game.phase))return;
+    selectedTraveler=b.dataset.style;
+    syncMenuTraveler();
   };
 }
 for(const el of document.querySelectorAll('[data-boss]')) {
@@ -80,7 +93,7 @@ for(const el of document.querySelectorAll('[data-boss]')) {
 for(const el of document.querySelectorAll('[data-item]')) {
   (el.dataset.item==='nut'?coconut:el.dataset.item==='fruit'?fruit:drink)(el.getContext('2d'),9,8);
 }
-headshot($('head'),{style});
+syncMenuTraveler();
 const logo=$('mark').getContext('2d');
 for(let y=0;y<26;y++){
   const r=Math.round(Math.sqrt(Math.max(0,13**2-(y-13)**2)));
@@ -173,6 +186,8 @@ function update() {
   const hasSave=!!activeSlot?.slot.active;
   $('newAttempt').hidden=!(title||over)||(!hasSave&&!activeSlot?.invalid);
   $('saveExit').hidden=!paused;
+  $('swapTraveler').hidden=!paused||stale;
+  setText($('swapTraveler'),'Switch to '+travelerName(style==='woman'?'man':'woman'));
   $('modeInfo').textContent=mode==='classic'?'Classic Arcade: three lives, then a fresh level 1 run with one of each power-up.':'Endless Adventure: continue at your last unlocked level, with three new lives when an attempt ends.';
   $('saveInfo').textContent=saveError||(hasSave?'Saved on this device · Level '+activeSlot.slot.active.state.level+' · Score '+activeSlot.slot.active.state.score+' · Lives '+activeSlot.slot.active.state.lives:'This device only · '+(mode==='adventure'?'Continue at level '+activeSlot.slot.unlocked:'Restart at level 1'));
   $('saveNotice').hidden=!saveError||title||over;
@@ -213,15 +228,15 @@ function resume() {
 }
 function start(forceNew=false) {
   if(stale&&!['title','over'].includes(game.phase))return;
-  if(['title','over'].includes(game.phase))refreshSlot();
+  if(['title','over'].includes(game.phase)){refreshSlot();syncMenuTraveler();}
   const existing=activeSlot.slot.active;
   if(activeSlot.invalid&&!forceNew){saveError='Saved game is incompatible. Choose New attempt to replace it.';update();return;}
   if(existing&&!forceNew){
     wakeSound();
     try{
-      game.mode=mode;game.restoreState(existing.state);audio.stopTitle();style=existing.style;
-      document.querySelectorAll('[data-style]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.style===style)));
-      headshot($('head'),{style});saveNow();resetClock();update();
+      game.mode=mode;game.restoreState(existing.state);audio.stopTitle();
+      selectedTraveler=null;
+      saveNow();resetClock();update();
       // Restored games deliberately reopen paused so no lives are lost while loading.
       canvas.focus({preventScroll:true});return;
     }catch(error){saveError='Saved game is incompatible. Choose New attempt to replace it.';update();return;}
@@ -231,12 +246,18 @@ function start(forceNew=false) {
   wakeSound();
   game.mode=mode;
   const level=retryLevel(mode,activeSlot.slot);
+  selectedTraveler=null;
   game.start(level,retrySupplies(mode,activeSlot.slot));saveNow();resetClock();canvas.focus({preventScroll:true});update();
 }
 function leaveSavedGame(){
   const saved=saveNow();
   if(!saved&&!window.confirm('This attempt could not be saved. Return to the menu anyway?'))return;
-  audio.stop();game.phase='title';refreshSlot();resetClock();update();
+  audio.stop();game.phase='title';refreshSlot();syncMenuTraveler();resetClock();update();
+}
+function swapTraveler(){
+  if(game.phase!=='paused'||stale)return;
+  showTraveler(style==='woman'?'man':'woman');
+  saveNow();update();
 }
 function activatePerk(kind){
   if(!game.usePower(kind))return;
@@ -248,10 +269,11 @@ $('action').onclick=()=>game.phase==='paused'?resume():start();
 $('restart').onclick=()=>start(true);
 $('newAttempt').onclick=()=>start(true);
 $('saveExit').onclick=leaveSavedGame;
+$('swapTraveler').onclick=swapTraveler;
 $('pause').onclick=()=>game.phase==='paused'?resume():pause();
 window.addEventListener('storage',e=>{
   if(e.key!==null&&e.key!==slotKey())return;
-  if(['title','over'].includes(game.phase)){refreshSlot();update();return;}
+  if(['title','over'].includes(game.phase)){refreshSlot();syncMenuTraveler();update();return;}
   if(readSlot().raw===activeSlot.raw)return;
   stale=true;saveError='A newer save exists in another tab. Return to the menu to continue it.';
   game.pause();audio.stop();resetClock();update();

@@ -31,7 +31,8 @@
           <button type="button" data-mode="classic" aria-pressed="false"><span>Classic Arcade</span></button>
         </div>
         <p id="modeInfo" class="hint">Endless Adventure: continue at your last unlocked level.</p>
-        <p id="saveInfo" class="hint" role="status">Device-local saves. No account required.</p>
+        <p class="hint">Each mode keeps its own save on this device. Continue as Kai or Maya.</p>
+        <p id="saveInfo" class="hint" role="status">Checking this mode’s save…</p>
         <button type="button" id="newAttempt" class="save-button" hidden>New attempt</button>
       </section>
       <div class="layout">
@@ -55,7 +56,7 @@
             </div>
           </div>
           <div class="deck"><div class="readout"><span></span><output id="status">Ready to play</output></div>
-            <div class="deck-tools"><button id="restart" type="button" hidden>New attempt</button> <button id="saveExit" type="button" hidden>Save &amp; exit</button> <button id="pause" type="button" disabled>Pause</button></div></div>
+            <div class="deck-tools"><button id="swapTraveler" type="button" hidden>Switch to Maya</button> <button id="restart" type="button" hidden>New attempt</button> <button id="saveExit" type="button" hidden>Save &amp; exit</button> <button id="pause" type="button" disabled>Pause</button></div></div>
           <p id="saveNotice" class="save-notice" role="status" hidden></p>
           <div id="fruitNotice" hidden role="status" style="color:#ffe6a3;background:#423043;border:1px solid #ab8064;text-align:center;padding:5px 4px;font-size:12px;border-radius:4px">Bonus fruit</div>
           <div class="control-deck" id="controlDeck" hidden>
