@@ -354,7 +354,10 @@ const pollController=controllerInput({
       }
     } else game.input(dir);
   },
-  confirm:controllerConfirm,
+  face(button){
+    if(game.phase==='play')activatePerk(['teleport','fireball','freeze','cocoBomb'][button]);
+    else if(button===0)controllerConfirm();
+  },
   menu() {
     if(['title','over','paused'].includes(game.phase)) controllerConfirm();
     else pause();
