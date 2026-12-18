@@ -100,8 +100,9 @@ function localVector(dx,dy){
 function portraitDirection(dx,dy){return padDirection(...localVector(dx,dy));}
 function fitDimensions(width,height,hasPad){
   const w=Math.max(0,width),h=Math.max(0,height);
-  const padWidth=Math.max(0,Math.min(288,w*.86,w-92));
-  const reserve=hasPad?Math.min(132,h*.36,padWidth):0;
+  // Keep room for the 42px power-up column on either side of the centered pad.
+  const padWidth=Math.max(0,Math.min(304,w*.86,w-88));
+  const reserve=hasPad?Math.min(150,h*.39,padWidth):0;
   const board=Math.max(0,Math.floor(Math.min(w,h-reserve)));
   const pad=hasPad?Math.max(0,Math.floor(Math.min(padWidth,h-board))):0;
   return {board,pad};
