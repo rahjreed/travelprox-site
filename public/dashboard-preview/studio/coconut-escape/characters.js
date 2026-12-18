@@ -9,7 +9,7 @@ const GOLD = '#ffda4f';
 const CAST = {
   man: ['#b66a3e', '#783b2d', '#f54344', '#9b2334', '#20ba83'],
   woman: ['#eda25f', '#ad5339', '#ffd647', '#e47a24', '#2999ff'],
-  manager: ['#ffc088', '#bc6e55', '#fff3ed', '#aaa2c7', '#2564f1'],
+  manager: ['#ffc088', '#bc6e55', '#6257b1', '#392963', '#ff3c42'],
   supervisor: ['#f6ae79', '#bd6950', '#a83ac8', '#552864', '#ffcf58'],
   executive: ['#ffbe87', '#c37e53', '#e73644', '#9f1c38', '#ffdd57'],
   director: ['#f1b98c', '#aa6d69', '#333c81', '#22264f', '#e73849'],
@@ -72,9 +72,10 @@ function body({rect: r, poly: p}, name, colors, stride, scared) {
     const y = side * stride === -2 ? 7 : 9;
     const leg = side < 0 ? -3 : 2;
     p(OUTLINE, leg-2,4, leg+2,4, foot+3,y, foot+4,y+2, foot-3,y+2, foot-3,y);
-    const trousers=traveler?skin:!scared&&name==='manager'?'#303568':outfit;
+    const trousers=traveler?skin:outfit;
     p(trousers,leg-1,5,leg+1,5,foot+2,y,foot-2,y);
-    r(traveler?WHITE:'#27233f',foot-2,y,5,2);
+    if(name==='manager')r('#857698',foot-2,y,5,1);
+    else r(traveler?WHITE:'#27233f',foot-2,y,5,2);
   }
 
   p(OUTLINE, -6,0, 5,0, 7,4, 5,7, -5,7, -7,4);
@@ -94,7 +95,7 @@ function body({rect: r, poly: p}, name, colors, stride, scared) {
     p(WHITE,-3,0, 4,0, 1,4);
     if(name==='manager'||name==='director')p(detail,0,1,2,1,3,4,1,5,-1,4);
     if (name === 'manager') {
-      r('#3265bd',4,3,2,2);
+      r('#8e7bde',-4,3,1,3); r(GOLD,4,3,2,1);
     }
     if(name==='executive')r(GOLD,-1,5,3,1);
     if(name==='director')r(GOLD,4,3,2,2);
@@ -108,7 +109,7 @@ function body({rect: r, poly: p}, name, colors, stride, scared) {
   const reach = scared ? 1 : stride;
   for (const side of [-1, 1]) {
     const swing=Math.sign(reach);
-    const x=side<0?-8-swing:4+swing;
+    const x=name==='manager'?(side<0?-9-reach:6+reach):(side<0?-8-swing:4+swing);
     const y = scared ? 0 : side * reach === 2 ? 2 : 3;
     r(OUTLINE,x,y,4,4); r(shadow,x+1,y+1,3,2); r(skin,x+1,y+1,2,2);
   }
@@ -193,8 +194,8 @@ function face(brush, name, colors, scared, dir) {
     if (manager) {
       p(OUTLINE,-4,-8, 2,-5, 1,-4, -4,-6);
       p(OUTLINE,4,-5, 9,-8, 9,-6, 5,-4);
-      p('#402426',-5,0,-2,-2,2,-2,4,-1,7,-2,9,0,7,3,2,4,-3,3);
-      r('#bc6e55',1,-1,5,1);
+      p(OUTLINE,-4,1, -2,-2, 3,-3, 7,-2, 9,1, 5,0, 2,-1);
+      r('#ae513e',2,1,4,1);
     } else if (traveler) {
       r('#48242c',-3,-6,4,1); r('#48242c',5,-6,3,1);
       p('#59242e',0,-1, 7,-1, 6,1, 4,3, 2,2);
@@ -236,8 +237,8 @@ function cel(name, dir, frame, scared, flash) {
   c.translate(0, stride ? 0 : -1);
   const bodyBrush=painter(c,true);
   hairBehind(name==='man'?bodyBrush:brush,name);
-  // The 17px head sits above a compact 7px body on the same 26px cel.
-  body(bodyBrush,name,colors,stride,scared);
+  // Frank keeps his original body and face silhouette.
+  body(name==='manager'?brush:bodyBrush,name,colors,stride,scared);
   face(brush,name,colors,scared,dir);
   frames.set(key,canvas);
   return canvas;
