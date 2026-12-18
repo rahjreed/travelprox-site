@@ -29,12 +29,13 @@ function sample(pad, previous) {
     || (held && (mask & (1 << dpad.indexOf(held))) ? held : null)
     || dpad.find((_, i) => mask & (1 << i));
   const stick = stickDirection(pad.axes, previous?.stick);
-  return {mask, digital, stick, direction: digital || stick, menu: down(pad, 9), confirm: down(pad, 0)};
+  const face = [0, 1, 2, 3].reduce((bits, index) => down(pad, index) ? bits | (1 << index) : bits, 0);
+  return {mask, digital, stick, direction: digital || stick, menu: down(pad, 9), face};
 }
 
 // Poll before the simulation ticks. A held direction generates one buffered
 // turn, so releasing the stick or switching to the keyboard never stops a run.
-export function controllerInput({steer, menu, confirm, disconnected, status}) {
+export function controllerInput({steer, menu, face, disconnected, status}) {
   const previous = new Map();
   let active = null, disabled = false, baseline = false;
   function remove(index) {
@@ -65,7 +66,11 @@ export function controllerInput({steer, menu, confirm, disconnected, status}) {
       previous.set(pad.index, next);
       if (baseline) continue;
       if (next.menu && !old?.menu) { active = pad.index; menu(); }
-      else if (next.confirm && !old?.confirm) { active = pad.index; confirm(); }
+      else {
+        const pressed = next.face & ~(old?.face || 0);
+        const button = [0, 1, 2, 3].find(index => pressed & (1 << index));
+        if (button !== undefined) { active = pad.index; face(button); }
+      }
       if (next.direction && next.direction !== old?.direction) {
         active = pad.index;
         steer(next.direction);
@@ -75,3 +80,4 @@ export function controllerInput({steer, menu, confirm, disconnected, status}) {
     status(connected ? 'Controller connected' : 'Pair a controller in your device’s Bluetooth settings, then press a controller button here.');
   };
 }
+

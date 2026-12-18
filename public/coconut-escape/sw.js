@@ -1,4 +1,4 @@
-const PREFIX='tpx-coconut-arcade-',CACHE=PREFIX+'8de5168ebad88c6bd7db';
+const PREFIX='tpx-coconut-arcade-',CACHE=PREFIX+'9fba83ab90c39d94ee74';
 const FILES=['./','./index.html','./game.css','./game.js','./gamepad.js','./engine.js','./maze.js','./render.js','./sprites.js','./scenery.js','./characters.js','./audio.js','./cabinet.woff','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./pwa.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,self.registration.scope),{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
