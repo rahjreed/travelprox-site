@@ -125,6 +125,12 @@ html.in-game body{touch-action:none}
 }
 .portrait-turned:not(.in-game) .shell{overflow-y:auto}
 .in-game .shell{display:flex;flex-direction:column;touch-action:none}
+/* Keep the complete portrait cabinet below the phone's translucent top edge. */
+@media (max-width:720px),(pointer:coarse){
+  .in-game:not(.portrait-turned) .shell{
+    padding-top:calc(env(safe-area-inset-top,0px) + clamp(12px,2.4dvh,24px))
+  }
+}
 .in-game .shell>main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .in-game .topbar,.in-game .mast{flex:none}
 .in-game .layout{display:block;flex:1;min-height:0;min-width:0;width:100%;max-width:none;margin:0}
