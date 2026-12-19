@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {Check,Plane,BookOpen,Gamepad2} from 'lucide-react';
 const benefits={launch:['Creator Tools — Mr. Prompterson video studio','Prompt Studio','Marketing No-Crash Course','Gamified Dashboard — daily missions and Marketing Passport'],economy:['Everything in Launch','Brand Studio — personalized travel website','Funnel Builder — two quiz funnels (travel or business development)','Lead Studio — private lead dashboard','Smart Marketing Links','CSV export for your email provider (optional)','Basic analytics'],business:['Everything in Economy','Five customizable quiz funnels','Public-facing white labeling','Custom domain','Recorded activity reporting','Private follow-up notes and dates'],first:['Everything in Business Class','Ten customizable quiz funnels','Multiple targeted campaigns']};
 
-benefits.first_arcade=['Everything in First Class','Coconut Escape member arcade','Arcade Campaign Studio — branded game funnels and competitions (preview)'];
+benefits.first_arcade=['Everything in First Class','Coconut Escape member arcade','Arcade Campaign Studio — branded game funnels and competitions (preview)','Client Vacation Rewards — send competition winners a claim link (coming soon)'];
 // Display reference rates only; checkout continues to use the server's configured offers.
 const standardRates={month:{launch:700,economy:3900,business:5900,first:9900,first_arcade:19900},year:{business:59000,first:99000,first_arcade:139000}};
 const money=cents=>String.fromCharCode(36)+(cents/100).toLocaleString('en-US',{maximumFractionDigits:2});
