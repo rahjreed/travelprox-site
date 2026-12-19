@@ -11,3 +11,27 @@ body:has(#game:not([hidden])){overflow:hidden;overscroll-behavior:none}
 .hero .hero-action-stack{display:inline-grid;gap:10px}
 .hero-action-stack .download-app{min-height:44px;border:2px solid #89ead0;background:#12362f;color:#edfff8;font-weight:800}
 .hero-action-stack .download-app:hover{background:#1d5044}
+
+/* Always available during desktop play, outside the centered game cabinet. */
+#resortOffer{display:none}
+@media (min-width:721px) and (pointer:fine) and (hover:hover){
+ #game:not([hidden]) #resortOffer:not([hidden]){
+  --resort-side:clamp(156px,25vw,420px);
+  position:absolute;z-index:2;left:10px;bottom:12px;display:grid;grid-template-columns:minmax(0,1fr);
+  width:calc(var(--resort-side) - 20px);max-height:calc(100dvh - 56px);overflow:auto;
+  padding:9px;gap:10px;align-items:center;background:linear-gradient(145deg,#132b3af5,#081725f7);
+  border:2px solid #d9b773;border-radius:12px;box-shadow:0 8px 25px #0009;
+ }
+ #resortOfferImage{aspect-ratio:2.4/1;min-width:0;border-radius:7px;background-position:center;background-size:cover}
+ #resortOffer .resort-offer-copy{min-width:0;overflow-wrap:anywhere}
+ #resortOffer .eyebrow{font-size:10px;letter-spacing:.1em}
+ #resortOffer h3{font-size:clamp(15px,1.45vw,22px);line-height:1.18;margin:5px 0 8px}
+ #resortOffer .resort-offer-action{display:block;width:100%;padding:9px 8px;text-decoration:none;text-align:center;font-size:clamp(12px,1.15vw,15px);font-weight:750;line-height:1.25;border-radius:7px}
+ #resortOffer .resort-offer-action:disabled{opacity:.65;cursor:default}
+ #resortOffer p{margin-top:6px;font-size:11px;line-height:1.25;color:var(--muted)}
+}
+@media (min-width:1100px) and (min-height:660px) and (pointer:fine) and (hover:hover){
+ #game:not([hidden]) #resortOffer:not([hidden]):has(#resortOfferImage:not([hidden])){grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr)}
+ #resortOfferImage{aspect-ratio:1.2/1;align-self:stretch}
+}
+@media (max-height:570px) and (pointer:fine) and (hover:hover){#resortOfferImage{display:none}}

@@ -1,5 +1,5 @@
 import {controllerInput} from './gamepad.js';
-import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,checkpointSlot,retryLevel,retrySupplies,attemptLabel} from './engine.js';
+import {TIME_BONUS_POINTS, TIME_BONUS_SECONDS, Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,checkpointSlot,retryLevel,retrySupplies,attemptLabel} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,cocoBomb,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -101,16 +101,11 @@ for(let y=0;y<26;y++){
 }
 palm(logo,8,31,.88);logo.fillStyle='#65bca9';logo.fillRect(1,31,33,2);
 
-// Use the visual viewport, not the scrollable document, for the cabinet.
-// Installed PWAs request portrait. A rotated browser gets the same portrait
-// view turned with the physical phone, without a second game layout.
+// Fit the cabinet to the visible screen, including browser chrome and cutouts.
 const root=document.documentElement,shell=document.querySelector('.shell'),cabinet=document.querySelector('.cabinet');
-const touchPhone=matchMedia('(pointer: coarse)');
-let portraitTurn=0,fitPending=false;
-function localVector(dx,dy){
-  return portraitTurn===90?[dy,-dx]:portraitTurn===-90?[-dy,dx]:[dx,dy];
-}
-function portraitDirection(dx,dy){return padDirection(...localVector(dx,dy));}
+const touchInput=matchMedia('(any-pointer: coarse)');
+const desktopCabinet=matchMedia('(min-width:721px) and (pointer:fine) and (hover:hover)');
+let touchLandscape=false,fitPending=false;
 function fitDimensions(width,height,hasPad){
   const w=Math.max(0,width),h=Math.max(0,height);
   // Keep room for the 42px power-up column on either side of the centered pad.
@@ -128,6 +123,21 @@ function fitCabinet(){
     if(getComputedStyle(node).display==='none')return 0;
     const c=getComputedStyle(node);return node.offsetHeight+px(c.marginTop)+px(c.marginBottom);
   };
+  // The desktop grid shares one row between the deck and power tools.
+  // Measure the available layout, not the already-fitted cabinet, to avoid
+  // feeding its previous fitted width back into the next resize.
+  if(root.classList.contains('wide-cabinet')){
+    const layout=cabinet.parentElement;
+    const sideWidth=px(css.getPropertyValue('--cabinet-side-width'));
+    const controlsHeight=sideWidth?0:Math.max(outerHeight(cabinet.querySelector('.deck')),outerHeight($('controlDeck')));
+    const fixed=outerHeight(cabinet.querySelector('.hud'))+controlsHeight+
+      outerHeight($('saveNotice'))+outerHeight($('fruitNotice'));
+    const width=layout.clientWidth-px(css.paddingLeft)-px(css.paddingRight)-px(css.borderLeftWidth)-px(css.borderRightWidth)-sideWidth;
+    const height=layout.clientHeight-px(css.paddingTop)-px(css.paddingBottom)-px(css.borderTopWidth)-px(css.borderBottomWidth)-fixed-2;
+    const board=Math.max(0,Math.floor(Math.min(width,height)));
+    const next=board+'px';if(cabinet.style.getPropertyValue('--game-board')!==next)cabinet.style.setProperty('--game-board',next);
+    return;
+  }
   const padDeck=$('padDeck'),padStyle=getComputedStyle(padDeck),hasPad=padStyle.display!=='none';
   const fixed=[cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice'),hasPad?null:$('powerTools')].filter(Boolean).reduce((sum,node)=>sum+outerHeight(node),0);
   const padChrome=hasPad?px(padStyle.paddingTop)+px(padStyle.paddingBottom)+px(padStyle.borderTopWidth)+px(padStyle.borderBottomWidth)+px(padStyle.marginTop)+px(padStyle.marginBottom):0;
@@ -141,12 +151,19 @@ function fitCabinet(){
 function scheduleFit(){if(!fitPending){fitPending=true;requestAnimationFrame(fitCabinet);}}
 function syncViewport(){
   const v=window.visualViewport,w=v?.width||window.innerWidth,h=v?.height||window.innerHeight;
-  const angle=screen.orientation?.angle??window.orientation??90;
-  const turned=touchPhone.matches&&w>h&&Math.min(w,h)<=600;
-  const nextTurn=turned?(angle===270||angle===-90?90:-90):0;
-  if(nextTurn!==portraitTurn){portraitTurn=nextTurn;contact=null;resetPad();}
-  root.classList.toggle('portrait-turned',turned);
-  for(const [key,value] of Object.entries({'--portrait-w':(turned?h:w)+'px','--portrait-h':(turned?w:h)+'px','--view-center-x':((v?.offsetLeft||0)+w/2)+'px','--view-center-y':((v?.offsetTop||0)+h/2)+'px','--portrait-turn':portraitTurn+'deg'}))root.style.setProperty(key,value);
+  const landscape=touchInput.matches&&w>h;
+  if(landscape!==touchLandscape){
+    touchLandscape=landscape;
+    contact=null;
+    resetPad();
+  }
+  root.classList.toggle('touch-landscape',landscape);
+  root.classList.toggle('short-landscape',landscape&&h<=460);
+  root.classList.toggle('wide-cabinet',landscape||desktopCabinet.matches);
+  root.style.setProperty('--viewport-width',w+'px');
+  root.style.setProperty('--viewport-height',h+'px');
+  root.style.setProperty('--view-center-x',((v?.offsetLeft||0)+w/2)+'px');
+  root.style.setProperty('--view-center-y',((v?.offsetTop||0)+h/2)+'px');
   scheduleFit();
 }
 function lockGameViewport(active){
@@ -174,7 +191,7 @@ function update() {
   setText($('best'),pad(best,6));setText($('level'),pad(menuLevel,2));setText($('lives'),String(menuSave?.lives??(game.phase==='title'?3:game.lives)));
   setText($('islandName'),game.phase==='title'&&menuSave?'SAVED LEVEL '+pad(menuLevel,2):game.destination.toUpperCase()+(game.phase==='title'?'':' · LEVEL '+pad(game.level,2)));
   setText($('titleIslandName'),game.destination.toUpperCase());
-  canvas.setAttribute('aria-label',game.destination+' maze. Steer with a controller, keyboard, swipe or the arcade touch pad.');
+  canvas.setAttribute('aria-label',game.destination+' maze. '+(touchLandscape?'Swipe to steer.':'Steer with a controller, keyboard, swipe or the arcade touch pad.'));
   const phase=game.phase, title=phase==='title',over=phase==='over',paused=phase==='paused';
   document.documentElement.classList.toggle('playing',phase==='play'||phase==='ready');
   lockGameViewport(!title&&!over);
@@ -206,13 +223,18 @@ function update() {
   if(!['play','ready'].includes(phase))resetPad();
   const banner={ready:'Ready!',paused:'Game paused',clear:achievementFor(game.level)&&[25,50,100,200,300,400,500,1000].includes(game.level)?'Milestone unlocked!':'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
   $('banner').hidden=!banner;
-  if(banner)setText($('banner'),banner);
+  if(banner){
+    const bonus=phase==='clear'?game.stageTimeBonus:0;
+    setText($('banner'),bonus?`${banner} +${bonus} time bonus`:banner);
+  }
   $('action').hidden=!title&&!over&&!paused;
   setText($('action').querySelector('b'),paused?'Resume':attemptLabel(mode,activeSlot.slot,over));
   $('restart').hidden=!paused||stale;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
-  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:'Get ready',clear:'Next: new island',death:'Caught by a boss'};
-  setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
+  const messages={title:`+${TIME_BONUS_POINTS} for a ${TIME_BONUS_SECONDS}s clear`,over:'Final score '+game.score,paused:'On a break',ready:'Get ready',clear:'Next: new island',death:'Caught by a boss'};
+  const status=messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left');
+  const bonusClock=phase==='play'&&game.bonusSecondsLeft?` · Bonus ${timeLabel(game.bonusSecondsLeft)}`:'';
+  setText($('status'),status+bonusClock);
   const notice=$('fruitNotice');notice.hidden=!game.fruit||title||over;
   if(game.fruit)setText(notice,game.fruit.name+' +'+game.fruit.points+' · below the boss house · '+Math.ceil(game.fruit.ticks/HZ)+'s');
 }
@@ -324,14 +346,14 @@ let padContact=null,highlightTimer=null;
 function resetPad(){padContact=null;clearTimeout(highlightTimer);delete controlPad.dataset.active;}
 function padDirection(dx,dy){return Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');}
 function sendPad(dir){
-  if(!['play','ready'].includes(game.phase))return;
+  if(touchLandscape||!['play','ready'].includes(game.phase))return;
   game.input(dir);controlPad.dataset.active=dir;
   clearTimeout(highlightTimer);highlightTimer=setTimeout(()=>delete controlPad.dataset.active,160);
 }
 controlPad.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||padContact||!['play','ready'].includes(game.phase))return;
+  if(touchLandscape||!e.isPrimary||e.button!==0||padContact||!['play','ready'].includes(game.phase))return;
   e.preventDefault();const r=controlPad.getBoundingClientRect();
-  const dir=e.target.closest('[data-direction]')?.dataset.direction||portraitDirection(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+  const dir=e.target.closest('[data-direction]')?.dataset.direction||padDirection(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
   padContact={id:e.pointerId,x:e.clientX,y:e.clientY,dir,swiped:false};controlPad.setPointerCapture(e.pointerId);
   // Immediate tap response; a subsequent swipe supersedes the queued direction.
   sendPad(dir);
@@ -340,27 +362,36 @@ function padSwipe(e){
   if(!padContact||e.pointerId!==padContact.id)return;
   const dx=e.clientX-padContact.x,dy=e.clientY-padContact.y;
   if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;
-  padContact.swiped=true;padContact.x=e.clientX;padContact.y=e.clientY;sendPad(portraitDirection(dx,dy));
+  padContact.swiped=true;padContact.x=e.clientX;padContact.y=e.clientY;sendPad(padDirection(dx,dy));
 }
 controlPad.addEventListener('pointermove',padSwipe);
 controlPad.addEventListener('pointerup',e=>{if(padContact?.id===e.pointerId){padSwipe(e);padContact=null;}});
 for(const type of ['pointercancel','lostpointercapture'])controlPad.addEventListener(type,e=>{if(padContact?.id===e.pointerId)padContact=null;});
 controlPad.addEventListener('click',e=>{if(e.detail===0){const dir=e.target.closest('[data-direction]')?.dataset.direction;if(dir)sendPad(dir);}});
-const surface=$('surface');
-surface.addEventListener('pointerdown',e=>{
+const surface=$('surface'), swipeArea=cabinet.parentElement;
+swipeArea.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||!['play','ready'].includes(game.phase))return;
-  contact={id:e.pointerId,x:e.clientX,y:e.clientY};surface.setPointerCapture(e.pointerId);
+  if(e.target.closest('button,a,input,select,textarea'))return;
+  if(touchLandscape ? e.pointerType!=='touch' : !surface.contains(e.target))return;
+  contact={id:e.pointerId,x:e.clientX,y:e.clientY};
+  swipeArea.setPointerCapture(e.pointerId);
 });
 function swipe(e) {
   if(!contact||e.pointerId!==contact.id)return;
   const dx=e.clientX-contact.x,dy=e.clientY-contact.y;
   if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;
-  game.input(portraitDirection(dx,dy));
+  if(['play','ready'].includes(game.phase))game.input(padDirection(dx,dy));
   contact=null;
 }
-surface.addEventListener('pointermove',swipe);
-surface.addEventListener('pointerup',e=>{swipe(e);contact=null;});
-surface.addEventListener('lostpointercapture',()=>{contact=null;});
+swipeArea.addEventListener('pointermove',swipe);
+swipeArea.addEventListener('pointerup',e=>{
+  if(contact?.id!==e.pointerId)return;
+  swipe(e);
+  contact=null;
+});
+for(const type of ['pointercancel','lostpointercapture']){
+  swipeArea.addEventListener(type,e=>{if(contact?.id===e.pointerId)contact=null;});
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.addEventListener('pagehide',pause);
 
@@ -411,7 +442,8 @@ window.addEventListener('resize',syncViewport);
 window.visualViewport?.addEventListener('resize',syncViewport);
 window.visualViewport?.addEventListener('scroll',syncViewport);
 screen.orientation?.addEventListener?.('change',syncViewport);
-touchPhone.addEventListener('change',syncViewport);
+touchInput.addEventListener('change',syncViewport);
+desktopCabinet.addEventListener('change',syncViewport);
 if(typeof ResizeObserver!=='undefined'){
   const fitObserver=new ResizeObserver(scheduleFit);
   for(const node of [cabinet,cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice'),$('powerTools')].filter(Boolean))fitObserver.observe(node);
