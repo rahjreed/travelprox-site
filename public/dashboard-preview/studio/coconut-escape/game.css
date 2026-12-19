@@ -269,12 +269,18 @@ html.in-game.short-landscape .control-deck{align-self:end;justify-content:center
 html.in-game.short-landscape .control-deck .power-tools{display:grid;grid-template-columns:repeat(2,36px)}
 html.touch-landscape .swipe-portrait,html:not(.touch-landscape) .swipe-landscape{display:none}
 
-/* TPX Resort Edition: the live game stays independent of the cinematic plate.
-   A touch-only/portrait device never requests this desktop background. */
+/* Share the Resort Edition artwork without shrinking the touch cabinet. */
+:root{--resort-art:url('/signature/assets/resort-desktop.webp')}
+html.touch-landscape{background:#0a2633}
+html.touch-landscape body{background:none}
+html.touch-landscape::before{
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:var(--resort-art) center/cover no-repeat;
+}
 @media (min-width:721px) and (pointer:fine) and (hover:hover){
-  html.in-game.wide-cabinet body,
-  html.signature-resort body{
-    background:#0a2633 url('/signature/assets/resort-desktop.webp') center center/cover no-repeat fixed;
+  html.in-game.wide-cabinet:not(.touch-landscape) body,
+  html.signature-resort:not(.touch-landscape) body{
+    background:#0a2633 var(--resort-art) center/cover no-repeat fixed;
   }
   html.in-game.wide-cabinet .shell,
   html.signature-resort .shell{
