@@ -8,7 +8,14 @@ Game.prototype.restoreState=function(...args){const result=original.restoreState
 Game.prototype.input=function(direction){if(tracking&&['play','ready'].includes(this.phase)&&this.player.want!==direction&&inputs.length<6000)inputs.push({tick:ticks,direction});return original.input.call(this,direction);};
 Game.prototype.usePower=function(kind){const used=original.usePower.call(this,kind);if(used&&tracking){if(starterInventory&&inputs.length<6000)inputs.push({tick:ticks,direction:kind});else{tracking=false;send({type:'local-perks'});}}return used;};
 Game.prototype.step=function(){const count=tracking&&!['title','paused','over'].includes(this.phase);const result=original.step.call(this);if(count)ticks++;if(playing&&this.phase==='over'&&!finished){finished=true;playing=false;const eligible=tracking;tracking=false;send({type:'finish',eligible,mode:this.mode,ticks,inputs,score:this.score,level:this.level});}return result;};
+document.documentElement.classList.add('signature-resort');
 await import('./game.js');armed=true;
+// Only the same-origin, owning campaign frame can request a pause. Use the
+// original game's pause action, which saves the active attempt; never restart.
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==parent||event.data?.channel!=='tpx-coconut-host'||event.data.type!=='pause-for-offer')return;
+ if(document.documentElement.classList.contains('playing'))document.getElementById('pause')?.click();
+});
 const chosen=new URLSearchParams(location.search).get('traveler');
 if(chosen==='kai'||chosen==='maya')document.querySelector('[data-style="'+(chosen==='maya'?'woman':'man')+'"]').click();
 

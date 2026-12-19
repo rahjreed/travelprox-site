@@ -3,7 +3,7 @@ import {Game} from '/signature/runtime/engine.js';
 import {createRenderer} from '/signature/runtime/render.js';
 const $=id=>document.getElementById(id),match=location.pathname.match(/^\/arcade\/([a-f0-9]{32})(?:\/(coconut-escape))?\/?$/),key=match?.[1],hub=!match?.[2];
 document.querySelector('link[rel=manifest]').href='/arcade/'+key+(hub?'/':'/coconut-escape/')+'manifest.webmanifest';
-let current='home',campaign,frame,selected=null,run=null,pendingStart=null,lastResult=null,period='week',metric='score',installEvent=null,toastTimer;
+let current='home',campaign,frame,selected=null,run=null,pendingStart=null,lastResult=null,period='week',metric='score',installEvent=null,toastTimer,resortOfferLive=false;
 const requestId=()=>crypto.randomUUID();
 async function api(data){const r=await fetch('/api/public?resource=arcade'+(!data?'&campaign='+key+'&period='+period:''),{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify({campaign:key,requestId:requestId(),...data})}:{})});const result=await r.json();if(!r.ok)throw Error(result.error||'Arcade unavailable');return result;}
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5500);}
@@ -14,8 +14,31 @@ function render(){const d=campaign.data;document.querySelectorAll('[data-brand]'
  document.querySelectorAll('.public-offer-link,.offer-media').forEach(n=>n.remove());
  for(const body of document.querySelectorAll('.offer-body')){if(d.video){const v=document.createElement('iframe');v.className='offer-media';v.title='Featured travel video';v.src=d.video;v.referrerPolicy='no-referrer';v.allowFullscreen=true;body.prepend(v);}const target=d.quizId?'/q/?id='+encodeURIComponent(d.quizId):d.offerUrl;if(target){const a=document.createElement('a');a.className='public-offer-link';a.href=target;a.textContent=d.quizId?'Take your host’s travel quiz ↗':'View host’s featured offer ↗';if(d.offerUrl&&!d.quizId){a.target='_blank';a.rel='noopener noreferrer';}a.onclick=()=>api({operation:'offer'}).catch(()=>{});body.append(a);}}
  $('nicknameForm').querySelector('button').disabled=!lastResult?.verified||lastResult?.submitted;
+ syncResortOffer();
 }
-async function refresh(){campaign=await api();render();}
+// The always-visible desktop card is sourced only from this host's current
+// published campaign. No offers/contacts are persisted in the offline cache.
+function syncResortOffer(){
+ const d=campaign?.data,online=!!(navigator.onLine&&resortOfferLive&&d);
+ const image=$('resortOfferImage'),link=$('resortOfferLink'),inquiry=$('resortOfferInquiry');
+ $('resortOfferTitle').textContent=online?d.offer:'Connect to view travel offers';
+ image.hidden=!online||!d.image||!matchMedia('(min-width:721px) and (pointer:fine) and (hover:hover)').matches;
+ image.style.backgroundImage=image.hidden?'':'url('+JSON.stringify(d.image)+')';
+ const target=online?(d.quizId?'/q/?id='+encodeURIComponent(d.quizId):d.offerUrl):'';
+ link.hidden=!target;
+ if(target){link.href=target;link.textContent=d.cta;}else{link.removeAttribute('href');link.textContent='';}
+ inquiry.hidden=!!target;inquiry.disabled=!online;inquiry.textContent=online?d.cta:'Internet required';
+}
+function pauseForResortOffer(){
+ if(!navigator.onLine||!resortOfferLive){toast('Connect to view your host’s current offer.');return false;}
+ frame?.contentWindow?.postMessage({channel:'tpx-coconut-host',type:'pause-for-offer'},location.origin);
+ api({operation:'offer'}).catch(()=>{});
+ return true;
+}
+$('resortOfferLink').addEventListener('click',event=>{if(!pauseForResortOffer())event.preventDefault();});
+$('resortOfferInquiry').addEventListener('click',()=>{if(pauseForResortOffer())$('leadDialog').showModal();});
+matchMedia('(min-width:721px) and (pointer:fine) and (hover:hover)').addEventListener('change',syncResortOffer);
+async function refresh(){campaign=await api();resortOfferLive=true;render();}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{selected=b.dataset.pick;go('game');});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('[data-lead]').forEach(b=>b.onclick=()=>{if(!navigator.onLine)return toast('Connect to the internet to contact your host.');api({operation:'offer'}).catch(()=>{});$('leadDialog').showModal();});
@@ -78,7 +101,7 @@ window.addEventListener('appinstalled',()=>{
   if($('installDialog').open)$('installDialog').close();
   rememberInstall(true);
 });
-window.addEventListener('online',()=>{$('connectionStatus').textContent='Online';refresh().catch(()=>toast('Your host’s campaign is unavailable.'));});window.addEventListener('offline',()=>{$('connectionStatus').textContent='Offline · local play only';});
+window.addEventListener('online',()=>{$('connectionStatus').textContent='Online';refresh().catch(()=>toast('Your host’s campaign is unavailable.'));});window.addEventListener('offline',()=>{resortOfferLive=false;syncResortOffer();$('connectionStatus').textContent='Offline · local play only';});
 try{if(!key)throw Error('Open a published subscriber arcade link.');await refresh();localStorage.setItem('tpx-arcade-offline-'+key,JSON.stringify({brand:campaign.data.brand,leaderboard:false,sharing:true}));}
 catch(error){let cached;try{cached=JSON.parse(localStorage.getItem('tpx-arcade-offline-'+key));}catch{}if(navigator.onLine||!cached){$('loading').textContent='Arcade unavailable: '+error.message;throw error;}campaign={data:{...cached,offer:'Connect for current travel offers',cta:'Internet required',description:'Current offers and inquiries require an internet connection.'},leaderboard:[]};render();$('connectionStatus').textContent='Offline · local unverified play only';}
 $('campaignApp').hidden=false;$('loading').hidden=true;go(hub?'hub':'home');syncInstallButton();const preview=new Game();createRenderer($('heroBoard'))(preview,'man',0);

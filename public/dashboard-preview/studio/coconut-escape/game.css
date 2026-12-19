@@ -254,3 +254,39 @@ html.in-game body{touch-action:none}
     html.in-game:not(.portrait-turned) .deck .readout{width:100%}
   }
 }
+
+/* TPX Resort Edition: the live game stays independent of the cinematic plate.
+   A touch-only/portrait device never requests this desktop background. */
+@media (min-width:721px) and (pointer:fine) and (hover:hover){
+  html.in-game:not(.portrait-turned) body,
+  html.signature-resort:not(.portrait-turned) body{
+    background:#0a2633 url('/signature/assets/resort-desktop.webp') center center/cover no-repeat fixed;
+  }
+  html.in-game:not(.portrait-turned) .shell,
+  html.signature-resort:not(.portrait-turned) .shell{
+    --resort-side:clamp(156px,25vw,420px);
+    width:min(calc(100vw - 2 * var(--resort-side)),calc(var(--portrait-h,100dvh) + 80px),1200px);
+    max-width:none;
+  }
+  html.in-game:not(.portrait-turned) .topbar,
+  html.signature-resort:not(.portrait-turned) .topbar{
+    position:relative;isolation:isolate;border:0;
+  }
+  html.in-game:not(.portrait-turned) .topbar::before,
+  html.signature-resort:not(.portrait-turned) .topbar::before{
+    content:'';position:absolute;z-index:-1;inset:0 calc((100% - 100vw)/2);
+    background:#081725ed;border-bottom:1px solid #d9b77399;pointer-events:none;
+  }
+  html.in-game:not(.portrait-turned) .mast,
+  html.signature-resort:not(.portrait-turned) .mast{
+    align-self:center;padding:4px 10px;background:#081725ed;
+    border:1px solid #d9b77388;border-radius:6px;max-width:100%;
+  }
+  html.signature-resort:not(.in-game):not(.portrait-turned) .shell{
+    margin-inline:auto;padding:0 8px 18px;
+  }
+  html.signature-resort:not(.in-game):not(.portrait-turned) .layout{
+    grid-template-columns:minmax(0,1fr);
+  }
+  html.signature-resort:not(.in-game):not(.portrait-turned) .logo{font-size:clamp(26px,4vw,58px)}
+}
