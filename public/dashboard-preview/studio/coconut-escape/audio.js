@@ -1,4 +1,4 @@
-// Each cue uses one voice: a generated sample or oscillator notes [start Hz, end Hz, seconds].
+// Each cue uses one synthesizer voice. Notes are [start Hz, end Hz, seconds].
 const CUES = {
   cocoBomb:{priority:3,wave:'triangle',volume:.14,notes:[[155,47,.22],[47,31,.20]]},
   perkPickup:{priority:2,wave:'triangle',volume:.1,notes:[[520,730,.055],[880,1200,.07]]},
@@ -6,35 +6,13 @@ const CUES = {
   fireball:{priority:2,wave:'sine',volume:.10,notes:[[510,210,.10],[185,72,.18]]},
   trapCatch:{priority:2,wave:'triangle',volume:.12,notes:[[410,105,.13],[105,47,.16]]},
   freeze:{priority:2,wave:'triangle',volume:.1,notes:[[960,760,.06],[760,540,.1],[540,1080,.08]]},
-  nut: {priority:0, sample:'coconut', volume:.15},
+  nut: {priority:0, wave:'triangle', volume:.11, notes:[[580,390,.025],[810,530,.040]]},
   drink: {priority:1, wave:'square', volume:.060, notes:[[304,440,.065],[525,670,.065],[920,1310,.12]]},
   fruit: {priority:2, wave:'triangle', volume:.12, notes:[[440,660,.055],[660,880,.055],[880,1320,.14]]},
   capture: {priority:2, wave:'square', volume:.075, notes:[[730,400,.055],[670,960,.055],[1210,910,.095]]},
   death: {priority:3, wave:'sawtooth', volume:.060, notes:[[390,235,.10],[210,134,.095],[127,52,.19]]},
   clear: {priority:3, wave:'triangle', volume:.13, notes:[[370,370,.080],[554,554,.080],[740,740,.080],[988,1047,.19]]},
 };
-
-// Original coconut-shell percussion: a dry impact excites three damped,
-// inharmonic resonances. Synthesized once; no external sound assets required.
-function makeCoconutClack(ctx){
-  const rate=22050, duration=.064, tau=2*Math.PI;
-  const buffer=ctx.createBuffer(1,Math.round(rate*duration),rate);
-  const samples=buffer.getChannelData(0);
-  let seed=19387, previousNoise=0;
-  for(let i=0;i<samples.length;i++){
-    const t=i/rate;
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    const noise=seed/2147483648-1;
-    const impact=(noise-previousNoise*.65)*.18*Math.exp(-t*330);
-    previousNoise=noise;
-    const shell=.55*Math.sin(tau*478*t)*Math.exp(-t*86)
-      +.25*Math.sin(tau*913*t)*Math.exp(-t*127)
-      +.14*Math.sin(tau*1541*t)*Math.exp(-t*205);
-    const edge=Math.min(1,t/.0012,(samples.length-1-i)/(rate*.008));
-    samples[i]=(impact+shell)*edge;
-  }
-  return buffer;
-}
 
 // Original title cue: eight bars of offbeat keys, syncopated bass and a plucked hook.
 const TITLE_BPM=122;
@@ -132,7 +110,7 @@ export class ArcadeAudio {
   stopCue() {
     if(!this.cue) return;
     this.cue.gain.disconnect();
-    this.cue.source.stop();
+    this.cue.osc.stop();
     this.cue=null;
   }
 
@@ -143,37 +121,28 @@ export class ArcadeAudio {
     if(this.cue && now<this.cue.end && cue.priority<this.cue.priority) return;
     this.stopCue();
 
-    const gain=this.ctx.createGain();
-    let source,at=now;
-    if(cue.sample==='coconut'){
-      this.coconutBuffer??=makeCoconutClack(this.ctx);
-      source=this.ctx.createBufferSource();
-      source.buffer=this.coconutBuffer;
-      gain.gain.value=cue.volume;
-      at+=source.buffer.duration;
-    }else{
-      source=this.ctx.createOscillator();
-      source.type=cue.wave;
-      for(const [from,to,length] of cue.notes) {
-        source.frequency.setValueAtTime(from,at);
-        source.frequency.exponentialRampToValueAtTime(to,at+length);
-        gain.gain.setValueAtTime(.0001,at);
-        gain.gain.exponentialRampToValueAtTime(cue.volume,at+.004);
-        gain.gain.exponentialRampToValueAtTime(.0001,at+length);
-        at+=length+.008;
-      }
-    }
-    source.connect(gain);
+    const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
+    osc.type=cue.wave;
+    osc.connect(gain);
     gain.connect(this.ctx.destination);
-    const voice={source,gain,end:at,priority:cue.priority};
+    let at=now;
+    for(const [from,to,length] of cue.notes) {
+      osc.frequency.setValueAtTime(from,at);
+      osc.frequency.exponentialRampToValueAtTime(to,at+length);
+      gain.gain.setValueAtTime(.0001,at);
+      gain.gain.exponentialRampToValueAtTime(cue.volume,at+.004);
+      gain.gain.exponentialRampToValueAtTime(.0001,at+length);
+      at+=length+.008;
+    }
+    const voice={osc,gain,end:at,priority:cue.priority};
     this.cue=voice;
-    source.onended=()=>{
-      source.disconnect();
+    osc.onended=()=>{
+      osc.disconnect();
       gain.disconnect();
       if(this.cue===voice) this.cue=null;
     };
-    source.start(now);
-    source.stop(at);
+    osc.start(now);
+    osc.stop(at);
   }
 
   stopSiren() {
