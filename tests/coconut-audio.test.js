@@ -59,7 +59,7 @@ test('power drink uses a bounded original fizzy pop and chime, preserving cue pr
   assert.equal(audio.cue.source.buffer,buffer);
 });
 
-test('the island jingle plays once for the exact drink duration, without restarting at warning',()=>{
+test('the accelerating percussion cue plays once for the exact drink duration, without restarting at warning',()=>{
   const audio=setup();
   audio.sync(game);
   const normal=audio.powerLoop;
@@ -77,7 +77,7 @@ test('the island jingle plays once for the exact drink duration, without restart
   assert.equal(audio.powerLoop.source.offset,0);
 });
 
-test('the jingle resumes from the exact remaining power time after capture freeze or pause',()=>{
+test('the percussion cue resumes from the exact remaining power time after capture freeze or pause',()=>{
   const audio=setup();
   const partial={...game,power:POWER_TICKS-2*HZ};
   audio.sync(partial);
