@@ -1,4 +1,4 @@
-// Each cue uses one synthesizer voice. Notes are [start Hz, end Hz, seconds].
+// Each cue uses one voice: generated audio or oscillator notes [start Hz, end Hz, seconds].
 const CUES = {
   cocoBomb:{priority:3,wave:'triangle',volume:.14,notes:[[155,47,.22],[47,31,.20]]},
   perkPickup:{priority:2,wave:'triangle',volume:.1,notes:[[520,730,.055],[880,1200,.07]]},
@@ -7,12 +7,59 @@ const CUES = {
   trapCatch:{priority:2,wave:'triangle',volume:.12,notes:[[410,105,.13],[105,47,.16]]},
   freeze:{priority:2,wave:'triangle',volume:.1,notes:[[960,760,.06],[760,540,.1],[540,1080,.08]]},
   nut: {priority:0, wave:'triangle', volume:.11, notes:[[580,390,.025],[810,530,.040]]},
-  drink: {priority:1, wave:'square', volume:.060, notes:[[304,440,.065],[525,670,.065],[920,1310,.12]]},
+  drink: {priority:1, sample:'drink', volume:.13},
   fruit: {priority:2, wave:'triangle', volume:.12, notes:[[440,660,.055],[660,880,.055],[880,1320,.14]]},
   capture: {priority:2, wave:'square', volume:.075, notes:[[730,400,.055],[670,960,.055],[1210,910,.095]]},
   death: {priority:3, wave:'sawtooth', volume:.060, notes:[[390,235,.10],[210,134,.095],[127,52,.19]]},
   clear: {priority:3, wave:'triangle', volume:.13, notes:[[370,370,.080],[554,554,.080],[740,740,.080],[988,1047,.19]]},
 };
+
+// Original steel-pan-style percussion. Damped resonant modes ring after a
+// quick attack, rather than a continuous frequency sweep.
+const POWER_RATE=22050, TAU=2*Math.PI;
+function mixPan(samples,at,midi,amp,length=.17){
+  const start=Math.round(at*POWER_RATE), count=Math.min(Math.round(length*POWER_RATE),samples.length-start);
+  const hz=440*2**((midi-69)/12);
+  for(let i=0;i<count;i++){
+    const t=i/POWER_RATE,p=TAU*hz*t;
+    const edge=Math.min(1,t/.003,(count-1-i)/(POWER_RATE*.012));
+    const tone=.56*Math.sin(p)*Math.exp(-t*17)
+      +.24*Math.sin(p*2.01)*Math.exp(-t*29)
+      +.13*Math.sin(p*2.99)*Math.exp(-t*45)
+      +.07*Math.sin(p*4.16)*Math.exp(-t*65);
+    samples[start+i]+=amp*edge*tone;
+  }
+}
+
+function makeDrinkCue(ctx){
+  const buffer=ctx.createBuffer(1,Math.round(POWER_RATE*.34),POWER_RATE);
+  const samples=buffer.getChannelData(0);
+  let seed=76281,previous=0;
+  for(let i=0;i<Math.round(.11*POWER_RATE);i++){
+    const t=i/POWER_RATE;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const noise=seed/2147483648-1;
+    const fizz=(noise-previous*.75)*.27*Math.exp(-t*35);
+    previous=noise;
+    const pop=.42*Math.sin(TAU*(220*t+2*(1-Math.exp(-t*65))))*Math.exp(-t*75);
+    samples[i]=(pop+fizz)*Math.min(1,t/.0015,(.11-t)/.01);
+  }
+  mixPan(samples,.035,72,.65);
+  mixPan(samples,.105,76,.66);
+  mixPan(samples,.175,81,.72,.16);
+  return buffer;
+}
+
+function makePowerLoop(ctx,warning){
+  // The warning is a separately rendered faster rhythm, retaining the pitch.
+  const beat=60/(warning?240:160);
+  const buffer=ctx.createBuffer(1,Math.round(POWER_RATE*beat*4),POWER_RATE);
+  const samples=buffer.getChannelData(0);
+  for(const [offset,note,accent] of [[0,69,.9],[.75,76,.58],[1.5,72,.75],[2.5,74,.8],[3.25,76,.58]]){
+    mixPan(samples,offset*beat,note,accent,Math.min(.17,beat*.65));
+  }
+  return buffer;
+}
 
 // Original title cue: eight bars of offbeat keys, syncopated bass and a plucked hook.
 const TITLE_BPM=122;
@@ -68,7 +115,7 @@ function makeTitleLoop(ctx){
 export class ArcadeAudio {
   sound=true;
   cue=null;
-  siren=null;
+  powerLoop=null;
   titleSource=null;
 
   syncTitle(isVisibleTitle){
@@ -110,7 +157,7 @@ export class ArcadeAudio {
   stopCue() {
     if(!this.cue) return;
     this.cue.gain.disconnect();
-    this.cue.osc.stop();
+    this.cue.source.stop();
     this.cue=null;
   }
 
@@ -121,74 +168,71 @@ export class ArcadeAudio {
     if(this.cue && now<this.cue.end && cue.priority<this.cue.priority) return;
     this.stopCue();
 
-    const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
-    osc.type=cue.wave;
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    let at=now;
-    for(const [from,to,length] of cue.notes) {
-      osc.frequency.setValueAtTime(from,at);
-      osc.frequency.exponentialRampToValueAtTime(to,at+length);
-      gain.gain.setValueAtTime(.0001,at);
-      gain.gain.exponentialRampToValueAtTime(cue.volume,at+.004);
-      gain.gain.exponentialRampToValueAtTime(.0001,at+length);
-      at+=length+.008;
+    const gain=this.ctx.createGain();
+    let source,at=now;
+    if(cue.sample==='drink'){
+      this.drinkBuffer??=makeDrinkCue(this.ctx);
+      source=this.ctx.createBufferSource();
+      source.buffer=this.drinkBuffer;
+      gain.gain.value=cue.volume;
+      at+=source.buffer.duration;
+    }else{
+      source=this.ctx.createOscillator();
+      source.type=cue.wave;
+      for(const [from,to,length] of cue.notes) {
+        source.frequency.setValueAtTime(from,at);
+        source.frequency.exponentialRampToValueAtTime(to,at+length);
+        gain.gain.setValueAtTime(.0001,at);
+        gain.gain.exponentialRampToValueAtTime(cue.volume,at+.004);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+length);
+        at+=length+.008;
+      }
     }
-    const voice={osc,gain,end:at,priority:cue.priority};
+    source.connect(gain);
+    gain.connect(this.ctx.destination);
+    const voice={source,gain,end:at,priority:cue.priority};
     this.cue=voice;
-    osc.onended=()=>{
-      osc.disconnect();
+    source.onended=()=>{
+      source.disconnect();
       gain.disconnect();
       if(this.cue===voice) this.cue=null;
     };
-    osc.start(now);
-    osc.stop(at);
+    source.start(now);
+    source.stop(at);
   }
 
-  stopSiren() {
-    if(!this.siren) return;
-    const {carrier,pulse,depth,gain}=this.siren;
+  stopPowerLoop() {
+    if(!this.powerLoop) return;
+    const {source,gain}=this.powerLoop;
+    this.powerLoop=null;
     gain.disconnect();
-    pulse.stop();
-    carrier.stop();
-    pulse.disconnect();
-    depth.disconnect();
-    carrier.disconnect();
-    this.siren=null;
+    source.stop();
+    source.disconnect();
   }
 
   stop() {
     this.stopTitle();
     this.stopCue();
-    this.stopSiren();
+    this.stopPowerLoop();
   }
 
   sync(game) {
     if(!this.sound || this.ctx?.state!=='running' || game.phase!=='play' || !game.power) {
-      this.stopSiren();
+      this.stopPowerLoop();
       return;
     }
-    const {currentTime:now}=this.ctx;
-    if(!this.siren) {
-      const carrier=this.ctx.createOscillator(), pulse=this.ctx.createOscillator();
-      const depth=this.ctx.createGain(), gain=this.ctx.createGain();
-      carrier.type='triangle';
-      pulse.type='triangle';
-      carrier.frequency.value=315;
-      depth.gain.value=88;
-      gain.gain.value=.032;
-      pulse.connect(depth);
-      depth.connect(carrier.frequency);
-      carrier.connect(gain);
-      gain.connect(this.ctx.destination);
-      carrier.start(now);
-      pulse.start(now);
-      this.siren={carrier,pulse,depth,gain,warning:null};
-    }
-    if(this.siren.warning!==game.powerExpiring) {
-      this.siren.warning=game.powerExpiring;
-      this.siren.pulse.frequency.setValueAtTime(game.powerExpiring?8:3,now);
-    }
+    const warning=!!game.powerExpiring;
+    if(this.powerLoop?.warning===warning)return;
+    this.stopPowerLoop();
+    this.powerBuffers??=[makePowerLoop(this.ctx,false),makePowerLoop(this.ctx,true)];
+    const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
+    source.buffer=this.powerBuffers[warning?1:0];
+    source.loop=true;
+    gain.gain.value=.085;
+    source.connect(gain);
+    gain.connect(this.ctx.destination);
+    source.start(this.ctx.currentTime);
+    this.powerLoop={source,gain,warning};
   }
 }
 
