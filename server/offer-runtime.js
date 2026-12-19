@@ -1,6 +1,6 @@
 import {HttpError} from './http.js';
 import {catalog} from './accounts.js';
-import {offerPath,membershipLabels,defaultOffers} from './offers.js';
+import {offerPath,membershipLabels,defaultOffers,currentOfferId,previousArcadeStandardOfferId} from './offers.js';
 
 export function planForPrice(config,id){return config.priceDefinitions?.[id]?.plan||Object.keys(config.prices).find(p=>config.prices[p]===id);}
 export function termsFor(config,plan,priceId=config.prices?.[plan]){
@@ -22,7 +22,9 @@ export async function loadOfferConfig(db,base,{uid,interval}={}){
  const prices={};
  for(const plan of Object.keys(catalog)){
   const cadence=currentInterval==='year'&&defaultOffers[plan+'-'+settings.cohort+'-year']?'year':'month';
-  const id=settings.selections[plan+'-'+cadence]||plan+'-'+settings.cohort+'-'+cadence,offer=settings.offers[id];
+  const selection=settings.selections[plan+'-'+cadence];
+  const id=selection&&selection!==previousArcadeStandardOfferId?selection:currentOfferId(plan,settings.cohort,cadence);
+  const offer=settings.offers[id];
   if(offer?.priceId&&offer.plan===plan&&offer.interval===cadence)prices[plan]=offer.priceId;
  }
  return {...base,prices,priceDefinitions,currentInterval,offersEnabled:true,offerRevision:settings.revision,availableIntervals:['month',...(Object.values(settings.offers).some(o=>o.priceId&&o.interval==='year')?['year']:[])]};

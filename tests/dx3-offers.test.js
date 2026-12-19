@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {defaultOffers,offerPath,validateOfferPrice} from '../server/offers.js';
+import {currentOfferId,defaultOffers,offerPath,previousArcadeStandardOfferId,validateOfferPrice,withCurrentArcadeOffer} from '../server/offers.js';
 import {loadOfferConfig,termsFor,publicOffers} from '../server/offer-runtime.js';
 import {portalFixture} from './portal-fixture.js';
 import {uid} from './billing-fixture.js';
@@ -18,4 +18,18 @@ test('annual renewal requires paid invoice and a bounded verified annual term',a
 test('native upgrade quotes use the actual founding amount and current standard target without writes',async()=>{const f=await currentFixture(),item=f.subscription.items.data[0];item.id='si_fixture';f.stripe.invoices={createPreview:async p=>({customer:'cus_fixture',livemode:false,currency:'usd',amount_due:5900,total:5900,lines:{has_more:false,data:[{amount:5900,price:p.subscription_details.items[0].price,period:{start:f.subscription.trial_end,end:item.current_period_end+2592000}}]}})};const {quote}=await previewNativeChange(f.db,uid,{action:'native-preview',kind:'change',plan:'business'},f);assert.equal(quote.current.monthlyCents,1900);assert.equal(quote.proposed.monthlyCents,5900);assert.equal(f.subscription.items.data[0].price.id,'price_economy');const saved=f.db.docs.get(f.path+'/billingQuotes/'+quote.id);assert.equal(saved.targetPrice,f.offers['business-standard-month'].priceId);});
 test('annual downgrade schedule retains paid phase and uses an annual target phase',async()=>{const calls=[],q={subscriptionId:'sub_test',customerId:'cus_test',currentPrice:'price_old_year',targetPrice:'price_new_year',targetInterval:'year',effectiveAt:2000000000};const stripe={subscriptionSchedules:{create:async()=>({id:'sub_sched_test',livemode:false,customer:q.customerId,subscription:q.subscriptionId,current_phase:{start_date:1900000000}}),update:async(id,p)=>{calls.push(p);return p;}}};await scheduleDowngrade(stripe,q,()=>({idempotencyKey:'local'}));assert.equal(calls[0].phases[0].end_date,q.effectiveAt);assert.equal(calls[0].phases[0].items[0].price,q.currentPrice);assert.deepEqual(calls[0].phases[1].duration,{interval:'year',interval_count:1});assert.equal(calls[0].proration_behavior,'none');});
 test('disabled registry recognizes existing annual subscribers while refusing new annual enrollment',async()=>{const f=await currentFixture();f.db.docs.get(offerPath).enabled=false;const c=await loadOfferConfig(f.db,f.config);assert.equal(c.priceDefinitions[f.offers['first-founding-year'].priceId].amount,59000);await assert.rejects(loadOfferConfig(f.db,f.config,{interval:'year'}),/annual-offers-not-configured/);});
-test('all 16 actual sandbox Prices satisfy the application validator; configuration evidence creates no subscription',()=>{const e=JSON.parse(readFileSync(new URL('../docs/evidence/dx3-sandbox-offers.json',import.meta.url)));assert.equal(e.livemode,false);assert.equal(e.registryActivated,false);assert.equal(e.existingSubscriptionsChanged,false);assert.equal(e.offers.length,16);for(const o of e.offers){assert.equal(o.amount,defaultOffers[o.id].amount);validateOfferPrice(o.price,o);for(const bad of [{...o.price,livemode:true},{...o.price,unit_amount:o.amount+1}])assert.throws(()=>validateOfferPrice(bad,o),/offer-price-mismatch/);}});
+test('all 16 actual sandbox Prices satisfy the application validator; configuration evidence creates no subscription',()=>{const e=JSON.parse(readFileSync(new URL('../docs/evidence/dx3-sandbox-offers.json',import.meta.url)));assert.equal(e.livemode,false);assert.equal(e.registryActivated,false);assert.equal(e.existingSubscriptionsChanged,false);assert.equal(e.offers.length,16);for(const o of e.offers){assert.equal(o.amount,o.id===previousArcadeStandardOfferId?13900:defaultOffers[o.id].amount);validateOfferPrice(o.price,o);for(const bad of [{...o.price,livemode:true},{...o.price,unit_amount:o.amount+1}])assert.throws(()=>validateOfferPrice(bad,o),/offer-price-mismatch/);}});
+
+test('Arcade uses the bound $199 standard price while recognizing the historical $139 price',async()=>{
+ const f=await currentFixture(),settings=f.db.docs.get(offerPath);
+ const id=currentOfferId('first_arcade','standard','month');
+ const legacy={...settings.offers[id],id:previousArcadeStandardOfferId,priceId:'price_arcade_139',amount:13900};
+ settings.offers[legacy.id]=legacy;
+ settings.selections['first_arcade-month']=legacy.id;
+ assert.equal(withCurrentArcadeOffer({offers:{[legacy.id]:legacy}}).offers[id].amount,19900);
+ const config=await loadOfferConfig(f.db,f.config,{interval:'month'});
+ assert.equal(termsFor(config,'first_arcade').monthlyCents,19900);
+ assert.equal(termsFor(config,'first_arcade',legacy.priceId).monthlyCents,13900);
+ delete settings.offers[id];
+ assert.equal((await publicOffers(f.db)).plans.some(p=>p.id==='first_arcade'),false);
+});
