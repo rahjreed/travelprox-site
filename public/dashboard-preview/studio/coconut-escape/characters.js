@@ -247,13 +247,50 @@ function cel(name, dir, frame, scared, flash) {
   return canvas;
 }
 
+// Small, original carved spirit masks inside individual boss-colored orbs.
+// The 13px orb core is considerably smaller than the normal 26px actor art.
+const SPIRIT_COLORS=[
+  ['#c4baff','#7967e0','#2a205e'], // Frank: violet
+  ['#ffa0ee','#ce4bbb','#511744'], // Nina: pink
+  ['#ffb28e','#ef664e','#57242c'], // Victoria: coral
+  ['#84f4ff','#339edd','#163a53'], // Grant: blue
+];
+function spiritCel(id,frame){
+  const pulse=((frame%4)+4)%4,key='spirit/'+id+'/'+pulse;
+  if(frames.has(key))return frames.get(key);
+  const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;
+  const c=canvas.getContext('2d');c.translate(10,10);
+  const {rect:r,poly:p}=painter(c);
+  const [light,ring,core]=SPIRIT_COLORS[id]??SPIRIT_COLORS[0];
+  // Concentric stepped halos create a pixel-art glow without a costly filter.
+  c.globalAlpha=[.14,.22,.28,.20][pulse];
+  p(light,-4,-9,4,-9,9,-4,9,4,4,9,-4,9,-9,4,-9,-4);
+  c.globalAlpha=[.32,.42,.47,.37][pulse];
+  p(light,-4,-7,4,-7,7,-4,7,4,4,7,-4,7,-7,4,-7,-4);
+  c.globalAlpha=1;
+  p(ring,-3,-6,3,-6,6,-3,6,3,3,6,-3,6,-6,3,-6,-3);
+  p(core,-3,-5,3,-5,5,-3,5,3,3,5,-3,5,-5,3,-5,-3);
+  r(light,-1,-6,2,1);r(light,-6,-1,1,2);r(light,5,0,1,1);
+  // Carved wood face: angular forehead, inset eyes, cheek grooves and frown.
+  p(OUTLINE,-3,-5,3,-5,4,-3,4,3,2,5,-2,5,-4,3,-4,-3);
+  p('#b96f37',-3,-4,3,-4,3,3,2,4,-2,4,-3,3);
+  r('#f1ba70',-2,-4,4,1);r('#d89951',-3,-3,6,5);
+  r(light,-1,-4,2,1);
+  r(OUTLINE,-3,-2,2,2);r(OUTLINE,1,-2,2,2);
+  r('#ffd693',-1,-1,2,2);r('#96512e',-1,1,2,1);
+  // A downturned mouth (raised center and lower corners) reads at maze scale.
+  r(OUTLINE,-2,2,4,1);r(OUTLINE,-3,3,1,1);r(OUTLINE,2,3,1,1);
+  r('#f0b36b',-1,4,2,1);
+  frames.set(key,canvas);return canvas;
+}
+
 export function person(c, x, y, {id=-1, style='man', dir='down', frame=0, scared=false, flash=false, returning=false}={}) {
   const cx = Math.round(x), cy = Math.round(y);
   if (returning) {
-    const {rect: r} = painter(c);
-    r(OUTLINE,cx-4,cy-2,8,6); r('#e8a259',cx-3,cy-1,6,4);
-    r(WHITE,cx-2,cy-4,4,2); r(WHITE,cx,cy,1,1);
-    return;
+    const spirit=spiritCel(id,frame);
+    c.save();c.imageSmoothingEnabled=false;
+    c.drawImage(spirit,cx-10,cy-10);
+    c.restore();return;
   }
   const direction = dir === 'up' || dir === 'down' ? dir : 'side';
   const sprite = cel(BOSSES[id] ?? style,direction,frame%4,scared,scared && !!flash);
