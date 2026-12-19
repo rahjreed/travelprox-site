@@ -1,5 +1,5 @@
 import {controllerInput} from './gamepad.js';
-import {Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,checkpointSlot,retryLevel,retrySupplies,attemptLabel} from './engine.js';
+import {TIME_BONUS_POINTS, TIME_BONUS_SECONDS, Game,HZ,achievementFor,readSaveSlot,writeSaveSlot,preserveSaveSlot,checkpointSlot,retryLevel,retrySupplies,attemptLabel} from './engine.js';
 import {createRenderer} from './render.js';
 import {palm,coconut,cocoBomb,drink,fruit} from './sprites.js';
 import {CHARACTER_SIZE,person} from './characters.js';
@@ -223,13 +223,18 @@ function update() {
   if(!['play','ready'].includes(phase))resetPad();
   const banner={ready:'Ready!',paused:'Game paused',clear:achievementFor(game.level)&&[25,50,100,200,300,400,500,1000].includes(game.level)?'Milestone unlocked!':'Island cleared!',over:'Vacation over',death:game.lives?'Caught!':'Last life lost'}[phase];
   $('banner').hidden=!banner;
-  if(banner)setText($('banner'),banner);
+  if(banner){
+    const bonus=phase==='clear'?game.stageTimeBonus:0;
+    setText($('banner'),bonus?`${banner} +${bonus} time bonus`:banner);
+  }
   $('action').hidden=!title&&!over&&!paused;
   setText($('action').querySelector('b'),paused?'Resume':attemptLabel(mode,activeSlot.slot,over));
   $('restart').hidden=!paused||stale;
   $('pause').disabled=title||over;setText($('pause'),paused?'Resume':'Pause');
-  const messages={title:'Ready to play',over:'Final score '+game.score,paused:'On a break',ready:'Get ready',clear:'Next: new island',death:'Caught by a boss'};
-  setText($('status'),messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left'));
+  const messages={title:`+${TIME_BONUS_POINTS} for a ${TIME_BONUS_SECONDS}s clear`,over:'Final score '+game.score,paused:'On a break',ready:'Get ready',clear:'Next: new island',death:'Caught by a boss'};
+  const status=messages[phase] || (game.power?'Drink power  '+(game.power/HZ).toFixed(1)+' s':game.items.size+' left');
+  const bonusClock=phase==='play'&&game.bonusSecondsLeft?` · Bonus ${timeLabel(game.bonusSecondsLeft)}`:'';
+  setText($('status'),status+bonusClock);
   const notice=$('fruitNotice');notice.hidden=!game.fruit||title||over;
   if(game.fruit)setText(notice,game.fruit.name+' +'+game.fruit.points+' · below the boss house · '+Math.ceil(game.fruit.ticks/HZ)+'s');
 }

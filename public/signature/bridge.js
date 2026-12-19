@@ -1,9 +1,9 @@
 // Instrument the original engine without editing its mechanics or controller code.
-import {Game} from './engine.js';
+import {SCORING_VERSION, Game} from './engine.js';
 const original={start:Game.prototype.start,input:Game.prototype.input,step:Game.prototype.step,restoreState:Game.prototype.restoreState,usePower:Game.prototype.usePower};
 let armed=false,ticks=0,inputs=[],tracking=false,playing=false,finished=false,starterInventory=false;
 const send=data=>parent.postMessage({channel:'tpx-coconut-engine',...data},location.origin);
-Game.prototype.start=function(...args){const result=original.start.apply(this,args);if(armed){ticks=0;inputs=[];finished=false;playing=true;tracking=this.mode==='classic'&&this.level===1;starterInventory=this.supplies.seed===1979&&this.supplies.claimed.length===0&&Object.values(this.supplies.inventory).every(n=>n===1);send({type:'start',eligible:tracking,mode:this.mode,traveler:document.querySelector('[data-style="woman"]')?.getAttribute('aria-pressed')==='true'?'maya':'kai'});}return result;};
+Game.prototype.start=function(...args){const result=original.start.apply(this,args);if(armed){ticks=0;inputs=[];finished=false;playing=true;tracking=this.mode==='classic'&&this.level===1;starterInventory=this.supplies.seed===1979&&this.supplies.claimed.length===0&&Object.values(this.supplies.inventory).every(n=>n===1);send({type:'start',scoringVersion:SCORING_VERSION,eligible:tracking,mode:this.mode,traveler:document.querySelector('[data-style="woman"]')?.getAttribute('aria-pressed')==='true'?'maya':'kai'});}return result;};
 Game.prototype.restoreState=function(...args){const result=original.restoreState.apply(this,args);if(armed){ticks=0;inputs=[];finished=false;playing=true;tracking=false;send({type:'restored',mode:this.mode});}return result;};
 Game.prototype.input=function(direction){if(tracking&&['play','ready'].includes(this.phase)&&this.player.want!==direction&&inputs.length<6000)inputs.push({tick:ticks,direction});return original.input.call(this,direction);};
 Game.prototype.usePower=function(kind){const used=original.usePower.call(this,kind);if(used&&tracking){if(starterInventory&&inputs.length<6000)inputs.push({tick:ticks,direction:kind});else{tracking=false;send({type:'local-perks'});}}return used;};

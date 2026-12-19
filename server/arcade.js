@@ -5,7 +5,7 @@ import {effectiveEntitlements} from './accounts.js';
 import {publicWriteBudget} from './public-rate-limit.js';
 import {prepareKitLead} from './kit-queue.js';
 import {publicContext} from './public-marketing.js';
-import {Game,HZ,PERKS} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {SCORING_VERSION, Game,HZ,PERKS} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const check=(ok,code='invalid-arcade-request',status=400)=>{if(!ok)throw new HttpError(status,code);};
 const id=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{8,100}$/.test(v);
@@ -71,7 +71,7 @@ export function arcadeManifest(key,hub=false){check(slug(key),'campaign-unavaila
 export function verifyReplay(input,run,now){
  check(Number.isInteger(input.ticks)&&input.ticks>0&&input.ticks<=108000,'invalid-replay');check(Array.isArray(input.inputs)&&input.inputs.length<=6000,'invalid-replay');
  check(now-run.startedAt+5000>=input.ticks/HZ*1000&&now-run.startedAt<86400000,'invalid-run-duration');
- const game=new Game();game.start();let index=0,last=-1;
+ const game=new Game({scoringVersion:run.scoringVersion??1});game.start();let index=0,last=-1;
  for(const row of input.inputs){check(row&&Object.keys(row).length===2&&Number.isInteger(row.tick)&&row.tick>=last&&row.tick>=0&&row.tick<input.ticks&&['up','down','left','right',...PERKS].includes(row.direction),'invalid-replay');last=row.tick;}
  for(let t=0;t<input.ticks;t++){while(index<input.inputs.length&&input.inputs[index].tick===t){const action=input.inputs[index++].direction;if(PERKS.includes(action))check(game.usePower(action),'invalid-power-replay');else game.input(action);}check(game.phase!=='over','invalid-replay');game.step();}
  check(game.phase==='over'&&input.score===game.score&&input.level===game.level,'score-verification-failed');return {score:game.score,level:game.level,longestLifeTicks:game.longestLifeTicks};
@@ -89,7 +89,7 @@ const allBoardEntries=board=>[...(board?.entries||[]),...(board?.levels||[]),...
 const publicBoard=(entries=[])=>entries.slice(0,20).map(({nickname,score,level,at,longestLifeTicks},i)=>({rank:i+1,nickname,score,level,at,...(Number.isSafeInteger(longestLifeTicks)?{longestLifeTicks}:{})}));
 export async function arcadeWrite(db,input,{network=null,now=Date.now()}={}){
  check(input&&['start','finish','nickname','offer','share','lead'].includes(input.operation)&&slug(input.campaign)&&id(input.requestId));
- const allowed={start:['visitorId','traveler'],finish:['runId','token','ticks','inputs','score','level'],nickname:['runId','token','nickname'],offer:[],share:[],lead:['name','email','interest','contactConsent','marketingConsent','revision']};
+ const allowed={start:['visitorId','traveler','scoringVersion'],finish:['runId','token','ticks','inputs','score','level'],nickname:['runId','token','nickname'],offer:[],share:[],lead:['name','email','interest','contactConsent','marketingConsent','revision']};
  check(Object.keys(input).every(k=>['operation','campaign','requestId',...allowed[input.operation]].includes(k)));
  const fp=hash(JSON.stringify(input)),rid=randomUUID(),token=randomBytes(32).toString('hex');
  // A committed shared attempt budget also counts invalid replays; failed verification cannot roll it back.
@@ -101,9 +101,10 @@ export async function arcadeWrite(db,input,{network=null,now=Date.now()}={}){
   const stats=await tx.get(base+'/stats/current')||{uniquePlayers:0,starts:0,completions:0,offers:0,shares:0,leads:0,consentedLeads:0};let result={ok:true},writes=[];
   if(input.operation==='start'){
    check(id(input.visitorId)&&['kai','maya'].includes(input.traveler));
+   check(input.scoringVersion===undefined||input.scoringVersion===SCORING_VERSION,'invalid-scoring-version');
    const vp=base+'/players/'+hash(input.visitorId),visitor=await tx.get(vp);if(!visitor)stats.uniquePlayers++;
    stats.starts++;writes.push([vp,{firstSeen:visitor?.firstSeen||stamp(now),lastSeen:stamp(now),expiresAt:stamp(now+90*86400000)}]);
-   writes.push([base+'/runs/'+rid,{tokenHash:hash(token),startedAt:now,status:'playing',traveler:input.traveler,expiresAt:stamp(now+7*86400000)}]);result={runId:rid,token,startedAt:now};
+   writes.push([base+'/runs/'+rid,{tokenHash:hash(token),startedAt:now,status:'playing',traveler:input.traveler,scoringVersion:input.scoringVersion??1,expiresAt:stamp(now+7*86400000)}]);result={runId:rid,token,startedAt:now};
   }
   if(['finish','nickname'].includes(input.operation)){
    check(id(input.runId)&&typeof input.token==='string'&&/^[a-f0-9]{64}$/.test(input.token));
