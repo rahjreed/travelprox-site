@@ -58,13 +58,20 @@ test('power drink uses a bounded original fizzy pop and chime, preserving cue pr
   assert.equal(audio.cue.source.buffer,buffer);
 });
 
-test('power loop is percussive, cached and switches to a faster same-pitch rhythm only at warning',()=>{
+test('electric power aura is continuous, cached and switches to faster flutter only at warning',()=>{
   const audio=setup();
   audio.sync(game);
   const normal=audio.powerLoop;
   assert.equal(normal.source.loop,true);
   verifyBuffer(normal.source.buffer);
-  assert.equal(normal.source.buffer.duration,1.5);
+  assert.equal(normal.source.buffer.duration,1);
+  const normalSamples=normal.source.buffer.getChannelData(0);
+  // Unlike a series of chimes, the aura has audible energy in every interior window.
+  for(let offset=220;offset<normalSamples.length-441;offset+=441){
+    const window=normalSamples.slice(offset,offset+441);
+    const rms=Math.sqrt(window.reduce((sum,x)=>sum+x*x,0)/window.length);
+    assert.ok(rms>.06);
+  }
   audio.sync(game);
   assert.equal(audio.powerLoop,normal);
   audio.sync({...game,powerExpiring:true});
@@ -72,8 +79,8 @@ test('power loop is percussive, cached and switches to a faster same-pitch rhyth
   assert.ok(normal.source.stopped&&normal.gain.disconnected);
   assert.equal(fast.source.buffer.duration,1);
   verifyBuffer(fast.source.buffer);
-  // Identical early waveform proves speed changes timing, not pitch.
-  assert.deepEqual(fast.source.buffer.getChannelData(0).slice(0,1000),
+  // The separately synthesized warning changes the flutter, not playback speed.
+  assert.notDeepEqual(fast.source.buffer.getChannelData(0).slice(0,1000),
     normal.source.buffer.getChannelData(0).slice(0,1000));
   audio.sync(game);
   assert.equal(audio.powerLoop.source.buffer,normal.source.buffer);

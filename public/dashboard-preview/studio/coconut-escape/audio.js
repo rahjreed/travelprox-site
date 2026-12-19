@@ -51,12 +51,26 @@ function makeDrinkCue(ctx){
 }
 
 function makePowerLoop(ctx,warning){
-  // The warning is a separately rendered faster rhythm, retaining the pitch.
-  const beat=60/(warning?240:160);
-  const buffer=ctx.createBuffer(1,Math.round(POWER_RATE*beat*4),POWER_RATE);
+  // Original electric aura: a steady harmonic hum, modulated shimmer and
+  // filtered sparks. The warning doubles the flutter, not the pitch.
+  const flutter=warning?10:5;
+  const buffer=ctx.createBuffer(1,POWER_RATE,POWER_RATE);
   const samples=buffer.getChannelData(0);
-  for(const [offset,note,accent] of [[0,69,.9],[.75,76,.58],[1.5,72,.75],[2.5,74,.8],[3.25,76,.58]]){
-    mixPan(samples,offset*beat,note,accent,Math.min(.17,beat*.65));
+  let seed=521987,filtered=0,slow=0;
+  for(let i=0;i<samples.length;i++){
+    const t=i/POWER_RATE,phase=TAU*t;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const noise=seed/2147483648-1;
+    filtered+=.30*(noise-filtered);
+    slow+=.035*(filtered-slow);
+    const pulse=.5-.5*Math.cos(phase*flutter);
+    const buzz=.24*Math.sin(phase*196)+.13*Math.sin(phase*392)
+      +.08*Math.sin(phase*588+.26*Math.sin(phase*37));
+    const shimmer=.12*Math.sin(phase*784+.38*Math.sin(phase*29))
+      +.075*Math.sin(phase*1176)+.045*Math.sin(phase*1183);
+    const spark=(filtered-slow)*(.08+.16*pulse*pulse);
+    const edge=Math.min(1,t/.008,(samples.length-1-i)/(POWER_RATE*.008));
+    samples[i]=edge*(buzz*(.68+.32*pulse)+shimmer*(.30+.70*pulse)+spark);
   }
   return buffer;
 }
