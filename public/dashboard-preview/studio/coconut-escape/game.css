@@ -195,3 +195,62 @@ html.in-game body{touch-action:none}
 .install-dialog::backdrop{background:#080d18bb}
 .install-dialog h2{margin:0 0 12px;font-size:20px}
 .install-dialog button{padding:8px 16px;background:#12362f;border:1px solid #89ead0;border-radius:5px}
+
+/* Resort-ready desktop cabinet: square board, single-row HUD and compact
+   controls. Touch/portrait styles above remain the authoritative mobile UI. */
+@media (min-width:721px) and (pointer:fine) and (hover:hover){
+  html.in-game:not(.portrait-turned) .shell{
+    width:min(calc(100vw - 24px),calc(var(--portrait-h,100dvh) + 80px),1200px);
+    padding:0 8px 6px;
+  }
+  html.in-game:not(.portrait-turned) .topbar{height:36px;border-bottom:1px solid #c7a86b55}
+  html.in-game:not(.portrait-turned) .mast{
+    margin:3px 0 5px;min-height:30px;gap:7px;justify-content:center;
+  }
+  html.in-game:not(.portrait-turned) .mast canvas{width:30px}
+  html.in-game:not(.portrait-turned) .mast>div{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;justify-content:center}
+  html.in-game:not(.portrait-turned) .mast .kicker{margin:0;color:#d9b875;font-size:9px}
+  html.in-game:not(.portrait-turned) .mast h1{font-size:22px;order:-1}
+  html.in-game:not(.portrait-turned) .layout{display:flex;justify-content:center;align-items:flex-start}
+  html.in-game:not(.portrait-turned) .cabinet{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;align-content:start;gap:0;
+    width:min(100%,calc(var(--game-board,420px) + 16px));height:auto;
+    padding:4px 6px;border:2px solid #c5a060;border-radius:9px;
+    background:linear-gradient(145deg,#14283a,#0b1726);
+    box-shadow:0 0 0 1px #392a1d,inset 0 0 0 1px #edd09644,0 8px 24px #0008;
+  }
+  html.in-game:not(.portrait-turned) .cabinet>.metal{display:none}
+  html.in-game:not(.portrait-turned) .hud,
+  html.in-game:not(.portrait-turned) .screen,
+  html.in-game:not(.portrait-turned) .save-notice,
+  html.in-game:not(.portrait-turned) #fruitNotice{grid-column:1/-1;width:100%}
+  html.in-game:not(.portrait-turned) .hud{grid-row:1;grid-template-columns:1.2fr 1.35fr .7fr .65fr;padding:6px 4px;border:0;border-radius:4px;background:#091725;min-height:32px}
+  html.in-game:not(.portrait-turned) .hud>div{flex-direction:row;justify-content:center;gap:6px;min-width:0}
+  html.in-game:not(.portrait-turned) .hud>div+div{border-left:1px solid #c5a06066}
+  html.in-game:not(.portrait-turned) .hud small{font:600 clamp(8px,1.1vw,11px)/1.15 'Trebuchet MS',Arial,sans-serif;letter-spacing:0;white-space:nowrap;text-transform:uppercase;color:#eadfc8}
+  html.in-game:not(.portrait-turned) .hud strong{font:700 clamp(13px,1.35vw,19px)/1.1 'Trebuchet MS',Arial,sans-serif;margin:0;font-variant-numeric:tabular-nums;color:#f4d18a}
+  html.in-game:not(.portrait-turned) .life{gap:3px}
+  html.in-game:not(.portrait-turned) .life canvas{width:12px;height:15px}
+  html.in-game:not(.portrait-turned) .screen{grid-row:2;height:auto;aspect-ratio:1;border:2px solid #273b46;border-radius:3px}
+  html.in-game:not(.portrait-turned) .deck{grid-row:3;grid-column:1;width:100%;min-width:0;flex-wrap:wrap;gap:3px;padding:4px 4px 0 0}
+  html.in-game:not(.portrait-turned) .deck-tools{gap:3px;justify-content:flex-start}
+  html.in-game:not(.portrait-turned) .deck button{padding:4px 6px;min-height:29px;border-color:#816c49;background:#152536;font-size:11px}
+  html.in-game:not(.portrait-turned) .readout{gap:5px}
+  html.in-game:not(.portrait-turned) .readout output{font-size:9px;letter-spacing:0}
+  html.in-game:not(.portrait-turned) .control-deck{grid-row:3;grid-column:2;width:auto;justify-content:flex-end;padding:4px 0 0}
+  html.in-game:not(.portrait-turned) .control-deck .power-tools{gap:4px;padding:0}
+  html.in-game:not(.portrait-turned) .power-tools button{width:33px;height:33px;border-radius:5px;background:#112334}
+  html.in-game:not(.portrait-turned) .power-tools button span{font-size:18px}
+  html.in-game:not(.portrait-turned) .power-tools button[data-perk=cocoBomb] canvas{width:23px;height:23px}
+  html.in-game:not(.portrait-turned) .save-notice{grid-row:4}
+  html.in-game:not(.portrait-turned) #fruitNotice{grid-row:5;height:16px}
+  /* Fit the scoreboard even on short desktop windows; drop the inline label
+     layout in the compact case rather than letting numbers overlap. */
+  html.in-game:not(.portrait-turned) .cabinet{container-type:inline-size}
+  @container (max-width:460px){
+    html.in-game:not(.portrait-turned) .hud>div{flex-direction:column;gap:1px}
+    html.in-game:not(.portrait-turned) .hud{padding:3px 2px}
+    html.in-game:not(.portrait-turned) .deck .readout{width:100%}
+  }
+}
