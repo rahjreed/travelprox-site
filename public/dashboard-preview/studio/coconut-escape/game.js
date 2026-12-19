@@ -128,6 +128,20 @@ function fitCabinet(){
     if(getComputedStyle(node).display==='none')return 0;
     const c=getComputedStyle(node);return node.offsetHeight+px(c.marginTop)+px(c.marginBottom);
   };
+  // The desktop grid shares one row between the deck and power tools.
+  // Measure the available layout, not the already-fitted cabinet, to avoid
+  // feeding its previous fitted width back into the next resize.
+  if(matchMedia('(min-width:721px) and (pointer:fine) and (hover:hover)').matches&&!root.classList.contains('portrait-turned')){
+    const layout=cabinet.parentElement;
+    const fixed=outerHeight(cabinet.querySelector('.hud'))+
+      Math.max(outerHeight(cabinet.querySelector('.deck')),outerHeight($('controlDeck')))+
+      outerHeight($('saveNotice'))+outerHeight($('fruitNotice'));
+    const width=layout.clientWidth-px(css.paddingLeft)-px(css.paddingRight)-px(css.borderLeftWidth)-px(css.borderRightWidth);
+    const height=layout.clientHeight-px(css.paddingTop)-px(css.paddingBottom)-px(css.borderTopWidth)-px(css.borderBottomWidth)-fixed-2;
+    const board=Math.max(0,Math.floor(Math.min(width,height)));
+    const next=board+'px';if(cabinet.style.getPropertyValue('--game-board')!==next)cabinet.style.setProperty('--game-board',next);
+    return;
+  }
   const padDeck=$('padDeck'),padStyle=getComputedStyle(padDeck),hasPad=padStyle.display!=='none';
   const fixed=[cabinet.querySelector('.metal'),cabinet.querySelector('.hud'),cabinet.querySelector('.deck'),$('saveNotice'),$('fruitNotice'),hasPad?null:$('powerTools')].filter(Boolean).reduce((sum,node)=>sum+outerHeight(node),0);
   const padChrome=hasPad?px(padStyle.paddingTop)+px(padStyle.paddingBottom)+px(padStyle.borderTopWidth)+px(padStyle.borderBottomWidth)+px(padStyle.marginTop)+px(padStyle.marginBottom):0;
