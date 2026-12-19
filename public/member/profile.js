@@ -13,6 +13,11 @@ const main=document.querySelector('main');
 if(!document.querySelector('link[href="/member/account.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/member/account.css';document.head.append(css);}
 const waiting=operation=>['processing','pending-payment'].includes(operation?.status);
 let displayedOperation=null, timer, refreshInProgress=false;
+function accountBillingSnapshot(){
+  const {plan,source,active,lifetime,validUntil}=account.entitlements;
+  const label=({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[plan]||'Membership';
+  return {membership:{plan,label,source,active,lifetime,accessUntil:validUntil},plans:[],portalAvailable:false};
+}
 
 async function loadAccount(operation,attempt=0){
   if(refreshInProgress)return;
@@ -31,7 +36,7 @@ async function loadAccount(operation,attempt=0){
         account=window.tpxAccount=await request('/api/account');
       }
     }catch{
-      billing??={membership:{plan:account.entitlements.plan,label:({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[account.entitlements.plan]||'Membership',source:account.entitlements.source,active:account.entitlements.active,lifetime:account.entitlements.lifetime,accessUntil:account.entitlements.validUntil},portalAvailable:false,unavailable:'billing-confirmation-unavailable',plans:[],retention:{alternatives:[]}};
+      billing??={...accountBillingSnapshot(),unavailable:'billing-confirmation-unavailable'};
     }
     displayedOperation=operation??displayedOperation;
     const native=billing.nativeAvailable?createNativeBilling({main,billing,call:request,refresh:loadAccount}):null;
@@ -57,5 +62,10 @@ async function loadAccount(operation,attempt=0){
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&waiting(displayedOperation))void loadAccount();
 });
-await loadAccount();
-if(paymentReturned)void openPaymentManager({main,call:request,refresh:loadAccount,returning:true});
+renderAccount(main,{account,billing:{...accountBillingSnapshot(),loading:true}});
+void loadAccount().then(()=>{
+  if(paymentReturned)return openPaymentManager({main,call:request,refresh:loadAccount,returning:true});
+}).catch(()=>{
+  const status=main.querySelector('[data-billing-loading]');
+  if(status)status.textContent='Billing details could not be loaded. Reload this page to try again.';
+});

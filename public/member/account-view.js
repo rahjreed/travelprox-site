@@ -11,7 +11,7 @@ export function membershipPresentation(m){
   return {status:status|| (m.active?'Active membership':'Membership pending'),description:m.source==='organization'?'Your organization manages this membership.':m.active?'Your membership access is confirmed.':'Your membership is awaiting confirmation.',tone:m.active?'green':'muted'};
 }
 export function renderAccount(main,{account,billing,saveProfile,openPortal,refreshBilling,logout,native,billingOperation}){
-  const m=billing.membership,presentation=membershipPresentation(m),header=main.querySelector('header');main.replaceChildren();if(header)main.append(header);main.classList.add('account-page');
+  const m=billing.membership,presentation=billing.loading?{status:m.active?'Access confirmed':'Checking membership',description:'Checking your current billing details.',tone:m.active?'green':'muted'}:membershipPresentation(m),header=main.querySelector('header');main.replaceChildren();if(header)main.append(header);main.classList.add('account-page');
   const el=(tag,text,parent)=>{const node=document.createElement(tag);if(text)node.textContent=text;parent?.append(node);return node;};
   if(header){header.querySelectorAll('[data-plan]').forEach(n=>n.textContent=m.label);if(account.superAdmin&&!header.querySelector('[data-account-admin]')){const admin=el('a','Super Admin',header);admin.href='/super-admin/';admin.className='textlink';admin.dataset.accountAdmin='true';}}
   const heading=el('div','',main);heading.className='account-heading';el('p','YOUR PERSONAL FLIGHT DECK',heading).className='eyebrow';el('h1','Account & membership',heading);el('p','Your profile, flight class and billing — all in one place.',heading);
@@ -49,6 +49,13 @@ export function renderAccount(main,{account,billing,saveProfile,openPortal,refre
   form.onsubmit=async event=>{event.preventDefault();save.disabled=true;save.textContent='Saving…';feedback.textContent='Saving your profile…';try{const result=await saveProfile(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])));if(result?.profile)account.profile=result.profile;feedback.textContent='Profile saved successfully.';feedback.dataset.tone='success';}catch(error){feedback.textContent=error.message;feedback.dataset.tone='error';}finally{save.disabled=false;save.textContent='Save profile';}};
   const controls=el('section','',columns);controls.className='account-panel';el('h2','Membership & billing',controls);el('p','Billing identity: Callista Digital',controls).className='billing-identity';
   const status=el('p','',controls);status.role='status';status.setAttribute('aria-live','polite');
+  if(billing.loading){
+    for(const input of Object.values(fields))input.disabled=true;
+    save.disabled=true;
+    status.dataset.billingLoading='';
+    status.textContent='Loading billing details…';
+    return;
+  }
   async function portal(purpose,button){button.disabled=true;status.textContent='Opening secure billing…';try{await openPortal(purpose);}catch(error){status.textContent=({'stripe-read-permission-required':'Secure billing needs an account permission update. Contact support.','billing-operation-pending':'A membership change is still in progress. Refresh its status before making another change.','test-portal-not-configured':'Billing management is being prepared. Please try again later.','scheduled-cancellation-unavailable':'This scheduled cancellation can no longer be reversed online. Refresh your membership status or contact support.'})[error.message]||'Secure billing could not be opened. Please try again.';}finally{button.disabled=false;}}
   const button=(label,fn,parent=controls,style='account-secondary')=>{const b=el('button',label,parent);b.type='button';b.className=style;b.onclick=()=>fn(b);return b;};
   if(billing.recovery||m.cancellationAt||billing.unavailable){

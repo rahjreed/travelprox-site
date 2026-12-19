@@ -151,3 +151,16 @@ test('returning and failed-payment subscribers get Account access without a seco
     assert.ok(!walk(main).some(n=>n.tag==='form'));
   }
 });
+
+test('verified Account profile is visible while Stripe details load without enabling billing actions',async t=>{
+  const {main}=environment(t),{renderAccount}=await loadModule('public/member/account-view.js');
+  const account={profile:{name:'Preview Member',email:'preview@example.test'}};
+  const membership={label:'Economy',source:'subscription',active:true,plan:'economy'};
+  renderAccount(main,{account,billing:{membership,plans:[],loading:true}});
+  assert.match(text(main),/Account & membership/);
+  assert.match(text(main),/Preview Member|preview@example\.test/);
+  assert.match(text(main),/Access confirmed/);
+  assert.match(text(main),/Loading billing details/);
+  assert.doesNotMatch(text(main),/Membership inactive|Cancel membership|Manage payment method/);
+  assert.equal(button(main,'Save profile').disabled,true);
+});
