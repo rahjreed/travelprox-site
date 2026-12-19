@@ -3,19 +3,15 @@ import path from 'node:path';
 const source='public/dashboard-preview',target='dist/dashboard';
 const workspaceLoadingCss=`<style>
 html[data-tpx-boot]{visibility:hidden}
-#tpx-member-loading{visibility:visible;position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;gap:16px;background:#101e31;color:#f8f1e3;font:600 14px/1.5 system-ui,sans-serif}
+#tpx-member-loading{visibility:visible;position:fixed;inset:0;z-index:1000;overflow:auto;box-sizing:border-box;background:#101e31;color:#f8f1e3;padding:clamp(20px,5vw,64px);font:16px/1.5 system-ui,sans-serif}
 #tpx-member-loading a{color:inherit;text-decoration:underline;text-underline-offset:.25em}
 #tpx-member-loading [aria-label="Workspace navigation"]{display:flex;flex-wrap:wrap;gap:12px 24px;margin:18px 0 42px}
-#tpx-member-loading [role=status]{margin:0;opacity:.8}
-#tpx-member-loading strong{font-size:20px;letter-spacing:.08em}
-#tpx-member-loading .tpx-loading-ring{width:30px;height:30px;border:3px solid #748198;border-top-color:#fbbf24;border-radius:50%;animation:tpx-loading-spin .85s linear infinite}
-@keyframes tpx-loading-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#tpx-member-loading .tpx-loading-ring{animation:none}}
+#tpx-member-loading [role=status]{max-width:32rem;border-top:1px solid #748198;padding-top:20px}
 html[data-dx1-theme=light] #tpx-member-loading{background:#f5eddd;color:#172338}
 </style>`;
 const workspaceLoadingFrame=`<section id="tpx-member-loading" aria-label="Travel Pro X workspace">
 <strong>TRAVEL PRO X</strong>
-<span class="tpx-loading-ring" aria-hidden="true"></span>
+<div role="navigation" aria-label="Workspace navigation"><a href="/dashboard/">Dashboard</a><a href="/dashboard/studio/">Travel Studio</a><a href="/dashboard/missions/">Missions</a><a href="/dashboard/business/">Business Tools</a><a href="/dashboard/account/">Account</a></div>
 <p role="status">Loading your workspace…</p>
 </section>`;
 await cp(source,target,{recursive:true});
