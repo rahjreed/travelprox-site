@@ -36,7 +36,7 @@ function ratesFor(level){
   return Object.freeze({...FIXED_RATES,player:BASE_PLAYER*profile.player/100,powered:.9*profile.player/100,
     boss:BASE_PLAYER*profile.bosses[0]/100,bosses:Object.freeze(profile.bosses.map(n=>BASE_PLAYER*n/100))});
 }
-const POWER_TICKS = 10 * HZ;
+export const POWER_TICKS = 10 * HZ;
 export const POWER_WARNING_TICKS = 3 * HZ;
 export const FRUITS=Object.freeze([
   {kind:'cherries',name:'Cherries',points:100},

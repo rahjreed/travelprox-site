@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ArcadeAudio} from '../public/dashboard-preview/studio/coconut-escape/audio.js';
+import {HZ,POWER_TICKS,POWER_WARNING_TICKS} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 
-const param=()=>({value:0,events:[],setValueAtTime(v,t){this.events.push([v,t]);},exponentialRampToValueAtTime(v,t){this.events.push([v,t]);}});
+const param=()=>({value:0,events:[],setValueAtTime(v,t){this.events.push([v,t]);},exponentialRampToValueAtTime(v,t){this.events.push([v,t]);},linearRampToValueAtTime(v,t){this.events.push([v,t]);}});
 const node=()=>({connect(){},disconnect(){this.disconnected=true;}});
-const source=()=>({...node(),frequency:param(),start(at){this.started=at;},stop(at){this.stopped=true;this.stopAt=at;}});
+const source=()=>({...node(),frequency:param(),start(at,offset=0){this.started=at;this.offset=offset;},stop(at){this.stopped=true;this.stopAt=at;}});
 function setup(){
   const audio=new ArcadeAudio();
   audio.ctx={
@@ -19,7 +20,7 @@ function setup(){
   };
   return audio;
 }
-const game={phase:'play',power:300,powerExpiring:false};
+const game={phase:'play',power:POWER_TICKS,powerExpiring:false};
 function verifyBuffer(buffer){
   const samples=buffer.getChannelData(0);
   assert.ok(samples.every(Number.isFinite));
@@ -58,32 +59,44 @@ test('power drink uses a bounded original fizzy pop and chime, preserving cue pr
   assert.equal(audio.cue.source.buffer,buffer);
 });
 
-test('electric power aura is continuous, cached and switches to faster flutter only at warning',()=>{
+test('the island jingle plays once for the exact drink duration, without restarting at warning',()=>{
   const audio=setup();
   audio.sync(game);
   const normal=audio.powerLoop;
-  assert.equal(normal.source.loop,true);
+  assert.equal(normal.source.loop,false);
   verifyBuffer(normal.source.buffer);
-  assert.equal(normal.source.buffer.duration,1);
-  const normalSamples=normal.source.buffer.getChannelData(0);
-  // Unlike a series of chimes, the aura has audible energy in every interior window.
-  for(let offset=220;offset<normalSamples.length-441;offset+=441){
-    const window=normalSamples.slice(offset,offset+441);
-    const rms=Math.sqrt(window.reduce((sum,x)=>sum+x*x,0)/window.length);
-    assert.ok(rms>.06);
-  }
-  audio.sync(game);
+  assert.equal(normal.source.buffer.duration,POWER_TICKS/HZ);
+  assert.equal(normal.source.offset,0);
+  audio.ctx.currentTime+=(POWER_TICKS-POWER_WARNING_TICKS)/HZ;
+  audio.sync({...game,power:POWER_WARNING_TICKS,powerExpiring:true});
   assert.equal(audio.powerLoop,normal);
-  audio.sync({...game,powerExpiring:true});
-  const fast=audio.powerLoop;
-  assert.ok(normal.source.stopped&&normal.gain.disconnected);
-  assert.equal(fast.source.buffer.duration,1);
-  verifyBuffer(fast.source.buffer);
-  // The separately synthesized warning changes the flutter, not playback speed.
-  assert.notDeepEqual(fast.source.buffer.getChannelData(0).slice(0,1000),
-    normal.source.buffer.getChannelData(0).slice(0,1000));
+  // A second drink always starts the same song from its first note.
   audio.sync(game);
+  assert.ok(normal.source.stopped&&normal.gain.disconnected);
   assert.equal(audio.powerLoop.source.buffer,normal.source.buffer);
+  assert.equal(audio.powerLoop.source.offset,0);
+});
+
+test('the jingle resumes from the exact remaining power time after capture freeze or pause',()=>{
+  const audio=setup();
+  const partial={...game,power:POWER_TICKS-2*HZ};
+  audio.sync(partial);
+  const initial=audio.powerLoop;
+  assert.equal(initial.source.offset,2);
+  audio.sync({...partial,captureFreeze:36});
+  assert.ok(initial.source.stopped);
+  assert.equal(audio.powerLoop,null);
+  audio.ctx.currentTime+=.6;
+  audio.sync(partial);
+  assert.equal(audio.powerLoop.source.offset,2);
+  audio.sync({...partial,phase:'paused'});
+  audio.ctx.currentTime+=30;
+  audio.sync(partial);
+  assert.equal(audio.powerLoop.source.offset,2);
+  audio.ctx.currentTime+=1;
+  audio.sync(partial);
+  assert.equal(audio.powerLoop.source.offset,2);
+  assert.equal(audio.powerLoop.source.started,audio.ctx.currentTime);
 });
 
 test('power rhythm stops on pause, expiry, mute and stop, and resumes without stacking',()=>{

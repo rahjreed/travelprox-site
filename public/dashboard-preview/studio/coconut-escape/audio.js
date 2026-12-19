@@ -1,3 +1,5 @@
+import {HZ,POWER_TICKS} from './engine.js';
+
 // Each cue uses one voice: generated audio or oscillator notes [start Hz, end Hz, seconds].
 const CUES = {
   cocoBomb:{priority:3,wave:'triangle',volume:.14,notes:[[155,47,.22],[47,31,.20]]},
@@ -50,28 +52,61 @@ function makeDrinkCue(ctx){
   return buffer;
 }
 
-function makePowerLoop(ctx,warning){
-  // Original electric aura: a steady harmonic hum, modulated shimmer and
-  // filtered sparks. The warning doubles the flutter, not the pitch.
-  const flutter=warning?10:5;
-  const buffer=ctx.createBuffer(1,POWER_RATE,POWER_RATE);
+// Eight bars of an original island-pop arcade jingle, timed to one drink.
+// The final two bars have a recognizable rising turn and descending cadence.
+const ISLAND_BARS=[
+  {chord:[62,66,69],bass:[38,45,50,45],lead:[[0,74,.65],[.75,78,.4],[1.25,81,.65],[2,83,.43],[2.5,81,.42],[3,76,.8]]},
+  {chord:[62,67,71],bass:[43,50,55,50],lead:[[0,79,.65],[.75,83,.4],[1.25,81,.65],[2,79,.42],[2.5,78,.42],[3,74,.8]]},
+  {chord:[62,66,71],bass:[47,42,59,42],lead:[[0,78,.65],[.75,81,.4],[1.25,83,.65],[2,86,.43],[2.5,83,.42],[3,81,.8]]},
+  {chord:[61,64,69],bass:[45,40,57,40],lead:[[0,76,.65],[.75,81,.4],[1.25,79,.65],[2,76,.43],[2.5,73,.42],[3,76,.8]]},
+  {chord:[62,66,69],bass:[38,45,50,45],lead:[[0,74,.65],[.75,78,.4],[1.25,81,.65],[2,83,.43],[2.5,81,.42],[3,78,.8]]},
+  {chord:[62,67,71],bass:[43,50,55,50],lead:[[0,79,.65],[.75,83,.4],[1.25,86,.65],[2,83,.42],[2.5,81,.42],[3,79,.8]]},
+  {chord:[61,64,69],bass:[45,40,57,40],lead:[[0,76,.44],[.5,79,.44],[1,81,.44],[1.5,83,.44],[2,85,.75],[3,81,.8]]},
+  {chord:[62,66,69],bass:[38,45,50,38],lead:[[0,81,.44],[.5,78,.44],[1,76,.85],[2,74,1.9]]}
+];
+function makePowerMusic(ctx){
+  const duration=POWER_TICKS/HZ, beat=duration/(4*ISLAND_BARS.length);
+  const buffer=ctx.createBuffer(1,Math.round(POWER_RATE*duration),POWER_RATE);
   const samples=buffer.getChannelData(0);
-  let seed=521987,filtered=0,slow=0;
-  for(let i=0;i<samples.length;i++){
-    const t=i/POWER_RATE,phase=TAU*t;
+  let seed=521987;
+  function noise(){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    const noise=seed/2147483648-1;
-    filtered+=.30*(noise-filtered);
-    slow+=.035*(filtered-slow);
-    const pulse=.5-.5*Math.cos(phase*flutter);
-    const buzz=.24*Math.sin(phase*196)+.13*Math.sin(phase*392)
-      +.08*Math.sin(phase*588+.26*Math.sin(phase*37));
-    const shimmer=.12*Math.sin(phase*784+.38*Math.sin(phase*29))
-      +.075*Math.sin(phase*1176)+.045*Math.sin(phase*1183);
-    const spark=(filtered-slow)*(.08+.16*pulse*pulse);
-    const edge=Math.min(1,t/.008,(samples.length-1-i)/(POWER_RATE*.008));
-    samples[i]=edge*(buzz*(.68+.32*pulse)+shimmer*(.30+.70*pulse)+spark);
+    return seed/2147483648-1;
   }
+  function mix(at,length,amp,wave){
+    const start=Math.round(at*beat*POWER_RATE);
+    const count=Math.min(Math.round(length*beat*POWER_RATE),samples.length-start);
+    for(let i=0;i<count;i++){
+      const t=i/POWER_RATE,edge=Math.min(1,t/.004,(count-1-i)/(POWER_RATE*.018));
+      samples[start+i]+=amp*edge*wave(t);
+    }
+  }
+  function note(at,midi,length,amp,voice){
+    const hz=440*2**((midi-69)/12);
+    mix(at,length,amp,t=>{
+      const p=TAU*hz*t;
+      if(voice==='bass')return (.76*Math.sin(p)+.24*Math.sin(p*2))*Math.exp(-t*4);
+      if(voice==='keys')return (.62*Math.sin(p)+.25*Math.sin(p*2)+.13*Math.sin(p*3))*Math.exp(-t*15);
+      const q=p+.06*Math.sin(TAU*6*t);
+      return (.75*Math.sin(q)+.18*Math.sin(2*q)+.07*Math.sin(3*q))*Math.exp(-t*1.9);
+    });
+  }
+  ISLAND_BARS.forEach(({chord,bass,lead},bar)=>{
+    const start=bar*4;
+    for(let i=0;i<4;i++){
+      note(start+[0,1.25,2,3.25][i],bass[i],.61,.20,'bass');
+      for(const midi of chord)note(start+i+.5,midi,.45,.064,'keys');
+      mix(start+i,.44,.12,t=>Math.sin(TAU*(52*t+2*(1-Math.exp(-32*t))))*Math.exp(-t*22));
+      mix(start+i+.5,.20,.047,t=>noise()*Math.exp(-t*55));
+      if(i%2)mix(start+i,.28,.09,t=>(noise()*.75+Math.sin(TAU*610*t)*.25)*Math.exp(-t*37));
+    }
+    for(const [offset,midi,length] of lead)note(start+offset,midi,length,.30,'lead');
+  });
+  // Bound peak level and taper the full song to silence at the exact endpoint.
+  let peak=0;
+  for(const sample of samples)peak=Math.max(peak,Math.abs(sample));
+  const scale=peak>.82?.82/peak:1;
+  for(let i=0;i<samples.length;i++)samples[i]*=scale*Math.min(1,i/(POWER_RATE*.006),(samples.length-1-i)/(POWER_RATE*.025));
   return buffer;
 }
 
@@ -231,22 +266,35 @@ export class ArcadeAudio {
   }
 
   sync(game) {
-    if(!this.sound || this.ctx?.state!=='running' || game.phase!=='play' || !game.power) {
+    if(!this.sound || this.ctx?.state!=='running' || game.phase!=='play' || !game.power || game.captureFreeze>0) {
       this.stopPowerLoop();
       return;
     }
-    const warning=!!game.powerExpiring;
-    if(this.powerLoop?.warning===warning)return;
+    const now=this.ctx.currentTime,offset=Math.max(0,Math.min((POWER_TICKS-1)/HZ,(POWER_TICKS-game.power)/HZ));
+    const current=this.powerLoop;
+    // Restart on a fresh drink. If a slow frame or interruption shifts the game
+    // clock, seek to its current position instead of playing an early ending.
+    if(current&&game.power<=current.lastPower&&Math.abs(current.offset+now-current.startedAt-offset)<.18){
+      current.lastPower=game.power;
+      return;
+    }
     this.stopPowerLoop();
-    this.powerBuffers??=[makePowerLoop(this.ctx,false),makePowerLoop(this.ctx,true)];
+    this.powerBuffer??=makePowerMusic(this.ctx);
     const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
-    source.buffer=this.powerBuffers[warning?1:0];
-    source.loop=true;
-    gain.gain.value=.085;
+    source.buffer=this.powerBuffer;
+    source.loop=false;
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(.22,now+.008);
     source.connect(gain);
     gain.connect(this.ctx.destination);
-    source.start(this.ctx.currentTime);
-    this.powerLoop={source,gain,warning};
+    const voice={source,gain,lastPower:game.power,startedAt:now,offset};
+    this.powerLoop=voice;
+    source.onended=()=>{
+      source.disconnect();
+      gain.disconnect();
+      if(this.powerLoop===voice)this.powerLoop=null;
+    };
+    source.start(now,offset);
   }
 }
 
