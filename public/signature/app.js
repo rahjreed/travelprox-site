@@ -18,11 +18,18 @@ function render(){const d=campaign.data;document.querySelectorAll('[data-brand]'
 }
 // The always-visible desktop card is sourced only from this host's current
 // published campaign. No offers/contacts are persisted in the offline cache.
+const desktopOfferLayout=matchMedia('(min-width:721px) and (pointer:fine) and (hover:hover)');
+const mobileOfferDevice=navigator.userAgentData?.mobile===true||
+ /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
 function syncResortOffer(){
+ const visible=!mobileOfferDevice&&desktopOfferLayout.matches;
+ $('resortOffer').hidden=!visible;
  const d=campaign?.data,online=!!(navigator.onLine&&resortOfferLive&&d);
  const image=$('resortOfferImage'),link=$('resortOfferLink'),inquiry=$('resortOfferInquiry');
  $('resortOfferTitle').textContent=online?d.offer:'Connect to view travel offers';
- image.hidden=!online||!d.image||!matchMedia('(min-width:721px) and (pointer:fine) and (hover:hover)').matches;
+ image.hidden=!visible||!online||!d.image;
  image.style.backgroundImage=image.hidden?'':'url('+JSON.stringify(d.image)+')';
  const target=online?(d.quizId?'/q/?id='+encodeURIComponent(d.quizId):d.offerUrl):'';
  link.hidden=!target;
@@ -37,7 +44,7 @@ function pauseForResortOffer(){
 }
 $('resortOfferLink').addEventListener('click',event=>{if(!pauseForResortOffer())event.preventDefault();});
 $('resortOfferInquiry').addEventListener('click',()=>{if(pauseForResortOffer())$('leadDialog').showModal();});
-matchMedia('(min-width:721px) and (pointer:fine) and (hover:hover)').addEventListener('change',syncResortOffer);
+desktopOfferLayout.addEventListener('change',syncResortOffer);
 async function refresh(){campaign=await api();resortOfferLive=true;render();}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{selected=b.dataset.pick;go('game');});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
