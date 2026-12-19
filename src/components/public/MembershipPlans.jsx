@@ -4,7 +4,7 @@ const benefits={launch:['Creator Tools — Mr. Prompterson video studio','Prompt
 
 benefits.first_arcade=['Everything in First Class','Coconut Escape member arcade','Arcade Campaign Studio — branded game funnels and competitions (preview)'];
 // Display reference rates only; checkout continues to use the server's configured offers.
-const standardRates={month:{launch:700,economy:3900,business:5900,first:9900,first_arcade:13900},year:{business:59000,first:99000,first_arcade:139000}};
+const standardRates={month:{launch:700,economy:3900,business:5900,first:9900,first_arcade:19900},year:{business:59000,first:99000,first_arcade:139000}};
 const money=cents=>String.fromCharCode(36)+(cents/100).toLocaleString('en-US',{maximumFractionDigits:2});
 export default function MembershipPlans(){
  const [interval,setInterval]=useState('month'),[state,setState]=useState(null),[error,setError]=useState(false);

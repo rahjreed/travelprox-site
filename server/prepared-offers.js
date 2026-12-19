@@ -9,7 +9,7 @@ export const preparedSandboxPrices=Object.freeze({
   "first-founding-month": "price_1UmM6C8c4pFptBOLmTsguIT2",
   "first-standard-month": "price_1UmM6C8c4pFptBOL30oCkHKZ",
   "first_arcade-founding-month": "price_1UmM6D8c4pFptBOLI7dFPAot",
-  "first_arcade-standard-month": "price_1UmM6E8c4pFptBOL7xbgq5su",
+  "first_arcade-standard-month-199": "price_1UoU7Z8c4pFptBOL7BOg2vQk",
   "business-founding-year": "price_1UmM6E8c4pFptBOLHPJGRDWp",
   "business-standard-year": "price_1UmM6F8c4pFptBOL7a4J8Jhr",
   "first-founding-year": "price_1UmM6G8c4pFptBOLdbVCaQuw",
