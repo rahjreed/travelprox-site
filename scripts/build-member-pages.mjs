@@ -2,7 +2,8 @@ import {cp,readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 const source='public/dashboard-preview',target='dist/dashboard';
 const workspaceLoadingCss=`<style>
-html[data-tpx-boot]{visibility:hidden}
+html[data-tpx-boot] body > :not(#tpx-member-loading),
+html[data-tpx-boot] body > :not(#tpx-member-loading) *{visibility:hidden!important}
 #tpx-member-loading{visibility:visible;position:fixed;inset:0;z-index:1000;overflow:auto;box-sizing:border-box;background:#101e31;color:#f8f1e3;padding:clamp(20px,5vw,64px);font:16px/1.5 system-ui,sans-serif}
 #tpx-member-loading a{color:inherit;text-decoration:underline;text-underline-offset:.25em}
 #tpx-member-loading [aria-label="Workspace navigation"]{display:flex;flex-wrap:wrap;gap:12px 24px;margin:18px 0 42px}

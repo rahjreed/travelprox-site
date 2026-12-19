@@ -1,6 +1,6 @@
 import {ready,request,logout} from './client.js';
 import {mountDesktopShell} from './desktop-shell.js';
-document.documentElement.style.visibility='hidden';
+if(!document.documentElement.hasAttribute('data-tpx-boot'))document.documentElement.style.visibility='hidden';
 const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[plan];
 try {
   const account=await ready;window.tpxAccount=account;

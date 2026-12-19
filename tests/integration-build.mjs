@@ -51,7 +51,7 @@ test('built member pages show a public navigation frame while the protected work
  for(const page of ['','account/','passport/']){
   const html=await readFile('dist/dashboard/'+page+'index.html','utf8');
   assert.match(html,/<html data-tpx-boot/);
-  assert.match(html,/html\[data-tpx-boot\]\{visibility:hidden\}/);
+  assert.match(html,/html\[data-tpx-boot\] body > :not\(#tpx-member-loading\)/);
   assert.match(html,/#tpx-member-loading\{visibility:visible/);
   assert.match(html,/<section id="tpx-member-loading"/);
   assert.match(html,/Loading your workspace…/);
