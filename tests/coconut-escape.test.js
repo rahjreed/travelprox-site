@@ -186,6 +186,8 @@ test('twenty vacation destinations rotate with the expanded maze roster',()=>{
 
 test('last eligible tick awards the bonus once and starts a fresh clock on the next stage',()=>{
   const g=new Game();
+  assert.equal(g.bonusSecondsLeft,120);
+  assert.equal(new Game({scoringVersion:2}).bonusSecondsLeft,75);
   g.phase='play';
   g.bonusTicksLeft=1;
   g.items.clear();

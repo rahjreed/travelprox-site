@@ -1,10 +1,11 @@
 import {LEVELS,DESTINATIONS,COLS,BASE,GATE,SPAWN,TUNNEL,ORDER,OPPOSITE,VECTORS,wrap,neighbor,tileOf,index,squared,distancesFrom} from './maze.js';
 
 export const HZ = 60;
-export const TIME_BONUS_SECONDS = 75;
+export const TIME_BONUS_SECONDS = 120;
 export const TIME_BONUS_POINTS = 500;
-export const SCORING_VERSION = 2;
-const TIME_BONUS_TICKS = TIME_BONUS_SECONDS * HZ;
+export const SCORING_VERSION = 3;
+// Replay existing runs using the bonus window they started with.
+const BONUS_SECONDS_BY_VERSION = new Map([[2,75],[SCORING_VERSION,TIME_BONUS_SECONDS]]);
 // Scale every movement mode from the same base pace, in tiles per tick.
 const FULL_SPEED = 7.25 / HZ;
 const EPS = 1e-7;
@@ -104,7 +105,7 @@ function advance(a, budget, choose) {
 
 export class Game {
   constructor({scoringVersion=SCORING_VERSION}={}) {
-    this.timeBonusEnabled=scoringVersion===SCORING_VERSION;
+    this.stageBonusTicks=(BONUS_SECONDS_BY_VERSION.get(scoringVersion)??0)*HZ;
     this.start();
     this.phase='title';
   }
@@ -122,7 +123,7 @@ export class Game {
     }));
     this.eaten=0;this.coconuts=0;this.totalCoconuts=[...this.items.values()].filter(item=>item==='.').length;
     this.fruit=null;this.fruitMilestones=0;this.fruitPending=0;this.perkPickup=null;
-    this.bonusTicksLeft=this.timeBonusEnabled?TIME_BONUS_TICKS:0;
+    this.bonusTicksLeft=this.stageBonusTicks;
     this.rates=ratesFor(this.level); this.trap=null; this.resetActors();
   }
   resetActors() {
@@ -169,7 +170,7 @@ export class Game {
     if(pickup!==null&&(!PERKS.includes(pickup.kind)||!Number.isInteger(pickup.x)||!Number.isInteger(pickup.y)||!powerTiles(rows).some(t=>t.x===pickup.x&&t.y===pickup.y)||!int(pickup.ticks,PERK_PICKUP_TICKS)||pickup.ticks===0))fail();
     if(trap!==null&&(!Number.isInteger(trap.x)||!Number.isInteger(trap.y)||!'.o '.includes(rows[trap.y]?.[trap.x]??'#')))fail();
     const bonusTicksLeft=data.bonusTicksLeft===undefined?0:data.bonusTicksLeft;
-    if(!int(bonusTicksLeft,TIME_BONUS_TICKS))fail();
+    if(!int(bonusTicksLeft,TIME_BONUS_SECONDS*HZ))fail();
     const copy=JSON.parse(JSON.stringify({...data,supplies,perkPickup:pickup,freezeTicks:freeze,teleportTicks:teleport,trap,respawnTicks:respawn}));
     this.level=copy.level;this.supplies=copySupplies(copy.supplies);
     // Refund a projectile that was still in flight in an older save.
@@ -177,7 +178,7 @@ export class Game {
     if(pickup&&!this.supplies.claimed.includes(this.level))this.supplies.claimed.push(this.level);
     this.loadLevel();
     for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze','perkPickup','freezeTicks','teleportTicks','trap','respawnTicks'])this[k]=copy[k];
-    this.bonusTicksLeft=this.timeBonusEnabled?bonusTicksLeft:0;
+    this.bonusTicksLeft=Math.min(bonusTicksLeft,this.stageBonusTicks);
     this.items=new Map(copy.items);this.events=[];this.beforePause=copy.phase;this.phase='paused';
   }
   get powerExpiring() { return this.power>0 && this.power<=POWER_WARNING_TICKS; }

@@ -101,7 +101,7 @@ export async function arcadeWrite(db,input,{network=null,now=Date.now()}={}){
   const stats=await tx.get(base+'/stats/current')||{uniquePlayers:0,starts:0,completions:0,offers:0,shares:0,leads:0,consentedLeads:0};let result={ok:true},writes=[];
   if(input.operation==='start'){
    check(id(input.visitorId)&&['kai','maya'].includes(input.traveler));
-   check(input.scoringVersion===undefined||input.scoringVersion===SCORING_VERSION,'invalid-scoring-version');
+   check(input.scoringVersion===undefined||[2,SCORING_VERSION].includes(input.scoringVersion),'invalid-scoring-version');
    const vp=base+'/players/'+hash(input.visitorId),visitor=await tx.get(vp);if(!visitor)stats.uniquePlayers++;
    stats.starts++;writes.push([vp,{firstSeen:visitor?.firstSeen||stamp(now),lastSeen:stamp(now),expiresAt:stamp(now+90*86400000)}]);
    writes.push([base+'/runs/'+rid,{tokenHash:hash(token),startedAt:now,status:'playing',traveler:input.traveler,scoringVersion:input.scoringVersion??1,expiresAt:stamp(now+7*86400000)}]);result={runId:rid,token,startedAt:now};
