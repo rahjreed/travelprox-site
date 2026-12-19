@@ -284,12 +284,17 @@ function spiritCel(id,frame){
   frames.set(key,canvas);return canvas;
 }
 
-export function person(c, x, y, {id=-1, style='man', dir='down', frame=0, scared=false, flash=false, returning=false}={}) {
+export function person(c, x, y, {id=-1, style='man', dir='down', frame=0, scared=false, flash=false, returning=false, floatPhase=0}={}) {
   const cx = Math.round(x), cy = Math.round(y);
   if (returning) {
     const spirit=spiritCel(id,frame);
+    // A cosmetic wobble perpendicular to the flight direction; the engine
+    // position, route, and collision geometry are never moved.
+    const wave=Math.sin(floatPhase),sway=wave*1.25,vertical=dir==='up'||dir==='down';
     c.save();c.imageSmoothingEnabled=false;
-    c.drawImage(spirit,cx-10,cy-10);
+    c.translate(cx+(vertical?sway:0),cy+(vertical?0:sway));
+    c.rotate(wave*.11);
+    c.drawImage(spirit,-10,-10);
     c.restore();return;
   }
   const direction = dir === 'up' || dir === 'down' ? dir : 'side';
