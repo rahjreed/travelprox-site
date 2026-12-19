@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {randomUUID,createHash} from 'node:crypto';
-import {integrationFixture} from './integration-fixture.js';import {Game} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {integrationFixture} from './integration-fixture.js';import {Game,SCORING_VERSION} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 import {arcadeStudio,arcadeCampaignAction,arcadePublic,arcadeWrite,arcadeMetrics,arcadeManifest,validateCampaign,arcadeModerate,verifyReplay} from '../server/arcade.js';
 import {initializeFunnels,funnelAction} from '../server/funnels.js';import {listLeads} from '../server/member.js';
 const data={brand:'Isolated Test Travel',offer:'Your private escape',cta:'Ask your host',description:'A local acceptance campaign',image:'',video:'',offerUrl:'https://example.com/test',quizId:'',leaderboard:true,sharing:true};
 async function fixture(){const f=await integrationFixture();f.db.docs.set(f.path+'/entitlements/current',{status:'active',source:'complimentary',plan:'first_arcade',lifetime:true,validUntil:null});return f;}
 async function create(f){return arcadeCampaignAction(f.db,f.uid,{operation:'create',requestId:randomUUID(),data});}
 async function publish(f,c){return arcadeCampaignAction(f.db,f.uid,{operation:'publish',id:c.id,revision:c.revision,requestId:randomUUID()});}
-function trace(){const g=new Game();g.start();let ticks=0,seed=123,inputs=[];while(g.phase!=='over'&&ticks<108000){if(ticks%40===0){seed=(seed*1664525+1013904223)>>>0;const direction=['up','down','left','right'][seed%4];g.input(direction);inputs.push({tick:ticks,direction});}g.step();ticks++;}assert.equal(g.phase,'over');return {ticks,inputs,score:g.score,level:g.level};}
+function trace(scoringVersion=1){const g=new Game({scoringVersion});g.start();let ticks=0,seed=123,inputs=[];while(g.phase!=='over'&&ticks<108000){if(ticks%40===0){seed=(seed*1664525+1013904223)>>>0;const direction=['up','down','left','right'][seed%4];g.input(direction);inputs.push({tick:ticks,direction});}g.step();ticks++;}assert.equal(g.phase,'over');return {ticks,inputs,score:g.score,level:g.level};}
 test('Signature draft, explicit publication, stable URLs, save isolation and unpublish',async()=>{const f=await fixture(),c=await create(f);await assert.rejects(arcadePublic(f.db,c.id),/campaign-unavailable/);const p=await publish(f,c);assert.match(p.urls.game,new RegExp(c.id));assert.equal((await arcadePublic(f.db,c.id)).data.brand,data.brand);const saved=await arcadeCampaignAction(f.db,f.uid,{operation:'save',id:c.id,revision:p.revision,data:{...data,brand:'Changed draft'},requestId:randomUUID()});assert.equal((await arcadePublic(f.db,c.id)).data.brand,data.brand);const p2=await publish(f,saved);assert.equal((await arcadePublic(f.db,c.id)).data.brand,'Changed draft');assert.deepEqual(p.urls,p2.urls);await arcadeCampaignAction(f.db,f.uid,{operation:'unpublish',id:c.id,revision:p2.revision,requestId:randomUUID()});await assert.rejects(arcadePublic(f.db,c.id),/campaign-unavailable/);});
 test('Signature server denies cross-tenant saves, metrics and non-Arcade tiers',async()=>{const f=await fixture(),c=await create(f);await assert.rejects(arcadeStudio(f.db,f.other.uid),/arcade-membership-required/);f.db.docs.set(f.other.path+'/entitlements/current',{status:'active',source:'complimentary',plan:'first_arcade',lifetime:true,validUntil:null});assert.equal((await arcadeStudio(f.db,f.other.uid)).items.length,0);await assert.rejects(arcadeMetrics(f.db,f.other.uid,c.id),/campaign-not-found/);await assert.rejects(arcadeCampaignAction(f.db,f.other.uid,{operation:'save',id:c.id,revision:c.revision,data,requestId:randomUUID()}),/campaign-not-found/);});
 test('Signature campaign operation retry is idempotent; conflicting/stale writes fail',async()=>{const f=await fixture(),input={operation:'create',requestId:randomUUID(),data};assert.deepEqual(await arcadeCampaignAction(f.db,f.uid,input),await arcadeCampaignAction(f.db,f.uid,input));await assert.rejects(arcadeCampaignAction(f.db,f.uid,{...input,data:{...data,brand:'Conflict'}}),/arcade-operation-conflict/);const c=(await arcadeStudio(f.db,f.uid)).items[0];await assert.rejects(arcadeCampaignAction(f.db,f.uid,{operation:'save',id:c.id,revision:0,data,requestId:randomUUID()}),/save-conflict/);});
@@ -33,8 +33,18 @@ test('verified starter-inventory replay accepts legal power-ups and rejects an e
     if(g.phase==='play'&&powers.length){const direction=powers.shift();assert(g.usePower(direction));inputs.push({tick:ticks,direction});}
     if(ticks%40===0){seed=(seed*1664525+1013904223)>>>0;const direction=['up','down','left','right'][seed%4];g.input(direction);inputs.push({tick:ticks,direction});}g.step();ticks++;
   }
-  assert.equal(g.phase,'over');const now=Date.now(),run={startedAt:now-ticks/60*1000};const input={ticks,inputs,score:g.score,level:g.level};
+  assert.equal(g.phase,'over');const now=Date.now(),run={startedAt:now-ticks/60*1000,scoringVersion:SCORING_VERSION};const input={ticks,inputs,score:g.score,level:g.level};
   assert.equal(verifyReplay(input,run,now).score,g.score);
   const freeze=inputs.find(i=>i.direction==='freeze'),forged=[...inputs,{...freeze}].sort((a,b)=>a.tick-b.tick);
   assert.throws(()=>verifyReplay({...input,inputs:forged},run,now),/invalid-power-replay/);
+});
+
+test('ranked starts and replays accept the previous version and the new no-pause version',async()=>{
+  const f=await fixture(),c=await publish(f,await create(f)),now=Date.now();
+  for(const scoringVersion of [3,SCORING_VERSION]){
+    const start=await arcadeWrite(f.db,{operation:'start',campaign:c.id,requestId:randomUUID(),visitorId:randomUUID(),traveler:'kai',scoringVersion},{now});
+    const replay=trace(scoringVersion);
+    const result=await arcadeWrite(f.db,{operation:'finish',campaign:c.id,requestId:randomUUID(),runId:start.runId,token:start.token,...replay},{now:now+replay.ticks/60*1000});
+    assert.equal(result.verified,true);assert.equal(result.score,replay.score);
+  }
 });

@@ -3,9 +3,9 @@ import {LEVELS,DESTINATIONS,COLS,BASE,GATE,SPAWN,TUNNEL,ORDER,OPPOSITE,VECTORS,w
 export const HZ = 60;
 export const TIME_BONUS_SECONDS = 120;
 export const TIME_BONUS_POINTS = 500;
-export const SCORING_VERSION = 3;
-// Replay existing runs using the bonus window they started with.
-const BONUS_SECONDS_BY_VERSION = new Map([[2,75],[SCORING_VERSION,TIME_BONUS_SECONDS]]);
+export const SCORING_VERSION = 4;
+// Replay existing runs using the bonus window and capture pause they started with.
+const BONUS_SECONDS_BY_VERSION = new Map([[2,75],[3,120],[SCORING_VERSION,TIME_BONUS_SECONDS]]);
 // Scale every movement mode from the same base pace, in tiles per tick.
 const FULL_SPEED = 7.25 / HZ;
 const EPS = 1e-7;
@@ -106,6 +106,7 @@ function advance(a, budget, choose) {
 export class Game {
   constructor({scoringVersion=SCORING_VERSION}={}) {
     this.stageBonusTicks=(BONUS_SECONDS_BY_VERSION.get(scoringVersion)??0)*HZ;
+    this.captureFreezeTicks=scoringVersion<=3?36:0;
     this.start();
     this.phase='title';
   }
@@ -178,6 +179,9 @@ export class Game {
     if(pickup&&!this.supplies.claimed.includes(this.level))this.supplies.claimed.push(this.level);
     this.loadLevel();
     for(const k of ['lives','score','clearedLevel','lifeTicks','longestLifeTicks','player','bosses','eaten','coconuts','fruit','fruitMilestones','fruitPending','timer','age','power','combo','wave','waveTime','seed','popup','captureFreeze','perkPickup','freezeTicks','teleportTicks','trap','respawnTicks'])this[k]=copy[k];
+    // Local saves migrate to current gameplay; legacy ranked replays still use
+    // their original rules via the scoring version on the server.
+    this.captureFreeze=Math.min(this.captureFreeze,this.captureFreezeTicks);
     this.bonusTicksLeft=Math.min(bonusTicksLeft,this.stageBonusTicks);
     this.items=new Map(copy.items);this.events=[];this.beforePause=copy.phase;this.phase='paused';
   }
@@ -375,7 +379,7 @@ export class Game {
     if(Math.min(dx,COLS-dx)**2+dy**2>.52**2) return;
     if(b.scared) {
       const points=200*2**Math.min(3,this.combo++);
-      this.score+=points; this.captureFreeze=36; this.popup={x:b.x,y:b.y,points,ticks:42};
+      this.score+=points; this.captureFreeze=this.captureFreezeTicks; this.popup={x:b.x,y:b.y,points,ticks:42};
       b.state='returning'; b.scared=false; b.reverse=false; this.events.push('capture');
     } else if(!this.freezeTicks) {
       this.lives--; this.lifeTicks=0; this.phase='death'; this.timer=72; this.events.push('death');

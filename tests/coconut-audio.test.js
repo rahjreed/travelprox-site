@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ArcadeAudio} from '../public/dashboard-preview/studio/coconut-escape/audio.js';
-import {HZ,POWER_TICKS,POWER_WARNING_TICKS} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
+import {Game,HZ,POWER_TICKS,POWER_WARNING_TICKS} from '../public/dashboard-preview/studio/coconut-escape/engine.js';
 
 const param=()=>({value:0,events:[],setValueAtTime(v,t){this.events.push([v,t]);},exponentialRampToValueAtTime(v,t){this.events.push([v,t]);},linearRampToValueAtTime(v,t){this.events.push([v,t]);}});
 const node=()=>({connect(){},disconnect(){this.disconnected=true;}});
@@ -97,6 +97,19 @@ test('the percussion cue resumes from the exact remaining power time after captu
   audio.sync(partial);
   assert.equal(audio.powerLoop.source.offset,2);
   assert.equal(audio.powerLoop.source.started,audio.ctx.currentTime);
+});
+
+test('capturing a boss in a current game leaves percussion playing without restarting',()=>{
+  const audio=setup(),game=new Game();
+  game.start();for(let i=0;i<90;i++)game.step();
+  game.power=POWER_TICKS;
+  audio.sync(game);const track=audio.powerLoop;
+  const boss=game.bosses[0];Object.assign(boss,{x:game.player.x,y:game.player.y,state:'active',scared:true});
+  game.contact(boss);audio.effect('capture');audio.sync(game);
+  assert.equal(audio.powerLoop,track);assert.ok(!track.source.stopped);
+  game.step();audio.ctx.currentTime+=1/HZ;audio.sync(game);
+  assert.equal(game.power,POWER_TICKS-1);assert.equal(audio.powerLoop,track);
+  assert.equal(audio.cue.source.type,'square');
 });
 
 test('power rhythm stops on pause, expiry, mute and stop, and resumes without stacking',()=>{

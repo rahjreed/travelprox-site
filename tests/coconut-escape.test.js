@@ -132,6 +132,33 @@ test('captured bosses remain in the holding tank until all drink power expires',
   Object.assign(b,BASE,{state:'returning',scared:false});
   g.moveBoss(b);assert.equal(b.state,'exiting');
 });
+test('capturing a boss awards points without interrupting movement or the power clock',()=>{
+  const g=play(),b=g.bosses[0];
+  g.power=10*HZ;g.player.delay=0;
+  Object.assign(b,{x:g.player.x,y:g.player.y,state:'active',scared:true});
+  const score=g.score,age=g.age,power=g.power,position={x:g.player.x,y:g.player.y};
+  g.contact(b);
+  assert.equal(g.score-score,200);assert.equal(b.state,'returning');
+  assert.equal(g.captureFreeze,0);assert.equal(g.popup.points,200);
+  g.step();
+  assert.equal(g.age,age+1);assert.equal(g.power,power-1);
+  assert.notDeepEqual({x:g.player.x,y:g.player.y},position);
+  assert.equal(g.phase,'play');assert.equal(g.lives,3);
+});
+test('legacy ranked replays keep the capture freeze, while local saves migrate without losing progress',()=>{
+  for(const scoringVersion of [1,2,3]){
+    const legacy=new Game({scoringVersion});legacy.start();for(let i=0;i<90;i++)legacy.step();
+    legacy.power=10*HZ;
+    const b=legacy.bosses[0];Object.assign(b,{x:legacy.player.x,y:legacy.player.y,state:'active',scared:true});
+    legacy.contact(b);assert.equal(legacy.captureFreeze,36);
+    const power=legacy.power,age=legacy.age;
+    legacy.step();assert.equal(legacy.captureFreeze,35);assert.equal(legacy.power,power);assert.equal(legacy.age,age);
+    const restored=new Game();restored.restoreState(legacy.snapshot());restored.resume();
+    assert.equal(restored.captureFreeze,0);assert.equal(restored.score,legacy.score);assert.equal(restored.power,power);
+    restored.step();assert.equal(restored.power,power-1);assert.equal(restored.age,age+1);
+  }
+  assert.equal(new Game({scoringVersion:3}).bonusSecondsLeft,120);
+});
 test('collisions, life restart, game over, level clear and pause',()=>{
   const g=play(),p=g.player;
   for(let life=3;life>0;life--){
