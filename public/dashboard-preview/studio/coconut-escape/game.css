@@ -248,7 +248,13 @@ html.in-game.touch-landscape .shell{
 }
 html.in-game.touch-landscape .topbar{height:32px}
 html.in-game.touch-landscape .sound-tools button{padding:3px 7px}
-html.in-game.touch-landscape .mast h1{font-size:clamp(16px,3vw,22px)}
+html.touch-landscape .mast{
+  align-self:center;width:fit-content;max-width:100%;margin-inline:auto;
+  padding:3px 10px;border:1px solid #b99758;border-radius:7px;background:#081725;
+}
+html.in-game.touch-landscape .mast h1{font-size:clamp(16px,3vw,22px);color:#fff2cf}
+html.touch-landscape .mast .kicker{color:#f4d18a}
+html.in-game.touch-landscape .mast .kicker{color:#f4d18a;font-size:clamp(10px,1.35vw,12px)}
 html.in-game.touch-landscape .layout{touch-action:none}
 html.in-game.touch-landscape .pad-deck:not([hidden]){display:none}
 html.in-game.touch-landscape .deck button{min-height:36px}
