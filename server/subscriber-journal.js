@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {memberContext} from './member.js';
 import {blogAccess} from './subscriber-blog.js';
 import {readSnapshot} from './firestore.js';
@@ -21,7 +22,7 @@ async function publication(tx,id,now){
  ]);
  if(manifest?.id!==id||!blogAccess(context,billing||{},now).canEdit)throw unavailable();
  const posts=manifest.posts.filter(post=>Date.parse(post.publishAt)<=now).sort((a,b)=>b.publishAt.localeCompare(a.publishAt));
- return {path,posts,name:saved?.design?.name||'My Travel Journal'};
+ return {path,ownerUid:binding.uid,posts,name:saved?.design?.name||'My Travel Journal'};
 }
 
 export async function readSubscriberJournal(db,id,articleId,now=Date.now()){
@@ -53,4 +54,50 @@ export async function recordSubscriberJournalEvent(db,{id,articleId,event},{netw
   tx.set(key,{...stats,[counter]:stats[counter]+1,articles:{...stats.articles,[articleId]:{...current,[counter]:current[counter]+1}}});
   return {recorded:true};
  },{batchReads:true});
+}
+
+const eventIdPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const trimmed=(value,max)=>typeof value==='string'&&value.length<=max?value.trim():null;
+
+export async function captureJournalInquiry(db,input,{network,now=Date.now()}){
+ const name=trimmed(input.name,150),email=trimmed(input.email,254),message=trimmed(input.message,1200);
+ if(!journalId(input.id)||typeof input.eventId!=='string'||!eventIdPattern.test(input.eventId)
+  ||(input.articleId!==undefined&&!journalId(input.articleId))||!name||!email||!message
+  ||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||/[\u0000-\u001f\u007f<>]/.test(email))throw new HttpError(400,'invalid-journal-inquiry');
+ if(input.contactConsent!==true)throw new HttpError(400,'contact-consent-required');
+ const fingerprint=createHash('sha256').update(JSON.stringify([input.id,input.articleId||null,name,email,message])).digest('hex');
+ return db.runTransaction(async tx=>{
+  const {path,ownerUid,posts}=await publication(tx,input.id,now);
+  const article=input.articleId?posts.find(post=>post.id===input.articleId):null;
+  const key=path+'/members/'+ownerUid+'/leads/blog-'+input.eventId;
+  const existing=await tx.get(key);
+  if(existing){
+   if(existing.inquiryFingerprint!==fingerprint)throw new HttpError(409,'journal-inquiry-conflict');
+   return {ok:true};
+  }
+  if((input.articleId&&!article)||!posts.length)throw unavailable();
+  const take=await publicWriteBudget(tx,path,'journal-'+input.id,'submit',{network,now});
+  const at=new Date(now).toISOString();
+  take();
+  tx.set(key,{ownerUid,name,email,phone:'',type:'Traveler',source:'Travel Blog',quiz:'',result:article?.title||'Journal homepage',
+   sourceType:'subscriber-journal',articleId:article?.id||null,inquiryFingerprint:fingerprint,
+   status:'New',notes:'',follow:'',revision:0,createdAt:at,date:at.slice(0,10),
+   consent:['Email'],contactConsent:true,marketingConsent:false,consentAt:at,noticeVersion:'tpx-journal-inquiry-v1',
+   responses:[['Trip inquiry',message]]
+  },true);
+  return {ok:true};
+ },{batchReads:true});
+}
+
+export async function readJournalInquiries(db,uid,after=''){
+ if(typeof after!=='string'||(after&&(!after.startsWith('blog-')||!eventIdPattern.test(after.slice(5)))))throw new HttpError(400,'invalid-journal-cursor');
+ return readSnapshot(db,async tx=>{
+  const {path}=await memberContext(tx,uid);
+  const rows=await tx.list(path+'/members/'+uid+'/leads',{
+   limit:26,after,equals:{field:'sourceType',value:'subscriber-journal'},
+   fields:['name','email','result','createdAt','responses']
+  });
+  return {inquiries:rows.slice(0,25).map(({id,data})=>({id,name:data.name,email:data.email,article:data.result,
+   createdAt:data.createdAt,message:data.responses?.[0]?.[1]||''})),next:rows.length>25?rows[24].id:null};
+ });
 }

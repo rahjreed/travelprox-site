@@ -38,10 +38,11 @@ export class Firestore {
     if(paths.some(p=>!docs.has(root+'/'+p)))throw new Error('firestore-batch-incomplete');
     return paths.map(p=>docs.get(root+'/'+p));
   }
-  async list(collection, {limit = 25, after = '', fields, transaction} = {}) {
+  async list(collection, {limit = 25, after = '', fields, equals, transaction} = {}) {
     const parts=collection.split('/'),collectionId=parts.pop(),parent=parts.length?root+'/'+parts.join('/'):root;
     const query = {from:[{collectionId}],orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit};
     if (after) query.startAt = {values:[{referenceValue:root + '/' + collection + '/' + after}],before:false};
+    if (equals) query.where={fieldFilter:{field:{fieldPath:equals.field},op:'EQUAL',value:encode(equals.value)}};
     if (fields) query.select = {fields:fields.map(fieldPath => ({fieldPath}))};
     const rows = await this.call(parent + ':runQuery',{method:'POST',body:{structuredQuery:query,...(transaction ? {transaction} : {})}});
     return rows.filter(row => row.document).map(({document}) => ({id:document.name.split('/').pop(),data:decode({mapValue:{fields:document.fields || {}}})}));

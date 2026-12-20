@@ -23,6 +23,10 @@ export const createHandler=({identity=authenticate,connect=database,domainConfig
   if(req.query?.action==='subscriber-blog'){
     const {readBlog,readBlogImage,changeBlog}=await import('../server/subscriber-blog.js');
     if(req.method==='GET'){
+      if(req.query.inquiries==='1'){
+        const {readJournalInquiries}=await import('../server/subscriber-journal.js');
+        return readJournalInquiries(db,user.uid,req.query.after);
+      }
       if(req.query.articleImage)return readBlogImage(db,user.uid,req.query.articleImage);
       const {billingConfig}=await import('../server/billing.js');
       const {blogCheckoutAvailable}=await import('../server/blog-billing.js');

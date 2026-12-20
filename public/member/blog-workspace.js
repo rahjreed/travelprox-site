@@ -13,6 +13,7 @@ export async function mountBlogWorkspace(main,url){
     ['My Articles','Drafts and published posts','M4 4h13v17H4z M8 2h12v16 M7 9h7 M7 13h7','<p>No articles yet. Your drafts and published stories will appear here once storage is connected.</p>'],
     ['Blog Settings','Personalize your blog name',studioPalette,'<label>Blog name <input maxlength="100" value="My Travel Journal"></label><p>Every TPX blog uses the same professional magazine layout and color palette. For a custom design, explore Go Beyond.</p><button type="button" disabled>Save settings</button>'],
     ['Publishing Calendar','Schedule articles to go live','M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18',''],
+    ['Blog Inquiries','Read trip requests from your blog','M3 5h18v14H3z M3 6l9 7 9-7',''],
     ['Blog Analytics','See article views and offer clicks','M3 3v18h18 M6 16l5-6 4 3 6-8',''],
     ['View My Blog','See your public website','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2c-6 6-6 14 0 20 6-6 6-14 0-20','<p>Sample public blog appearance — not published.</p><h2>My Travel Journal</h2><p>Travel inspiration, destination guides and vacation tips.</p><article><h3>Explore your next adventure</h3><p>Your published articles will appear here.</p></article>']
   ];

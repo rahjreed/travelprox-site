@@ -80,7 +80,7 @@ export async function listLeads(db,uid,after='',funnelId='') {
     const {path}=await memberContext(tx,uid,true);
     await reportingFunnel(tx,path,uid,funnelId);
     const rows=await tx.list(path+'/members/'+uid+'/leads',{limit:51,after});
-    return {leads:rows.slice(0,50).filter(row=>!funnelId||row.data.funnelId===funnelId).map(row=>({...row.data,...(row.data.responses?{responses:answerPairs(row.data.responses)}:{}),id:row.id})),next:rows.length>50?rows[49].id:null};
+    return {leads:rows.slice(0,50).filter(row=>!funnelId||row.data.funnelId===funnelId).map(({id,data:{inquiryFingerprint,...lead}})=>({...lead,...(lead.responses?{responses:answerPairs(lead.responses)}:{}),id})),next:rows.length>50?rows[49].id:null};
   });
 }
 export async function updateLead(db,uid,input) {
@@ -89,7 +89,7 @@ export async function updateLead(db,uid,input) {
     const {path}=await memberContext(tx,uid,true),target=path+'/members/'+uid+'/leads/'+input.id,current=await tx.get(target);
     if(!current)throw new HttpError(404,'lead-not-found');
     if((current.revision||0)!==input.revision)throw new HttpError(409,'save-conflict');
-    const lead={...current,...(current.responses?{responses:current.responses.map(row=>Array.isArray(row)?{question:row[0],answer:row[1]}:row)}:{}),status:input.status,notes:input.notes,follow:input.follow,revision:input.revision+1,updatedAt:new Date().toISOString()};tx.set(target,lead);return {lead:{...lead,...(lead.responses?{responses:answerPairs(lead.responses)}:{}),id:input.id}};
+    const lead={...current,...(current.responses?{responses:current.responses.map(row=>Array.isArray(row)?{question:row[0],answer:row[1]}:row)}:{}),status:input.status,notes:input.notes,follow:input.follow,revision:input.revision+1,updatedAt:new Date().toISOString()};tx.set(target,lead);const {inquiryFingerprint,...visible}=lead;return {lead:{...visible,...(lead.responses?{responses:answerPairs(lead.responses)}:{}),id:input.id}};
   });
 }
 export async function publishAsset(db,uid,{type,quizId,publish},{upload=publicationMedia()}={}) {

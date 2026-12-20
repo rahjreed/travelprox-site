@@ -140,6 +140,25 @@ export const journalStyles = `
 }
 .blog-website .bw-footer-brand {font:500 clamp(22px,3vw,34px)/1.1 var(--bw-serif);letter-spacing:-.035em}
 .blog-website .bw-footer-link {display:inline-flex;align-items:center;min-height:44px;font-size:.8rem;font-weight:650}
+.blog-website .bw-inquiry {
+ max-width:740px;margin:0 auto clamp(35px,6vw,85px);padding:clamp(23px,5vw,55px);
+ background:var(--bw-paper);border-top:4px solid var(--bw-brass);color:var(--bw-teal)
+}
+.blog-website .bw-inquiry h2 {font:500 clamp(30px,5vw,49px)/1.05 var(--bw-serif);letter-spacing:-.04em;margin-bottom:14px}
+.blog-website .bw-inquiry form {display:grid;gap:16px;margin-top:20px}
+.blog-website .bw-inquiry label {display:grid;gap:5px;font-size:.92rem;font-weight:650}
+.blog-website .bw-inquiry input:not([type=checkbox]),.blog-website .bw-inquiry textarea {
+ width:100%;min-height:44px;border:1px solid #9caa9c;border-radius:4px;padding:9px 12px;
+ background:#fff;color:var(--bw-ink);font:inherit
+}
+.blog-website .bw-inquiry .bw-inquiry-consent {display:flex;align-items:start;gap:10px;font-weight:500}
+.blog-website .bw-inquiry input[type=checkbox] {accent-color:var(--bw-teal);width:17px;height:17px;margin:3px 0 0;flex:none}
+.blog-website .bw-inquiry button {justify-self:start;border:0;margin:0;cursor:pointer}
+.blog-website .bw-inquiry button:disabled {opacity:.65;cursor:default}
+@media(max-width:780px) {
+ .blog-website .bw-inquiry {margin-inline:var(--bw-gutter)}
+ .blog-website .bw-nav {gap:clamp(12px,4vw,36px)}
+}
 @media(min-width:960px) {
  .blog-website .bw-featured {grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)}
  .blog-website .bw-featured .bw-card-copy {margin-left:-54px;box-shadow:0 20px 50px #142e301a}

@@ -92,6 +92,36 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  const name=design.querySelector('input');
  const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
+ const inbox=panels.get('Blog Inquiries');
+ const inboxTile=[...tools.children].find(tile=>tile.querySelector('h3')?.textContent==='Blog Inquiries');
+ const inboxStatus=el('p','');inboxStatus.role='status';
+ const inquiryRows=el('div','');
+ let inquiryCursor='',inquiriesLoading=false;
+ async function loadInquiries(reset){
+  if(inquiriesLoading)return;
+  inquiriesLoading=true;moreInquiries.disabled=true;
+  if(reset){inquiryRows.replaceChildren();inquiryCursor='';}
+  inboxStatus.textContent='Loading inquiries…';
+  try{
+   const result=await request(endpoint+'&inquiries=1'+(inquiryCursor?'&after='+encodeURIComponent(inquiryCursor):''));
+   for(const inquiry of result.inquiries){
+    const row=el('article','');row.className='panel';
+    const title=el('h3',inquiry.name),email=el('a',inquiry.email);
+    email.href='mailto:'+encodeURIComponent(inquiry.email).replace('%40','@');
+    const message=el('p',inquiry.message);message.style.whiteSpace='pre-wrap';
+    row.append(title,email,el('p',inquiry.article+' · '+new Date(inquiry.createdAt).toLocaleDateString()),message);
+    inquiryRows.append(row);
+   }
+   inquiryCursor=result.next||'';
+   moreInquiries.hidden=!inquiryCursor;
+   inboxStatus.textContent=inquiryRows.childElementCount?'':'No inquiries yet. Readers can send trip requests from your published blog.';
+  }catch{
+   inboxStatus.textContent='Inquiries could not be loaded. Reopen this panel to try again.';
+  }finally{inquiriesLoading=false;moreInquiries.disabled=false;}
+ }
+ const moreInquiries=button('Load more inquiries',()=>loadInquiries(false));moreInquiries.hidden=true;
+ inbox.append(inboxStatus,inquiryRows,moreInquiries);
+ inboxTile.addEventListener('click',()=>loadInquiries(true));
  const open=label=>[...tools.children].find(b=>b.querySelector('h3')?.textContent===label)?.click();
  const article=()=>({id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image,imageAlt:alt.value.trim()});
  let savedArticle=JSON.stringify(article());

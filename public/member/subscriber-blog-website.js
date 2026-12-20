@@ -110,6 +110,49 @@ function articlePage(article,base,name,onOffer){
  return detail;
 }
 
+function inquiryForm(submit,articleId){
+ const section=el('section',undefined,'bw-inquiry');
+ section.id='trip-inquiry';
+ section.append(el('h2','Let’s plan your next trip'),el('p','Tell us what you have in mind and we’ll follow up by email.'));
+ const form=el('form');
+ function field(text,control,name,max){
+  const label=el('label',text);
+  control.name=name;control.maxLength=max;control.required=true;
+  label.append(control);form.append(label);
+  return control;
+ }
+ const name=field('Your name',el('input'),'name',150);name.autocomplete='name';
+ const email=field('Email address',el('input'),'email',254);email.type='email';email.autocomplete='email';
+ const message=field('What kind of trip are you planning?',el('textarea'),'message',1200);message.rows=4;
+ const agreement=el('label',undefined,'bw-inquiry-consent'),consent=el('input');
+ consent.type='checkbox';consent.required=true;
+ agreement.append(consent,el('span','The travel advisor may email me about this request.'));
+ const button=el('button','Send trip inquiry','bw-button');button.type='submit';
+ const status=el('p',undefined,'bw-inquiry-status');status.role='status';
+ form.append(agreement,button,status);section.append(form);
+ if(!submit)button.disabled=true;
+ let pending=null;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!submit||button.disabled)return;
+  const inquiry={name:name.value.trim(),email:email.value.trim(),message:message.value.trim(),contactConsent:consent.checked};
+  if(!inquiry.name||!inquiry.message){status.textContent='Please enter your name and tell us a little about your trip.';return;}
+  const key=JSON.stringify(inquiry);
+  if(pending?.key!==key)pending={key,eventId:crypto.randomUUID()};
+  const controls=[name,email,message,consent,button];
+  controls.forEach(control=>control.disabled=true);
+  status.textContent='Sending your inquiry…';
+  try{
+   await submit({...inquiry,eventId:pending.eventId,...(articleId?{articleId}:{})});
+   form.reset();pending=null;
+   status.textContent='Thanks! Your trip inquiry was sent.';
+  }catch(error){status.textContent=error.message;}
+  finally{controls.forEach(control=>control.disabled=false);}
+ };
+ if(!submit)status.textContent='This form accepts inquiries on your published blog.';
+ return section;
+}
+
 function footer(name){
  const section=el('footer',undefined,'bw-footer');
  const copy=el('div');
@@ -118,7 +161,7 @@ function footer(name){
  return section;
 }
 
-export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace=blog&view=website',publicSite=false,onOffer}={}){
+export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace=blog&view=website',publicSite=false,onOffer,onInquiry}={}){
  const articles=publicSite?state.articles:state.articles.filter(article=>article.status==='preview-published');
  const selected=new URLSearchParams(location.search).get('article');
  const article=articles.find(item=>item.id===selected);
@@ -138,7 +181,7 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
  masthead.append(link(name,base,'bw-brand-name'));
  const nav=el('nav',undefined,'bw-nav');
  nav.setAttribute('aria-label','Journal navigation');
- nav.append(link('Home',base),link('Articles',base+'#articles'));
+ nav.append(link('Home',base),link('Articles',base+'#articles'),link('Plan a Trip','#trip-inquiry'));
  masthead.append(nav);page.append(masthead);
 
  const main=el('section',undefined,'bw-main');
@@ -163,6 +206,7 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
   }
   main.append(stories);
  }
+ main.append(inquiryForm(onInquiry,article?.id));
  page.append(main,footer(name));
  root.replaceChildren(page);
 }
