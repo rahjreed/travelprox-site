@@ -13,7 +13,6 @@ const pages=new Map([
   ['/dashboard/studio/','Travel Studio'],
   ['/dashboard/studio/prompts/','Prompt Studio'],
   ['/dashboard/studio/prompterson/','Mr. Prompterson'],
-  ['/dashboard/studio/academy/','Crash Course'],
   ['/dashboard/business/','Business Tools'],
   ['/dashboard/business/funnel-library/','My Funnels'],
   ['/dashboard/business/leads/','Lead Studio'],
@@ -58,7 +57,7 @@ export async function mountMemberNavigation(account,logout,initialJourney){
         void navigate(new URL(target,location.origin),!refresh,undefined,refresh);
       }});
     }
-    if(['/dashboard/studio/prompts/','/dashboard/studio/prompterson/','/dashboard/studio/academy/'].includes(path)){
+    if(['/dashboard/studio/prompts/','/dashboard/studio/prompterson/'].includes(path)){
       const {mountCreatorPage}=await import('./creator-pages.js');
       editor=await mountCreatorPage(container,url,signal);
     }

@@ -7,9 +7,8 @@ const studioRoute=route==='/dashboard/studio';
 const studioQuery=new URLSearchParams(location.search);
 const blogStudio=studioRoute&&studioQuery.get('workspace')==='blog';
 const marketingRoute=['/dashboard/business','/dashboard/business/funnel-library','/dashboard/business/leads','/dashboard/business/analytics','/dashboard/business/links','/dashboard/business/website','/dashboard/business/funnels'].includes(route);
-const mainRoute=marketingRoute||['/dashboard','/dashboard/missions','/dashboard/passport','/dashboard/studio/prompts','/dashboard/studio/prompterson','/dashboard/studio/academy'].includes(route)||(studioRoute&&!blogStudio);
-const journeyPage=mainRoute||route==='/dashboard/studio/academy';
-const initialJourney=journeyPage?signedIn
+const mainRoute=marketingRoute||['/dashboard','/dashboard/missions','/dashboard/passport','/dashboard/studio/prompts','/dashboard/studio/prompterson'].includes(route)||(studioRoute&&!blogStudio);
+const initialJourney=mainRoute?signedIn
   .then(()=>request('/api/member',{action:'journey',operation:'celebrate'}))
   .then(data=>({data}),error=>({error})):null;
 let needsBackgroundJourney=false;
@@ -69,12 +68,7 @@ try {
     appendSignOut(main,logout,path.includes('/business/website/'));
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
-  if(journeyPage){
-    const {missionExperience}=await import('./missions.js');
-    await missionExperience({initialJourney});
-  }else{
-    needsBackgroundJourney=!path.includes('/website/preview/');
-  }
+  needsBackgroundJourney=!path.includes('/website/preview/');
   }
   // Blog Studio preview: separate full-screen workspace, no billing or database writes.
   if(blogStudio){

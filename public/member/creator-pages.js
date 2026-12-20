@@ -24,11 +24,6 @@ export async function mountCreatorPage(main,url,signal){
     const {mountPromptStudio}=await import('/dashboard/studio/prompts/prompt.js');
     return mountPromptStudio({main,url,generate:fields=>request('/api/member',{action:'activity',kind:'script',operation:'generate',fields})});
   }
-  if(path.endsWith('/academy')){
-    return attachWorkspace(main.querySelector('[data-course-workspace]'),{
-      path:'/dashboard/studio/academy/course/?embedded=1',title:'Marketing No-Crash Course',signal
-    });
-  }
   const launch=main.querySelector('.launch-button');
   const workspace=document.createElement('section');
   workspace.className='panel';
