@@ -1,4 +1,5 @@
 import {scheduleOperationalAlert} from '../server/operation-report.js';
+import {cancelBlogRenewal,createBlogCheckout,processBlogEvent} from '../server/blog-billing.js';
 import {loadOfferConfig} from '../server/offer-runtime.js';
 import {organizationWebhook} from '../server/private-jet.js';
 import {endpoint,body,HttpError} from '../server/http.js';
@@ -28,7 +29,10 @@ export const createHandler=({identity=authenticate,connect=database,configuratio
   if(req.query?.webhook==='1'){
     if(req.method!=='POST')throw new HttpError(405,'method-not-allowed');
     const stripe=client(config),event=verifiedStripeEvent(await rawRequest(req),req.headers['stripe-signature'],config,stripe);
-    const db=await connect();config=await loadOfferConfig(db,config);const organization=await organizationWebhook(db,event,{config,stripe});
+    const db=await connect();
+    const blog=await processBlogEvent(db,event,stripe);
+    if(blog)return {received:true,...blog};
+    config=await loadOfferConfig(db,config);const organization=await organizationWebhook(db,event,{config,stripe});
     const result=organization||await processStripeEvent(db,event,{config,stripe});
     if(event.type==='invoice.payment_failed'&&!['ignored','duplicate','protected'].includes(result.outcome))scheduleOperationalAlert({kind:'payment-failure',code:'sandbox-invoice-payment-failed'},async()=>db);
     console.info('TPX sandbox webhook',event.id,result.outcome);return {received:true,...result};
@@ -38,6 +42,11 @@ export const createHandler=({identity=authenticate,connect=database,configuratio
   const payload=req.method==='POST'&&typeof req[Symbol.asyncIterator]==='function'?{body:(await rawRequest(req,4096)).toString('utf8')}:req;
   const input=req.method==='POST'?body(payload,['plan','ui','action','purpose','kind','quoteId','confirmed','interval']):null;
   const db=await connect();
+  if(input?.action==='blog-checkout'||input?.action==='blog-cancel'){
+    if(Object.keys(input).length!==1)throw new HttpError(400,'unexpected-field');
+    const operation=input.action==='blog-checkout'?createBlogCheckout:cancelBlogRenewal;
+    return operation(db,user.uid,{config,stripe:client(config)});
+  }
   if(input?.interval!==undefined&&input.action)throw new HttpError(400,'unexpected-field');
   config=await loadOfferConfig(db,config,{uid:user.uid,interval:input?.interval??req.query?.interval});
   if(input)delete input.interval;

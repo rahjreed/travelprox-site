@@ -5,32 +5,31 @@ import {randomUUID} from 'node:crypto';
 const initial=()=>({revision:0,design:{name:'My Travel Journal',layout:'Magazine',accent:'#b9914c'},articles:[]});
 const standardize=state=>({...state,design:{name:state.design?.name||'My Travel Journal',layout:'Magazine',accent:'#b9914c'}});
 const DAY=86400000;
-// Keep preview testing open until the separately verified add-on billing flow is ready.
-const trialEnforced=()=>process.env.TPX_BLOG_TRIAL_ENFORCED==='true';
-export function blogTrial(state,now=Date.now(),enforced=trialEnforced()){
- const started=Date.parse(state.trialStartedAt||''),valid=Number.isFinite(started);
- const daysRemaining=valid?Math.max(0,Math.ceil((started+30*DAY-now)/DAY)):30;
- return {activated:valid,daysRemaining,expiresAt:valid?new Date(started+30*DAY).toISOString():null,expired:valid&&daysRemaining===0,canEdit:!enforced||(valid&&daysRemaining>0),testing:!enforced,priceCents:1997,upgradeRequested:!!state.upgradeRequestedAt};
+export const blogPriceCents=1997;
+export function blogTrial(createdAt, billing={}, now=Date.now()){
+ const started=Date.parse(createdAt||'');
+ const expires=Number.isFinite(started)?started+30*DAY:0;
+ const daysRemaining=Math.max(0,Math.ceil((expires-now)/DAY));
+ const paid=Date.parse(billing.paidThrough||'')>now;
+ return {daysRemaining,expiresAt:expires?new Date(expires).toISOString():null,
+  expired:daysRemaining===0,paid,canEdit:paid||daysRemaining>0,priceCents:blogPriceCents,
+  cancelScheduled:billing.cancelScheduled===true};
 }
-const response=state=>({...state,trial:blogTrial(state)});
+const response=(state,profile,billing)=>({...state,trial:blogTrial(profile.createdAt,billing)});
 const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const fail=()=>{throw new HttpError(400,'invalid-blog-data')};
 export async function readBlog(db,uid){
- return readSnapshot(db,async tx=>{const c=await memberContext(tx,uid);return response(standardize(await tx.get(c.path+'/state/subscriberBlog')||initial()));});
+ return readSnapshot(db,async tx=>{const c=await memberContext(tx,uid);const [state,billing]=await Promise.all([tx.get(c.path+'/state/subscriberBlog'),tx.get(c.path+'/billing/blog')]);return response(standardize(state||initial()),c.profile,billing||{});});
 }
 export async function changeBlog(db,uid,{operation,revision,data}){
  if(!Number.isSafeInteger(revision)||revision<0||!data||typeof data!=='object'||Array.isArray(data))fail();
  return db.runTransaction(async tx=>{
-  const c=await memberContext(tx,uid),path=c.path+'/state/subscriberBlog',current=await tx.get(path)||initial();
+  const c=await memberContext(tx,uid),path=c.path+'/state/subscriberBlog';
+  const [saved,billing]=await Promise.all([tx.get(path),tx.get(c.path+'/billing/blog')]);
+  const current=saved||initial();
   if(current.revision!==revision)throw new HttpError(409,'save-conflict');
   const next=standardize(structuredClone(current));
-  if(operation==='activate-trial'){
-   if(!next.trialStartedAt)next.trialStartedAt=new Date().toISOString();
-  }else if(operation==='request-upgrade'){
-   if(!next.trialStartedAt)fail();
-   if(!next.upgradeRequestedAt)next.upgradeRequestedAt=new Date().toISOString();
-  }else{
-  if(!blogTrial(next).canEdit)throw new HttpError(403,'blog-trial-inactive');
+  if(!blogTrial(c.profile.createdAt,billing||{}).canEdit)throw new HttpError(403,'blog-trial-inactive');
   if(operation==='design'){
    if(!str(data.name,100)||!data.name.trim())fail();
    next.design.name=data.name.trim();
@@ -51,9 +50,8 @@ export async function changeBlog(db,uid,{operation,revision,data}){
    if(!next.articles.some(a=>a.id===data.id))throw new HttpError(404,'article-not-found');
    next.articles=next.articles.filter(a=>a.id!==data.id);
   }else fail();
-  }
   next.revision++;
   if(Buffer.byteLength(JSON.stringify(next))>650000)throw new HttpError(400,'preview-storage-limit');
-  tx.set(path,next);return response(next);
+  tx.set(path,next);return response(next,c.profile,billing||{});
  });
 }

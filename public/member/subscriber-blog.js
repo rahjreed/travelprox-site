@@ -31,18 +31,43 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  const trialPanel=document.createElement('section');trialPanel.className='panel';trialPanel.style.cssText='border:1px solid #b9914c;margin:16px 0;padding:20px';
  root.querySelector('.panel').after(trialPanel);
  function renderTrial(){
-  const t=state.trial;if(!t)return;
+  const t=state.trial;
+  if(!t)return;
   trialPanel.replaceChildren();
-  const heading=document.createElement('h2');heading.textContent=t.activated?(t.expired?'Your 30-day trial has ended':t.daysRemaining+' days remaining in your free blog trial'):'Your first 30 days of Blog Studio are free';
+  const heading=document.createElement('h2');
   const message=document.createElement('p');
-  message.textContent=!t.activated?'Activate your one-time complimentary trial whenever you are ready.':t.expired?'Your articles are preserved. Continue with Blog Studio when paid access becomes available.':t.daysRemaining<=3?'Your trial is ending soon. Keep your articles and continue with Blog Studio for the planned monthly rate.':t.daysRemaining<=9?'Keep your publishing momentum going. Continue with Blog Studio after your trial.':'Create articles and build your travel content library during your complimentary trial.';
-  const terms=document.createElement('p');terms.textContent='Then $19.97/month with your explicit approval. No automatic charges. Active TPX membership required.';
-  trialPanel.append(heading,message,terms);
-  if(t.testing){const note=document.createElement('p');note.textContent='Testing mode: access remains complimentary even after the countdown ends. Paid checkout and email reminders are not yet connected.';trialPanel.append(note);}
-  const progress=document.createElement('progress');progress.max=30;progress.value=t.daysRemaining;progress.setAttribute('aria-label','Complimentary days remaining');if(t.activated)trialPanel.append(progress);
+  heading.textContent=t.paid?'Your Blog Studio subscription is active':t.expired?'Your 30 free days have ended':t.daysRemaining+' days of free Blog Studio access remaining';
+  message.textContent=t.paid
+    ?(t.cancelScheduled?'Renewal is canceled. You can edit until the end of your paid billing period.':'Blog Studio renews separately at $19.97/month. You can cancel its renewal here.')
+    :t.expired?'Your drafts are saved. Subscribe separately for $19.97/month to unlock editing and publishing.':'Your 30 free days started when you created your TPX account. There is no automatic charge at the end.';
+  trialPanel.append(heading,message);
+  const returned=workspaceUrl.searchParams.get('blogCheckout')==='success';
+  if(returned&&!t.paid){
+    const pending=document.createElement('p');pending.textContent='Waiting for Stripe to confirm your Blog Studio payment.';
+    const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Check payment status';
+    refresh.onclick=async()=>{try{state=await request(endpoint);render();}catch(error){status.textContent=error.message;}};
+    trialPanel.append(pending,refresh);
+    return;
+  }
+  if((!t.expired&&!t.paid)||t.cancelScheduled)return;
   const action=document.createElement('button');action.type='button';
-  action.textContent=!t.activated?'Activate my 30-day trial':t.upgradeRequested?'Continuation interest saved':'I want to continue after my trial';
-  action.disabled=t.upgradeRequested;action.onclick=()=>change(t.activated?'request-upgrade':'activate-trial',{});trialPanel.append(action);
+  action.textContent=t.paid?'Cancel Blog Studio renewal':'Subscribe to Blog Studio · $19.97/month';
+  action.disabled=!state.checkoutAvailable;
+  action.onclick=async()=>{
+   if(t.paid&&!confirm('Cancel Blog Studio renewal? Access continues through the current paid period.'))return;
+   if(busy)return;
+   busy=true;
+   action.disabled=true;
+   try{
+    const result=await request('/api/billing',{action:t.paid?'blog-cancel':'blog-checkout'});
+    if(!t.paid){busy=false;location.assign(result.url);return;}
+    state=await request(endpoint);
+    render();
+   }catch(error){status.textContent=error.message==='blog-checkout-pending'?'A checkout is already being processed. Return here once Stripe confirms it.':error.message;}
+   finally{busy=false;action.disabled=false;}
+  };
+  trialPanel.append(action);
+  if(!state.checkoutAvailable){const note=document.createElement('p');note.textContent='Blog Studio checkout is currently unavailable.';trialPanel.append(note);}
  }
  const previewUrl='/dashboard/studio/?workspace=blog&view=website';
  const previewTile=[...tools.children].find(b=>b.querySelector('h3')?.textContent==='View My Blog');
@@ -86,7 +111,7 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   for(const b of [...buttons,...editor.querySelectorAll('button'),...library.querySelectorAll('button'),...calendar.querySelectorAll('button')])b.disabled=!allowed;
   for(const field of [...fields,name,...calendar.querySelectorAll('input')])field.disabled=!allowed;
  }
- async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state=await request(endpoint,{operation,revision:state.revision,data});render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
+ async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
  file.onchange=()=>{const f=file.files[0];if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>130000){file.value='';status.textContent='Choose a PNG, JPEG or WebP image under 130 KB for this preview.';return;}reading=true;const reader=new FileReader();reader.onload=()=>{image=String(reader.result);reading=false;};reader.onerror=()=>{reading=false;status.textContent='Image could not be read.';};reader.readAsDataURL(f);};
  async function saveArticle(){if(reading||busy)return false;const previous=new Set(state.articles.map(a=>a.id));const snapshot=article();const ok=await change('article',snapshot);if(ok){if(!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';savedArticle=JSON.stringify({...snapshot,id});}return ok;}
  save.onclick=saveArticle;publish.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))location.assign(previewUrl);};

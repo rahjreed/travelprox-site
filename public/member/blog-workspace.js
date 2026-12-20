@@ -4,7 +4,7 @@ import {studioPalette} from './page-content.js';
 export async function mountBlogWorkspace(main,url){
   const header=main.querySelector(':scope>header');
   const root=document.createElement('section');root.id='blog-studio';
-  root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>30 days free · Blog Studio</strong><p>Activate your one-time blog trial, then choose whether to continue for $19.97/month. Complimentary testing access remains available; public publishing is not connected yet.</p></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
+  root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>Blog Studio access</strong><p>Your first 30 days are free from account creation. After that, subscribe separately for $19.97/month if you want to keep editing.</p></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
   main.replaceChildren(...[header,root].filter(Boolean));
   const tools=root.querySelector('#blog-tools'),view=root.querySelector('#blog-view');
   const {connectBlogStudio}=await import('./subscriber-blog.js');

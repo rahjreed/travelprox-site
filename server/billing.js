@@ -17,7 +17,7 @@ export function billingConfig(env=process.env){
   const publishableKey=/^pk_test_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PUBLISHABLE_KEY||'')?env.STRIPE_TEST_PUBLISHABLE_KEY:null;
   const embeddedEnabled=syncEnabled&&env.TPX_STRIPE_TEST_EMBEDDED==='true'&&!!publishableKey;
   const portalRequested=syncEnabled&&env.TPX_STRIPE_TEST_PORTAL==='true',planChangesEnabled=nativeEnabled||portalRequested;
-  return {configured,prices,accountId,embeddedEnabled,publishableKey,key:env.STRIPE_TEST_SECRET_KEY,syncEnabled,webhookSecret:env.STRIPE_TEST_WEBHOOK_SECRET,planChangesEnabled,nativeEnabled,portalEnabled:portalRequested&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_CONFIGURATION||'')&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION||''),portalConfiguration:env.STRIPE_TEST_PORTAL_CONFIGURATION,portalBillingConfiguration:env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION};
+  return {configured,prices,accountId,blogPrice:env.STRIPE_TEST_PRICE_BLOG,embeddedEnabled,publishableKey,key:env.STRIPE_TEST_SECRET_KEY,syncEnabled,webhookSecret:env.STRIPE_TEST_WEBHOOK_SECRET,planChangesEnabled,nativeEnabled,portalEnabled:portalRequested&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_CONFIGURATION||'')&&/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION||''),portalConfiguration:env.STRIPE_TEST_PORTAL_CONFIGURATION,portalBillingConfiguration:env.STRIPE_TEST_PORTAL_BILLING_CONFIGURATION};
 }
 async function context(tx,uid){
   const user=await tx.get('users/'+uid);if(!user)throw new HttpError(404,'account-not-provisioned');

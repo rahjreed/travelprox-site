@@ -22,7 +22,11 @@ export const createHandler=({identity=authenticate,connect=database,domainConfig
   const connected=performance.now();
   if(req.query?.action==='subscriber-blog'){
     const {readBlog,changeBlog}=await import('../server/subscriber-blog.js');
-    if(req.method==='GET')return readBlog(db,user.uid);
+    if(req.method==='GET'){
+      const {billingConfig}=await import('../server/billing.js');
+      const {blogCheckoutAvailable}=await import('../server/blog-billing.js');
+      return {...await readBlog(db,user.uid),checkoutAvailable:!!blogCheckoutAvailable(billingConfig())};
+    }
     if(!trustedPreviewOrigin(req.headers?.origin))throw new HttpError(403,'blog-origin-denied');
     return changeBlog(db,user.uid,body(req,['operation','revision','data'],300000));
   }
