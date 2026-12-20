@@ -61,3 +61,26 @@ test('expired workspaces retain drafts and require a separate verified blog paym
  await processBlogEvent(db,event('customer.subscription.deleted',subscription),stripe);
  assert.equal((await readBlog(db,uid)).trial.canEdit,false);
 });
+
+test('First Class + Arcade includes Blog Studio beyond the trial and blocks a separate checkout',async()=>{
+ const {db,uid,path}=await integrationFixture();
+ const profile=await db.get('users/'+uid);
+ db.docs.set('users/'+uid,{...profile,createdAt:new Date(Date.now()-31*day).toISOString()});
+ const grant=await db.get(path+'/entitlements/current');
+ db.docs.set(path+'/entitlements/current',{...grant,plan:'first_arcade'});
+ const included=await readBlog(db,uid);
+ assert.equal(included.trial.included,true);
+ assert.equal(included.trial.canEdit,true);
+ assert.equal(included.trial.paid,false);
+ await changeBlog(db,uid,{operation:'design',revision:0,data:{name:'Included Blog Studio'}});
+ const stripe={
+  accounts:{retrieve:async()=>({id:config.accountId})},
+  prices:{retrieve:async()=>({id:config.blogPrice,active:true,livemode:false,currency:'usd',unit_amount:1997,billing_scheme:'per_unit',recurring:{interval:'month',interval_count:1,usage_type:'licensed'},product:{active:true,livemode:false,metadata:{tpx_app:'travel-pro-x-blog'}}})}
+ };
+ await assert.rejects(createBlogCheckout(db,uid,{config,stripe}),/blog-access-already-active/);
+ db.docs.set(path+'/entitlements/current',grant);
+ const downgraded=await readBlog(db,uid);
+ assert.equal(downgraded.trial.included,false);
+ assert.equal(downgraded.trial.canEdit,false);
+ assert.equal(downgraded.design.name,'Included Blog Studio');
+});

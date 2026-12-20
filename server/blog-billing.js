@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
 import {memberContext} from './member.js';
-import {blogPriceCents,blogTrial} from './subscriber-blog.js';
+import {blogPriceCents,blogAccess} from './subscriber-blog.js';
 
 const app='travel-pro-x-blog';
 const objectId=value=>typeof value==='string'?value:value?.id;
@@ -32,9 +32,9 @@ export async function createBlogCheckout(db,uid,{config,stripe,now=Date.now()}){
  validateBlogPrice(price,config.blogPrice);
 
  const prepare=async retired=>db.runTransaction(async tx=>{
-  const {workspaceId,profile}=await memberContext(tx,uid),path=blogPath(workspaceId);
+  const context=await memberContext(tx,uid),{workspaceId,profile}=context,path=blogPath(workspaceId);
   const current=await tx.get(path)||{};
-  if(blogTrial(profile.createdAt,current,now).canEdit)throw new HttpError(409,'blog-access-already-active');
+  if(blogAccess(context,current,now).canEdit)throw new HttpError(409,'blog-access-already-active');
   if(current.attempt&&current.attempt.id!==retired)return {workspaceId,profile,record:current};
   const record={version:(current.version||0)+1,attempt:{id:randomUUID(),priceId:config.blogPrice,createdAt:now}};
   tx.set(path,record);

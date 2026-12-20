@@ -15,11 +15,16 @@ export function blogTrial(createdAt, billing={}, now=Date.now()){
   expired:daysRemaining===0,paid,canEdit:paid||daysRemaining>0,priceCents:blogPriceCents,
   cancelScheduled:billing.cancelScheduled===true};
 }
-const response=(state,profile,billing)=>({...state,trial:blogTrial(profile.createdAt,billing)});
+export function blogAccess({profile,entitlements},billing,now){
+ const trial=blogTrial(profile.createdAt,billing,now);
+ const included=entitlements.active&&entitlements.plan==='first_arcade';
+ return {...trial,included,canEdit:trial.canEdit||included};
+}
+const response=(state,context,billing)=>({...state,trial:blogAccess(context,billing)});
 const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const fail=()=>{throw new HttpError(400,'invalid-blog-data')};
 export async function readBlog(db,uid){
- return readSnapshot(db,async tx=>{const c=await memberContext(tx,uid);const [state,billing]=await Promise.all([tx.get(c.path+'/state/subscriberBlog'),tx.get(c.path+'/billing/blog')]);return response(standardize(state||initial()),c.profile,billing||{});});
+ return readSnapshot(db,async tx=>{const c=await memberContext(tx,uid);const [state,billing]=await Promise.all([tx.get(c.path+'/state/subscriberBlog'),tx.get(c.path+'/billing/blog')]);return response(standardize(state||initial()),c,billing||{});});
 }
 export async function changeBlog(db,uid,{operation,revision,data}){
  if(!Number.isSafeInteger(revision)||revision<0||!data||typeof data!=='object'||Array.isArray(data))fail();
@@ -29,7 +34,7 @@ export async function changeBlog(db,uid,{operation,revision,data}){
   const current=saved||initial();
   if(current.revision!==revision)throw new HttpError(409,'save-conflict');
   const next=standardize(structuredClone(current));
-  if(!blogTrial(c.profile.createdAt,billing||{}).canEdit)throw new HttpError(403,'blog-trial-inactive');
+  if(!blogAccess(c,billing||{}).canEdit)throw new HttpError(403,'blog-trial-inactive');
   if(operation==='design'){
    if(!str(data.name,100)||!data.name.trim())fail();
    next.design.name=data.name.trim();
@@ -52,6 +57,6 @@ export async function changeBlog(db,uid,{operation,revision,data}){
   }else fail();
   next.revision++;
   if(Buffer.byteLength(JSON.stringify(next))>650000)throw new HttpError(400,'preview-storage-limit');
-  tx.set(path,next);return response(next,c.profile,billing||{});
+  tx.set(path,next);return response(next,c,billing||{});
  });
 }

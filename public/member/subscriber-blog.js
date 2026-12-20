@@ -36,20 +36,22 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   trialPanel.replaceChildren();
   const heading=document.createElement('h2');
   const message=document.createElement('p');
-  heading.textContent=t.paid?'Your Blog Studio subscription is active':t.expired?'Your 30 free days have ended':t.daysRemaining+' days of free Blog Studio access remaining';
-  message.textContent=t.paid
+  heading.textContent=t.included?'Blog Studio is included with First Class + Arcade':t.paid?'Your Blog Studio subscription is active':t.expired?'Your 30 free days have ended':t.daysRemaining+' days of free Blog Studio access remaining';
+  message.textContent=t.included
+    ?(t.paid&&!t.cancelScheduled?'Your plan includes Blog Studio. You can cancel your separate Blog Studio renewal below.':'Your First Class + Arcade membership includes Blog Studio at no extra charge.')
+    :t.paid
     ?(t.cancelScheduled?'Renewal is canceled. You can edit until the end of your paid billing period.':'Blog Studio renews separately at $19.97/month. You can cancel its renewal here.')
     :t.expired?'Your drafts are saved. Subscribe separately for $19.97/month to unlock editing and publishing.':'Your 30 free days started when you created your TPX account. There is no automatic charge at the end.';
   trialPanel.append(heading,message);
   const returned=workspaceUrl.searchParams.get('blogCheckout')==='success';
-  if(returned&&!t.paid){
+  if(returned&&!t.paid&&!t.included){
     const pending=document.createElement('p');pending.textContent='Waiting for Stripe to confirm your Blog Studio payment.';
     const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Check payment status';
     refresh.onclick=async()=>{try{state=await request(endpoint);render();}catch(error){status.textContent=error.message;}};
     trialPanel.append(pending,refresh);
     return;
   }
-  if((!t.expired&&!t.paid)||t.cancelScheduled)return;
+  if((!t.paid&&(t.included||!t.expired))||t.cancelScheduled)return;
   const action=document.createElement('button');action.type='button';
   action.textContent=t.paid?'Cancel Blog Studio renewal':'Subscribe to Blog Studio · $19.97/month';
   action.disabled=!state.checkoutAvailable;
