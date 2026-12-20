@@ -1,6 +1,6 @@
 import {ready,request,logout} from './client.js';
 import {mountDesktopShell} from './desktop-shell.js';
-if(!document.documentElement.hasAttribute('data-tpx-boot'))document.documentElement.style.visibility='hidden';
+document.documentElement.style.visibility='hidden';
 const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[plan];
 try {
   const account=await ready;window.tpxAccount=account;
@@ -176,8 +176,4 @@ try {
     const {mountWorkspace}=await import('./workspace.js');mountWorkspace();
   }
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
-finally{
-  document.getElementById('tpx-member-loading')?.remove();
-  document.documentElement.removeAttribute('data-tpx-boot');
-  document.documentElement.style.visibility='visible';
-}
+finally{document.documentElement.style.visibility='visible';}

@@ -47,15 +47,10 @@ test('private workspace appearance is applied before bootstrap and excluded from
  const recorder=await readFile('dist/prompterson/index.html','utf8');assert.ok(recorder.includes('/member/workspace-theme.js'));
 });
 
-test('built member pages show a public navigation frame while the protected workspace starts',async()=>{
+test('built member pages keep their content hidden until startup without showing a loading skeleton',async()=>{
  for(const page of ['','account/','passport/']){
   const html=await readFile('dist/dashboard/'+page+'index.html','utf8');
-  assert.match(html,/<html data-tpx-boot/);
-  assert.match(html,/html\[data-tpx-boot\] body > :not\(#tpx-member-loading\)/);
-  assert.match(html,/#tpx-member-loading\{visibility:visible/);
-  assert.match(html,/<section id="tpx-member-loading"/);
-  assert.match(html,/Loading your workspace…/);
+  assert.match(html,/<style>html\{visibility:hidden\}<\/style>/);
+  assert.doesNotMatch(html,/tpx-member-loading|data-tpx-boot|Loading your workspace…/);
  }
- const arcade=await readFile('dist/coconut-escape/index.html','utf8');
- assert.doesNotMatch(arcade,/tpx-member-loading|data-tpx-boot/);
 });

@@ -1,20 +1,6 @@
 import {cp,readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 const source='public/dashboard-preview',target='dist/dashboard';
-const workspaceLoadingCss=`<style>
-html[data-tpx-boot] body > :not(#tpx-member-loading),
-html[data-tpx-boot] body > :not(#tpx-member-loading) *{visibility:hidden!important}
-#tpx-member-loading{visibility:visible;position:fixed;inset:0;z-index:1000;overflow:auto;box-sizing:border-box;background:#101e31;color:#f8f1e3;padding:clamp(20px,5vw,64px);font:16px/1.5 system-ui,sans-serif}
-#tpx-member-loading a{color:inherit;text-decoration:underline;text-underline-offset:.25em}
-#tpx-member-loading [aria-label="Workspace navigation"]{display:flex;flex-wrap:wrap;gap:12px 24px;margin:18px 0 42px}
-#tpx-member-loading [role=status]{max-width:32rem;border-top:1px solid #748198;padding-top:20px}
-html[data-dx1-theme=light] #tpx-member-loading{background:#f5eddd;color:#172338}
-</style>`;
-const workspaceLoadingFrame=`<section id="tpx-member-loading" aria-label="Travel Pro X workspace">
-<strong>TRAVEL PRO X</strong>
-<div role="navigation" aria-label="Workspace navigation"><a href="/dashboard/">Dashboard</a><a href="/dashboard/studio/">Travel Studio</a><a href="/dashboard/missions/">Missions</a><a href="/dashboard/business/">Business Tools</a><a href="/dashboard/account/">Account</a></div>
-<p role="status">Loading your workspace…</p>
-</section>`;
 await cp(source,target,{recursive:true});
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,item.name);if(item.isDirectory())await walk(file);else if(item.name.endsWith('.html')){
   let text=await readFile(file,'utf8');text=text.replaceAll('/dashboard-preview/','/dashboard/');
@@ -36,10 +22,9 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
   });
   const relative=path.relative(target,file).split(path.sep).join('/');
   const shellCss=relative.startsWith('business/website/preview/')||relative.startsWith('studio/coconut-escape/')?'':'<link rel="stylesheet" href="/member/desktop-shell.css">';
-  if(shellCss)text=text.replace('<html ','<html data-tpx-boot ')
-    .replace('<body>','<body class="dx2-workspace">'+workspaceLoadingFrame);
+  if(shellCss)text=text.replace('<body>','<body class="dx2-workspace">');
   const workspaceCss=shellCss?'<script src="/member/workspace-theme.js"></script>'+(relative.startsWith('account/')?'<link rel="stylesheet" href="/member/account.css">':'')+'<link rel="stylesheet" href="/member/workspace.css">':'';
-  text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css">'+shellCss+workspaceCss+(shellCss?workspaceLoadingCss:'<style>html{visibility:hidden}</style>')+'<script type="module" src="/member/dashboard.js"></script></head>');
+  text=text.replace('</head>','<link rel="stylesheet" href="/member/management.css">'+shellCss+workspaceCss+'<style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
   await writeFile(file,text);
 }}}
 await walk(target);
