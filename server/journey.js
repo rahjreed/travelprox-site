@@ -15,16 +15,18 @@ export async function journey(db,uid,input={}) {
   if(Object.keys(input).some(k=>!['action','operation','lesson','answer'].includes(k))||(input.operation!==undefined&&!['celebrate','check','confirm-recording'].includes(input.operation))||(input.operation!=='check'&&(input.lesson!==undefined||input.answer!==undefined)))throw new HttpError(400,'invalid-action');
   return db.runTransaction(async tx=>{
     const {path,workspaceId,entitlements}=await memberContext(tx,uid);
-    let [old,quizzes,website,links,ledger,funnelManifest]=await Promise.all([
+    const [old,quizzes,savedWebsite,links,ledger,funnelManifest]=await Promise.all([
       tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),
       tx.get(path+'/state/links'),rewardState(tx,path),tx.get(path+'/publishing/current')
     ]);
-    let funnelEvidence=null,funnelPublished=false;
-    if(funnelManifest){const rows=await tx.list(path+'/funnels',{limit:25}),drafts=await Promise.all(rows.filter(row=>row.data.ownerUid===uid&&row.data.workspaceId===workspaceId).map(async row=>({id:row.id,draft:await tx.get(path+'/funnels/'+row.id+'/content/draft')})));const ready=drafts.filter(row=>row.draft?.website&&row.draft?.quiz);funnelEvidence=ready.find(row=>funnelManifest.publishedIds.slice(0,entitlements.funnels).includes(row.id))||ready[0];if(funnelEvidence){website={data:funnelEvidence.draft.website};const published=await tx.get(path+'/funnels/'+funnelEvidence.id+'/publications/current');funnelPublished=funnelManifest.publishedIds.slice(0,entitlements.funnels).includes(funnelEvidence.id)&&!!published?.website&&!!published?.quiz;}}
+    const quizIds=(quizzes?.data||[]).map(q=>q.id);
+    const [publications,{evidence:funnelEvidence,published:funnelPublished}]=await Promise.all([
+      Promise.all(['site',...quizIds].map(id=>tx.get('published/'+workspaceId+'_'+id))),
+      readFunnelEvidence(tx,path,uid,workspaceId,funnelManifest,entitlements.funnels)
+    ]);
+    const website=funnelEvidence?{data:funnelEvidence.draft.website}:savedWebsite;
     const before=JSON.stringify(ledger),now=new Date().toISOString(),business=entitlements.funnels>0;
     const eligible=journeySteps.filter(id=>business||!['quiz','website','publish','links'].includes(id));
-    const quizIds=(quizzes?.data||[]).map(q=>q.id);
-    const publications=await Promise.all(['site',...quizIds].map(id=>tx.get('published/'+workspaceId+'_'+id)));
     const siteLive=funnelManifest?(funnelPublished?{data:website.data}:null):publications[0],quizLive=funnelPublished||publications.slice(1).some(Boolean),connected=!!funnelEvidence||quizIds.includes(website?.data?.quiz);
     // Only the old server-observed milestones carry forward. Self-reported claims remain archived.
     if(!ledger.migrated){
@@ -78,5 +80,20 @@ export async function journey(db,uid,input={}) {
     }
     if(JSON.stringify(ledger)!==before)tx.set(path+'/state/accomplishments',ledger);
     return {achievements:Object.keys(ledger.achievements),completed,eligible,next:eligible.find(id=>!completed[id])||null,xp:ledger.xp,celebration,recordingConfirmed:!!ledger.recordingConfirmedAt,recordingVerified:!!ledger.achievements.record,destinationPassed:Object.keys(ledger.destinationChecks),destinationChecks:Object.fromEntries(Object.entries(destinationChecks).map(([id,{tip,question,options}])=>[id,{tip,question,options}])),publication:{connected,quizLive:connected&&!!publications[quizIds.indexOf(website.data.quiz)+1],siteLive:!!siteLive&&connected&&siteLive.data?.quiz===website.data.quiz},lessons:ledger.lessons||{travel:[],business:[]},today,checks:Object.fromEntries(Object.entries(checks).map(([id,{question,options}])=>[id,{question,options}]))};
-  });
+  },{batchReads:true});
+}
+
+async function readFunnelEvidence(tx,path,uid,workspaceId,manifest,limit){
+  if(!manifest)return {evidence:null,published:false};
+  const folder=path+'/funnels';
+  const rows=await tx.list(folder,{limit:25});
+  const drafts=await Promise.all(rows
+    .filter(row=>row.data.ownerUid===uid&&row.data.workspaceId===workspaceId)
+    .map(async row=>({id:row.id,draft:await tx.get(folder+'/'+row.id+'/content/draft')})));
+  const ready=drafts.filter(row=>row.draft?.website&&row.draft?.quiz);
+  const publishedIds=manifest.publishedIds.slice(0,limit);
+  const evidence=ready.find(row=>publishedIds.includes(row.id))||ready[0];
+  if(!evidence||!publishedIds.includes(evidence.id))return {evidence,published:false};
+  const publication=await tx.get(folder+'/'+evidence.id+'/publications/current');
+  return {evidence,published:!!publication?.website&&!!publication?.quiz};
 }

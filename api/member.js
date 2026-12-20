@@ -14,7 +14,12 @@ import {ensureDomainFresh} from '../server/domain-maintenance.js';
 import {readFunnels,initializeFunnels,funnelAction} from '../server/funnels.js';
 import {managedAdapters,activateReservedDomains,managedEnabled,managedStatus} from '../server/managed-domains.js';
 export const createHandler=({identity=authenticate,connect=database,domainConfig=domainAutomationConfig,domainAdapters=domainVerificationAdapters}={})=>endpoint(['GET','POST'],async req=>{
-  const user=await identity(req),db=await connect();
+  const measured=process.env.VERCEL_GIT_COMMIT_REF==='preview/multi-tenant-foundation'&&req.method==='POST';
+  const start=performance.now();
+  const user=await identity(req);
+  const authenticated=performance.now();
+  const db=await connect();
+  const connected=performance.now();
   if(req.query?.action==='subscriber-blog'){
     const {readBlog,changeBlog}=await import('../server/subscriber-blog.js');
     if(req.method==='GET')return readBlog(db,user.uid);
@@ -66,6 +71,7 @@ export const createHandler=({identity=authenticate,connect=database,domainConfig
     return customDomainAction(db,user.uid,input,input.operation==='verify'?{automation:await managedEnabled(db,input.hostname)?managedAdapters(db):domainAdapters(domainConfig(),db)||readOnlyDomainAdapters(db)}:{});
   }
   const result=await ({activity,journey,save:saveMemberState,profile:updateProfile,lead:updateLead,publish:publishAsset})[input.action](db,user.uid,input);
+  if(measured&&input.action==='journey'&&input.operation==='celebrate')console.info('member-navigation journey',JSON.stringify({authMs:Math.round(authenticated-start),connectMs:Math.round(connected-authenticated),dbMs:Math.round(performance.now()-connected)}));
   if(input.action==='publish'&&input.publish)await activateReservedDomains(db,user.uid);return result;
 });
 export default createHandler();

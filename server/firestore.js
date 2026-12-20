@@ -46,7 +46,7 @@ export class Firestore {
     const rows = await this.call(parent + ':runQuery',{method:'POST',body:{structuredQuery:query,...(transaction ? {transaction} : {})}});
     return rows.filter(row => row.document).map(({document}) => ({id:document.name.split('/').pop(),data:decode({mapValue:{fields:document.fields || {}}})}));
   }
-  async runTransaction(action,{readOnly=false}={}) {
+  async runTransaction(action,{readOnly=false,batchReads=readOnly}={}) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const {transaction} = await this.call(root + ':beginTransaction', {method:'POST',body:{options:readOnly?{readOnly:{}}:{readWrite:{}}}});
       const writes = [];
@@ -55,7 +55,7 @@ export class Firestore {
       const pending=new Map();let scheduled=false;
       const batched=path=>new Promise((resolve,reject)=>{pending.set(path,{resolve,reject});if(scheduled)return;scheduled=true;queueMicrotask(async()=>{scheduled=false;const group=[...pending];pending.clear();try{for(let offset=0;offset<group.length;offset+=100){const part=group.slice(offset,offset+100),values=await this.getMany(part.map(([p])=>p),transaction);part.forEach(([,promise],i)=>promise.resolve(values[i]));}}catch(error){group.forEach(([,promise])=>promise.reject(error));}});});
       const tx = {
-        get: path => { if (writing) throw new Error('reads-before-writes'); if(!reads.has(path))reads.set(path,readOnly?batched(path):this.get(path,transaction));return reads.get(path).then(value=>structuredClone(value)); },
+        get: path => { if (writing) throw new Error('reads-before-writes'); if(!reads.has(path))reads.set(path,batchReads?batched(path):this.get(path,transaction));return reads.get(path).then(value=>structuredClone(value)); },
         list: (collection, options) => { if (writing) throw new Error('reads-before-writes'); return this.list(collection,{...options,transaction}); },
         set: (path, data, create = false) => { if(readOnly)throw new Error('read-only-transaction');writing = true; writes.push({update:{name:root + '/' + path,fields:encode(data).mapValue.fields}, ...(create ? {currentDocument:{exists:false}} : {})}); },
         delete: path => { if(readOnly)throw new Error('read-only-transaction');writing = true; writes.push({delete:root + '/' + path}); }
