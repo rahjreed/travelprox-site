@@ -4,9 +4,13 @@ import {HttpError} from './http.js';
 import {publicationMedia} from './publication-media.js';
 import {randomUUID} from 'node:crypto';
 const aboutHeadings=['About Me','About Us'];
+const imageData=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+export const journalProfilePhotoPath=path=>path+'/state/subscriberBlogProfilePhoto';
 export function journalDetails(design){
  return {name:design?.name||'My Travel Journal',aboutHeading:design?.aboutHeading==='About Us'?'About Us':'About Me',
-  aboutBio:typeof design?.aboutBio==='string'?design.aboutBio:''};
+  aboutBio:typeof design?.aboutBio==='string'?design.aboutBio:'',
+  profilePhotoAlt:typeof design?.profilePhotoAlt==='string'?design.profilePhotoAlt:'',
+  signature:typeof design?.signature==='string'?design.signature:''};
 }
 const initial=()=>({revision:0,articles:[]});
 const standardize=state=>({...state,design:{...journalDetails(state.design),layout:'Magazine',accent:'#b9914c'}});
@@ -31,7 +35,8 @@ const manifestPath=path=>path+'/state/subscriberBlogPublic';
 const imagePath=(path,id)=>path+'/blogImages/'+id;
 const postPath=(path,id)=>path+'/blogPublicPosts/'+id;
 const publicLink=id=>'/travel-journal/?journal='+encodeURIComponent(id);
-const response=(state,context,billing,manifest={},analytics={})=>({...state,
+const response=(state,context,billing,manifest={},analytics={},profilePhoto='')=>({...state,
+ design:{...state.design,profilePhoto},
  articles:state.articles.map(a=>({...a,publication:manifest.posts?.find(post=>post.id===a.id)||null})),
  publicUrl:manifest.id?publicLink(manifest.id):null,analytics,
  trial:blogAccess(context,billing)});
@@ -40,14 +45,14 @@ const fail=()=>{throw new HttpError(400,'invalid-blog-data')};
 export async function readBlog(db,uid,{includeImages=false}={}){
  return readSnapshot(db,async tx=>{
   const c=await memberContext(tx,uid);
-  const [saved,billing,manifest,analytics]=await Promise.all([
-   tx.get(c.path+'/state/subscriberBlog'),tx.get(c.path+'/billing/blog'),tx.get(manifestPath(c.path)),tx.get(c.path+'/state/subscriberBlogAnalytics')
+  const [saved,billing,manifest,analytics,profilePhoto]=await Promise.all([
+   tx.get(c.path+'/state/subscriberBlog'),tx.get(c.path+'/billing/blog'),tx.get(manifestPath(c.path)),tx.get(c.path+'/state/subscriberBlogAnalytics'),tx.get(journalProfilePhotoPath(c.path))
   ]);
   const state=standardize(saved||initial());
   if(includeImages){
    state.articles=await Promise.all(state.articles.map(async a=>a.hasImage?{...a,image:(await tx.get(imagePath(c.path,a.id)))?.data||''}:a));
   }
-  return response(state,c,billing||{},manifest||{},analytics||{});
+  return response(state,c,billing||{},manifest||{},analytics||{},profilePhoto?.data);
  });
 }
 export async function readBlogImage(db,uid,id){
@@ -63,10 +68,12 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
  if(!Number.isSafeInteger(revision)||revision<0||!data||typeof data!=='object'||Array.isArray(data))fail();
  return db.runTransaction(async tx=>{
   const c=await memberContext(tx,uid),path=c.path+'/state/subscriberBlog';
-  const [saved,billing,publicState,analytics]=await Promise.all([
-   tx.get(path),tx.get(c.path+'/billing/blog'),tx.get(manifestPath(c.path)),tx.get(c.path+'/state/subscriberBlogAnalytics')
+  const profilePath=journalProfilePhotoPath(c.path);
+  const [saved,billing,publicState,analytics,savedProfilePhoto]=await Promise.all([
+   tx.get(path),tx.get(c.path+'/billing/blog'),tx.get(manifestPath(c.path)),tx.get(c.path+'/state/subscriberBlogAnalytics'),tx.get(profilePath)
   ]);
   let manifest=publicState||{id:null,posts:[]};
+  let profilePhoto=savedProfilePhoto?.data||'';
   const current=saved||initial();
   if(current.revision!==revision)throw new HttpError(409,'save-conflict');
   const next=standardize(structuredClone(current));
@@ -75,12 +82,22 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
    if(!str(data.name,100)||!data.name.trim())fail();
    if(data.aboutHeading!==undefined&&!aboutHeadings.includes(data.aboutHeading))fail();
    if(data.aboutBio!==undefined&&!str(data.aboutBio,1600))fail();
+   if(data.signature!==undefined&&!str(data.signature,400))fail();
+   if(data.profilePhotoAlt!==undefined&&!str(data.profilePhotoAlt,160))fail();
+   if(data.profilePhoto!==undefined&&(!str(data.profilePhoto,85000)||(data.profilePhoto&&!imageData.test(data.profilePhoto))))fail();
+   if(data.profilePhoto!==undefined){
+    profilePhoto=manifest.id&&data.profilePhoto?await upload(c.workspaceId,'blog-profile',data.profilePhoto):data.profilePhoto;
+    if(profilePhoto)tx.set(profilePath,{data:profilePhoto});
+    else if(savedProfilePhoto)tx.delete(profilePath);
+   }
+   if(data.signature!==undefined)next.design.signature=data.signature.trim();
+   if(data.profilePhotoAlt!==undefined)next.design.profilePhotoAlt=data.profilePhotoAlt.trim();
    next.design.name=data.name.trim();
    if(data.aboutHeading!==undefined)next.design.aboutHeading=data.aboutHeading;
    if(data.aboutBio!==undefined)next.design.aboutBio=data.aboutBio.trim();
   }else if(operation==='article'){
    if(!str(data.title,140)||!data.title.trim()||!str(data.category,80)||!str(data.body,20000)||!str(data.seo,160)||!str(data.cta,100)||!str(data.url,2048)||!str(data.image,180000))fail();
-   if(data.image&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.image))fail();
+   if(data.image&&!imageData.test(data.image))fail();
    if(data.imageAlt!==undefined&&!str(data.imageAlt,160))fail();
    if(data.url){try{const u=new URL(data.url);if(u.protocol!=='https:'||u.username||u.password)fail();}catch{fail();}}
    const old=data.id?next.articles.find(a=>a.id===data.id):null;
@@ -99,6 +116,13 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
    if(!Number.isFinite(publishAt)||operation==='schedule-public'&&(publishAt<=now||old&&Date.parse(old.publishAt)<=now))fail();
    const photo=a.hasImage?(await tx.get(imagePath(c.path,a.id)))?.data||'':a.image||'';
    const image=await upload(c.workspaceId,'blog',photo);
+   if(profilePhoto.startsWith('data:')){
+    const hostedProfilePhoto=await upload(c.workspaceId,'blog-profile',profilePhoto);
+    if(hostedProfilePhoto!==profilePhoto){
+     profilePhoto=hostedProfilePhoto;
+     tx.set(profilePath,{data:profilePhoto});
+    }
+   }
    const publication={id:a.id,title:a.title,category:a.category,body:a.body,seo:a.seo,cta:a.cta,url:a.url,image,imageAlt:a.imageAlt||'',publishAt:new Date(publishAt).toISOString()};
    const entry={id:a.id,publishAt:publication.publishAt,title:a.title,category:a.category,excerpt:articleExcerpt(a.body),...(image!==photo?{image,imageAlt:publication.imageAlt}:{})};
    if(!manifest.id){
@@ -133,7 +157,7 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
   }else fail();
   next.revision++;
   if(Buffer.byteLength(JSON.stringify(next))>650000)throw new HttpError(400,'preview-storage-limit');
-  tx.set(path,next);return response(next,c,billing||{},manifest,analytics||{});
+  tx.set(path,next);return response(next,c,billing||{},manifest,analytics||{},profilePhoto);
  });
 }
 

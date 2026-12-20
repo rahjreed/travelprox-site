@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {memberContext} from './member.js';
-import {blogAccess,journalDetails} from './subscriber-blog.js';
+import {blogAccess,journalDetails,journalProfilePhotoPath} from './subscriber-blog.js';
 import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
 import {publicWriteBudget} from './public-rate-limit.js';
@@ -30,9 +30,12 @@ export async function readSubscriberJournal(db,id,articleId,now=Date.now()){
   const {path,posts,design}=await publication(tx,id,now);
   if(articleId!==undefined&&(!journalId(articleId)||!posts.some(post=>post.id===articleId)))throw unavailable();
   const selected=articleId||posts[0]?.id;
-  const article=selected?await tx.get(path+'/blogPublicPosts/'+selected):null;
+  const [article,profilePhoto]=await Promise.all([
+   selected?tx.get(path+'/blogPublicPosts/'+selected):null,
+   tx.get(journalProfilePhotoPath(path))
+  ]);
   if(articleId&&!article)throw unavailable();
-  return {design,articles:articleId?[article]:posts.map(post=>({...post,...(article?.id===post.id?{image:article.image,imageAlt:article.imageAlt}:{})}))};
+  return {design:{...design,profilePhoto:profilePhoto?.data||''},articles:articleId?[article]:posts.map(post=>({...post,...(article?.id===post.id?{image:article.image,imageAlt:article.imageAlt}:{})}))};
  });
 }
 

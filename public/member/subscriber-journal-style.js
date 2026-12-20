@@ -146,6 +146,18 @@ export const journalStyles = `
  padding:clamp(23px,5vw,49px);background:#eee8db;color:var(--bw-teal);
  border-top:2px solid var(--bw-brass);scroll-margin-top:24px
 }
+.blog-website .bw-about-intro {display:grid;justify-items:start;gap:14px}
+.blog-website .bw-profile-portrait {
+ display:block;width:clamp(78px,12vw,128px);height:auto;aspect-ratio:1;object-fit:cover;
+ border:2px solid var(--bw-brass);border-radius:50%
+}
+.blog-website .bw-signature {
+ display:flex;gap:18px;align-items:center;margin-top:32px;padding:19px 0 0;border-top:1px solid var(--bw-rule)
+}
+.blog-website .bw-signature .bw-profile-portrait {width:68px;flex:none}
+.blog-website .bw-signature p {
+ color:var(--bw-teal);white-space:pre-wrap;font:italic 400 clamp(18px,2.5vw,26px)/1.4 var(--bw-serif)
+}
 .blog-website .bw-about h2 {font:500 clamp(30px,5vw,49px)/1.05 var(--bw-serif);letter-spacing:-.045em}
 .blog-website .bw-about-copy p {white-space:pre-line;line-height:1.75}
 .blog-website .bw-about-copy p+p {margin-top:14px}

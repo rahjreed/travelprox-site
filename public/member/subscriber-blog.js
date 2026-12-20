@@ -90,14 +90,19 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  const buttons=[...editor.querySelectorAll('button'),...design.querySelectorAll('button')];
  const [save,privatePreview,saveDesign]=buttons;
  const name=design.querySelector('[name="name"]'),aboutHeading=design.querySelector('[name="aboutHeading"]'),aboutBio=design.querySelector('[name="aboutBio"]');
- const settingsFields=[name,aboutHeading,aboutBio];
+ const profileFile=design.querySelector('[name="profilePhoto"]'),profileAlt=design.querySelector('[name="profilePhotoAlt"]'),signature=design.querySelector('[name="signature"]');
+ const settingsFields=[name,aboutHeading,aboutBio,profileFile,profileAlt,signature];
+ let profilePhoto=state.design.profilePhoto||'',readingProfile=false;
  function fillSettings(){
   name.value=state.design.name;
   aboutHeading.value=state.design.aboutHeading||'About Me';
   aboutBio.value=state.design.aboutBio||'';
+  profileAlt.value=state.design.profilePhotoAlt||'';
+  signature.value=state.design.signature||'';
  }
  fillSettings();
- const settingsDirty=()=>name.value!==state.design.name||aboutHeading.value!==(state.design.aboutHeading||'About Me')||aboutBio.value!==(state.design.aboutBio||'');
+ const settingsDirty=()=>name.value!==state.design.name||aboutHeading.value!==(state.design.aboutHeading||'About Me')||aboutBio.value!==(state.design.aboutBio||'')
+  ||profilePhoto!==(state.design.profilePhoto||'')||profileAlt.value!==(state.design.profilePhotoAlt||'')||signature.value!==(state.design.signature||'');
  const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
  const inbox=panels.get('Blog Inquiries');
@@ -130,6 +135,38 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  const moreInquiries=button('Load more inquiries',()=>loadInquiries(false));moreInquiries.hidden=true;
  inbox.append(inboxStatus,inquiryRows,moreInquiries);
  inboxTile.addEventListener('click',()=>loadInquiries(true));
+ const profilePreview=el('img','');
+ profilePreview.alt='';
+ profilePreview.style.cssText='display:block;width:108px;height:108px;object-fit:cover;border-radius:50%;margin:8px 0';
+ const profileStatus=el('p','');profileStatus.role='status';
+ const removeProfile=button('Remove About photo',()=>{
+  if(readingProfile||busy)return;
+  profilePhoto='';profileAlt.value='';profileFile.value='';
+  profileStatus.textContent='Save settings to remove this photo.';
+  refreshProfilePhoto();
+ });
+ function refreshProfilePhoto(){
+  if(profilePhoto)profilePreview.src=profilePhoto;
+  else profilePreview.removeAttribute('src');
+  profilePreview.style.display=profilePhoto?'block':'none';
+  removeProfile.hidden=!profilePhoto;
+  removeProfile.disabled=readingProfile||state.trial?.canEdit===false;
+ }
+ profileFile.closest('label').after(profilePreview,removeProfile,profileStatus);
+ profileFile.onchange=async()=>{
+  const selected=profileFile.files[0];
+  if(!selected||readingProfile||busy){profileFile.value='';return;}
+  readingProfile=true;saveDesign.disabled=true;removeProfile.disabled=true;
+  profileStatus.textContent='Preparing your photo…';
+  try{
+   profilePhoto=await prepareBlogImage(selected,{maxSide:640,encodedLimit:80000});
+   profileStatus.textContent='Photo ready. Save settings to use it on your blog.';
+  }catch(error){profileStatus.textContent=error.message;}
+  finally{
+   readingProfile=false;profileFile.value='';saveDesign.disabled=state.trial?.canEdit===false;refreshProfilePhoto();
+  }
+ };
+ refreshProfilePhoto();
  const open=label=>[...tools.children].find(b=>b.querySelector('h3')?.textContent===label)?.click();
  const article=()=>({id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image,imageAlt:alt.value.trim()});
  let savedArticle=JSON.stringify(article());
@@ -238,8 +275,10 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   const allowed=state.trial?.canEdit!==false;
   for(const b of [...buttons,...editor.querySelectorAll('button'),...library.querySelectorAll('button'),...calendar.querySelectorAll('button')])b.disabled=!allowed;
   for(const field of [...fields,...settingsFields,...calendar.querySelectorAll('input')])field.disabled=!allowed;
+  saveDesign.disabled=!allowed||readingProfile;
+  refreshProfilePhoto();
  }
- async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message==='image-hosting-unavailable'?'Image hosting is temporarily unavailable. Your draft is saved. Try publishing again shortly.':e.message;return false;}finally{busy=false;}}
+ async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message==='image-hosting-unavailable'?'Image hosting is temporarily unavailable. Please try again shortly.':e.message;return false;}finally{busy=false;}}
  file.onchange=async()=>{
   const selected=file.files[0];
   if(!selected)return;
@@ -261,12 +300,21 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  });
  privatePreview.after(publish);
  saveDesign.onclick=async()=>{
-  const data={name:name.value,aboutHeading:aboutHeading.value,aboutBio:aboutBio.value};
-  if(await change('design',data)&&name.value===data.name&&aboutHeading.value===data.aboutHeading&&aboutBio.value===data.aboutBio)fillSettings();
+  if(readingProfile||busy)return;
+  const photo=profilePhoto;
+  const data={name:name.value,aboutHeading:aboutHeading.value,aboutBio:aboutBio.value,profilePhotoAlt:profileAlt.value,signature:signature.value};
+  if(photo!==(state.design.profilePhoto||''))data.profilePhoto=photo;
+  if(!await change('design',data))return;
+  profilePhoto=state.design.profilePhoto||'';
+  if(name.value===data.name&&aboutHeading.value===data.aboutHeading&&aboutBio.value===data.aboutBio
+   &&profileAlt.value===data.profilePhotoAlt&&signature.value===data.signature)fillSettings();
+  profileStatus.textContent='';
+  status.textContent='Blog settings saved.';
+  refreshProfilePhoto();
  };
  editor.append(button('Start fresh',clear),button('Remove featured image',()=>{if(reading)return;image='';alt.value='';file.value='';imageStatus.textContent='';reflect();}));
  for(const b of buttons)b.disabled=false;
  reflect();
  render();
- return ()=>({busy:busy||reading,dirty:articleDirty()||settingsDirty()});
+ return ()=>({busy:busy||reading||readingProfile,dirty:articleDirty()||settingsDirty()});
 }

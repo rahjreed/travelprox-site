@@ -1,7 +1,6 @@
 const maxSize=15*1024*1024;
-const encodedLimit=170000;
 
-export async function prepareBlogImage(file){
+export async function prepareBlogImage(file,{maxSide=1600,encodedLimit=170000}={}){
  if(file.size>maxSize)throw Error('Choose an image under 15 MB.');
  if(!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type)&&!(file.type===''&&/\.(jpe?g|png|webp|avif)$/i.test(file.name)))throw Error('Choose a JPG, PNG, WebP, or AVIF image.');
  const source=URL.createObjectURL(file);
@@ -12,7 +11,7 @@ export async function prepareBlogImage(file){
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('2d');
   if(!image.naturalWidth||!image.naturalHeight||!context)throw Error('Image resizing is unavailable in this browser.');
-  let size=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
+  let size=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
   for(let step=0;step<8;step++){
    canvas.width=Math.max(1,Math.round(image.naturalWidth*size));
    canvas.height=Math.max(1,Math.round(image.naturalHeight*size));

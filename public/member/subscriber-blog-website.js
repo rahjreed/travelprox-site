@@ -79,7 +79,7 @@ function articleCard(article,base,featured=false){
  return card;
 }
 
-function articlePage(article,base,name,onOffer){
+function articlePage(article,base,name,onOffer,design){
  const detail=el('article',undefined,'bw-detail');
  const hero=el('header',undefined,'bw-article-hero');
  const intro=articleIntro(article.body);
@@ -99,6 +99,7 @@ function articlePage(article,base,name,onOffer){
   appendArticleBody(body,intro.body);
   reading.append(body);
  }
+ if(design.profilePhoto||design.signature)reading.append(signatureBlock(design,name));
  const action=cta(article);
  if(action){
   action.addEventListener('click',()=>onOffer?.(article.id));
@@ -153,13 +154,33 @@ function inquiryForm(submit,articleId){
  return section;
 }
 
-function aboutSection(heading,bio){
+function profilePortrait(design){
+ const img=el('img',undefined,'bw-profile-portrait');
+ img.alt=design.profilePhotoAlt||'';img.loading='lazy';img.decoding='async';
+ img.addEventListener('error',()=>img.remove(),{once:true});img.src=design.profilePhoto;
+ return img;
+}
+
+function signatureBlock(design,name){
+ const block=el('aside',undefined,'bw-signature');
+ block.setAttribute('aria-label','Article signature');
+ if(design.profilePhoto)block.append(profilePortrait(design));
+ block.append(el('p',design.signature||name));
+ return block;
+}
+
+function aboutSection(heading,bio,design){
  const section=el('section',undefined,'bw-about');
  section.id='about';
- section.append(el('h2',heading));
- const copy=el('div',undefined,'bw-about-copy');
- for(const paragraph of bio.split(/\n\s*\n/))copy.append(el('p',paragraph.trim()));
- section.append(copy);
+ const intro=el('div',undefined,'bw-about-intro');
+ if(design.profilePhoto)intro.append(profilePortrait(design));
+ intro.append(el('h2',heading));
+ section.append(intro);
+ if(bio){
+  const copy=el('div',undefined,'bw-about-copy');
+  for(const paragraph of bio.split(/\n\s*\n/))copy.append(el('p',paragraph.trim()));
+  section.append(copy);
+ }
  return section;
 }
 
@@ -194,14 +215,14 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
  const nav=el('nav',undefined,'bw-nav');
  nav.setAttribute('aria-label','Journal navigation');
  nav.append(link('Home',base),link('Articles',base+'#articles'));
- if(bio)nav.append(link('About','#about'));
+ if(bio||state.design.profilePhoto)nav.append(link('About','#about'));
  nav.append(link('Plan a Trip','#trip-inquiry'));
  masthead.append(nav);page.append(masthead);
 
  const main=el('section',undefined,'bw-main');
  main.id='bw-journal-content';main.tabIndex=-1;
  if(article){
-  main.append(articlePage(article,base,name,onOffer));
+  main.append(articlePage(article,base,name,onOffer,state.design));
  }else{
   const [latest,...more]=articles;
   const stories=el('section',undefined,'bw-stories');
@@ -220,7 +241,7 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
   }
   main.append(stories);
  }
- if(bio)main.append(aboutSection(heading,bio));
+ if(bio||state.design.profilePhoto)main.append(aboutSection(heading,bio,state.design));
  main.append(inquiryForm(onInquiry,article?.id));
  page.append(main,footer(name));
  root.replaceChildren(page);
