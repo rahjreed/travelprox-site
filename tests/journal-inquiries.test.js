@@ -38,3 +38,10 @@ test('the homepage can capture requests and unpublished article IDs or unchecked
  await captureJournalInquiry(db,{...input,articleId:undefined},budget);
  assert.equal((await readJournalInquiries(db,uid)).inquiries[0].article,'Journal homepage');
 });
+
+test('a public journal homepage can accept requests before it has visible stories',async()=>{
+ const {db,input,path,uid,budget}=await fixture();
+ db.docs.set(path+'/state/subscriberBlogPublic',{id:input.id,posts:[]});
+ await captureJournalInquiry(db,{...input,articleId:undefined},budget);
+ assert.equal((await readJournalInquiries(db,uid)).inquiries[0].article,'Journal homepage');
+});

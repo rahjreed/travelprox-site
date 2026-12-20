@@ -75,7 +75,7 @@ export async function captureJournalInquiry(db,input,{network,now=Date.now()}){
    if(existing.inquiryFingerprint!==fingerprint)throw new HttpError(409,'journal-inquiry-conflict');
    return {ok:true};
   }
-  if((input.articleId&&!article)||!posts.length)throw unavailable();
+  if(input.articleId&&!article)throw unavailable();
   const take=await publicWriteBudget(tx,path,'journal-'+input.id,'submit',{network,now});
   const at=new Date(now).toISOString();
   take();
