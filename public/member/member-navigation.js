@@ -175,7 +175,7 @@ export async function mountMemberNavigation(account,logout,initialJourney){
       main.classList.toggle('dx1-home',path==='/dashboard/');
       updateWorkspacePage(path);
       for(const link of links){
-        if(link.pathname===path)link.setAttribute('aria-current','page');
+        if(link.pathname===path&&!link.search)link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       }
       const heading=main.querySelector('h1')||main;

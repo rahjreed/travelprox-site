@@ -1,7 +1,7 @@
 // DX1: presentation only. Existing routes and server-side entitlement checks remain authoritative.
 const ROOT='/dashboard/';
 const groups=[
- ['Workspace',[['Dashboard','','home'],['Travel Studio','studio/','studio'],['Missions','missions/','compass'],['Marketing Passport','passport/','award']]],
+ ['Workspace',[['Dashboard','','home'],['Blog Studio','studio/?workspace=blog','book'],['Travel Studio','studio/','studio'],['Missions','missions/','compass'],['Marketing Passport','passport/','award']]],
  ['Marketing',[['Business Tools','business/','briefcase'],['My Funnels','business/funnel-library/','layers'],['Brand Studio','business/website/','globe'],['Quiz Funnels','business/funnels/','filter'],['Arcade Campaign Studio','studio/arcade/','game'],['Lead Studio','business/leads/','users'],['My Performance','business/analytics/','chart'],['Smart Marketing Links','business/links/','link']]],
  ['Creator tools',[['Prompt Studio','studio/prompts/','spark'],['Mr. Prompterson','studio/prompterson/','video'],['Crash Course','studio/academy/course/','book'],['Coconut Escape','studio/coconut-escape/','game']]]
 ];
@@ -16,10 +16,11 @@ export function mountDesktopShell(account,logout){
  // The member build includes desktop-shell.css in the head before workspace initialization.
  const shell=el('div','dx1-shell'),aside=el('aside','dx1-sidebar'),nav=el('nav','dx1-navigation');nav.setAttribute('aria-label','Desktop workspace navigation');
  const brandRow=el('div','dx1-brand-row'),brand=el('button','dx1-brand dx1-brand-expand'),toggle=el('button','dx1-sidebar-toggle');brand.type=toggle.type='button';brand.append(icon('plane'),el('span','','TRAVELPRO X'));toggle.append(icon('home'));toggle.querySelector('path').setAttribute('d','M15 5l-7 7 7 7');brandRow.append(brand,toggle);aside.append(brandRow,el('div','dx1-subtitle','YOUR MARKETING FLIGHT DECK'));
+ const blogWorkspace=path===ROOT+'studio/'&&new URLSearchParams(location.search).get('workspace')==='blog';
  let activeTitle='Workspace';
- for(const [title,items] of groups){const section=el('div','dx1-group');section.append(el('div','dx1-group-title',title));for(const [name,route,symbol]of items){const a=link(name,ROOT+route,symbol);if(path===ROOT+route){a.setAttribute('aria-current','page');activeTitle=name;}section.append(a);}nav.append(section);}
+ for(const [title,items] of groups){const section=el('div','dx1-group');section.append(el('div','dx1-group-title',title));for(const [name,route,symbol]of items){const a=link(name,ROOT+route,symbol);if(a.pathname===path&&(blogWorkspace?a.search==='?workspace=blog':!a.search)){a.setAttribute('aria-current','page');activeTitle=name;}section.append(a);}nav.append(section);}
  aside.id='dx1-sidebar';aside.append(nav);
- const header=el('header','dx1-topbar'),heading=el('div','dx1-page-title');heading.append(el('span','dx1-kicker','TRAVEL PRO X / WORKSPACE'),el('strong','',path===ROOT+'studio/'&&new URLSearchParams(location.search).get('workspace')==='blog'?'Blog Studio':path===ROOT+'account/'?'Account & membership':path===ROOT+'business/domains/'?'Domains & Publishing':path===ROOT+'business/organization/'?'Private Jet organization':activeTitle));header.append(heading);
+ const header=el('header','dx1-topbar'),heading=el('div','dx1-page-title');heading.append(el('span','dx1-kicker','TRAVEL PRO X / WORKSPACE'),el('strong','',path===ROOT+'account/'?'Account & membership':path===ROOT+'business/domains/'?'Domains & Publishing':path===ROOT+'business/organization/'?'Private Jet organization':activeTitle));header.append(heading);
  for(const control of [brand,toggle])control.setAttribute('aria-controls','dx1-sidebar');
  function setCollapsed(value,moveFocus=false){document.body.classList.toggle('dx1-collapsed',value);for(const control of [brand,toggle])control.setAttribute('aria-expanded',String(!value));brand.setAttribute('aria-label',value?'Expand sidebar':'Travel Pro X dashboard');brand.title=value?'Expand sidebar':'Travel Pro X dashboard';toggle.setAttribute('aria-label','Collapse sidebar');toggle.title='Collapse sidebar';if(moveFocus)(value?brand:toggle).focus();}
  let collapsed=false;try{collapsed=sessionStorage.getItem('tpx-dx1-sidebar')==='collapsed';}catch{}setCollapsed(collapsed);
