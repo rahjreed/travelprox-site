@@ -47,39 +47,52 @@ function cta(article){
  }catch{return null;}
 }
 
+function coverImage(article,container,priority=false){
+ if(!article.image)return;
+ const image=photo(article,priority);
+ image.addEventListener('error',()=>image.remove(),{once:true});
+ container.append(image);
+}
+
+function readingTime(article){
+ const words=(article.body||'').trim().split(/\s+/).filter(Boolean).length;
+ return Math.max(1,Math.ceil(words/215))+' min read';
+}
+
 function articleCard(article,base,featured=false){
  const card=el('article',undefined,'bw-card'+(featured?' bw-featured':''));
  const url=base+'&article='+encodeURIComponent(article.id);
- if(article.image){
-  const cover=link('',url,'bw-card-cover');
-  cover.setAttribute('aria-label','Read '+article.title);
-  cover.append(photo(article,featured));card.append(cover);
+ if(featured||article.image){
+  const cover=el('div',undefined,'bw-card-cover');
+  coverImage(article,cover,featured);
+  card.append(cover);
  }
  const copy=el('div',undefined,'bw-card-copy');
- const heading=el('h3');heading.append(link(article.title,url));
- copy.append(el('p',article.category||'Travel','bw-kicker'),heading);
+ const heading=el(featured?'h1':'h3');heading.append(link(article.title,url));
+ const category=article.category||'Travel';
+ copy.append(el('p',featured?'Featured story · '+category:category,'bw-kicker'),heading);
  const excerpt=teaser(article);
  if(excerpt)copy.append(el('p',excerpt,'bw-card-excerpt'));
- copy.append(link('Read the article →',url,'bw-text-link'));
+ if(featured)copy.append(el('p',readingTime(article),'bw-card-time'));
+ copy.append(link('Read the article →',url,featured?'bw-button':'bw-text-link'));
  card.append(copy);
  return card;
 }
 
-function articlePage(article,base,onOffer){
+function articlePage(article,base,name,onOffer){
  const detail=el('article',undefined,'bw-detail');
- const hero=el('header',undefined,'bw-article-hero'+(article.image?' bw-has-photo':''));
+ const hero=el('header',undefined,'bw-article-hero');
  const intro=articleIntro(article.body);
- const words=(article.body||'').trim().split(/\s+/).filter(Boolean).length;
- const readTime=Math.max(1,Math.ceil(words/215))+' min read';
  const meta=el('div',undefined,'bw-meta');
- meta.append(el('span',article.category||'Travel','bw-kicker'),el('span',readTime));
- hero.append(meta,el('h1',article.title));
+ if(typeof article.author==='string'&&article.author.trim())meta.append(el('span','By '+article.author.trim()));
+ meta.append(el('span',readingTime(article)));
+ hero.append(link('← All articles',base+'#articles','bw-back'),el('p',article.category||'Travel','bw-kicker'),el('h1',article.title));
  if(intro.intro)hero.append(el('p',intro.intro,'bw-deck'));
- detail.append(link('← All articles',base+'#articles','bw-back'),hero);
- if(article.image){
-  const figure=el('figure',undefined,'bw-hero-photo');
-  figure.append(photo(article,true));detail.append(figure);
- }
+ hero.append(meta);
+ detail.append(hero);
+ const figure=el('figure',undefined,'bw-hero-photo'+(article.image?'':' bw-cover-short'));
+ coverImage(article,figure,true);
+ detail.append(figure);
  const reading=el('div',undefined,'bw-reading');
  if(intro.body.trim()){
   const body=el('div',undefined,'bw-body');
@@ -90,18 +103,18 @@ function articlePage(article,base,onOffer){
  if(action){
   action.addEventListener('click',()=>onOffer?.(article.id));
   const offer=el('aside',undefined,'bw-offer');
-  offer.append(el('h2','Ready to plan your trip?'),action);
+  offer.append(el('p',name,'bw-kicker'),el('h2','Ready to plan your trip?'),action);
   reading.append(offer);
  }
  if(reading.children.length)detail.append(reading);
  return detail;
 }
 
-function footer(){
+function footer(name){
  const section=el('footer',undefined,'bw-footer');
  const copy=el('div');
- copy.append(el('p','Travel Pro X','bw-footer-brand'),el('p','Create your own travel blog. Try Blog Studio free for 30 days.'));
- section.append(copy,link('Explore Blog Studio →','https://travelprox.com/','bw-button bw-button-light'));
+ copy.append(el('p',name,'bw-footer-brand'));
+ section.append(copy,link('Try Blog Studio free for 30 days →','https://travelprox.com/','bw-footer-link'));
  return section;
 }
 
@@ -110,6 +123,8 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
  const selected=new URLSearchParams(location.search).get('article');
  const article=articles.find(item=>item.id===selected);
  const page=el('div',undefined,'blog-website');
+ const skip=link('Skip to content','#bw-journal-content','bw-skip');
+ page.append(skip);
  const style=el('style');style.textContent=journalStyles;
  page.append(style);
  if(!publicSite){
@@ -127,29 +142,27 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
  masthead.append(nav);page.append(masthead);
 
  const main=el('section',undefined,'bw-main');
+ main.id='bw-journal-content';main.tabIndex=-1;
  if(article){
-  main.append(articlePage(article,base,onOffer));
+  main.append(articlePage(article,base,name,onOffer));
  }else{
-  const welcome=el('header',undefined,'bw-welcome');
-  welcome.append(el('h1',name));
-  if(selected)welcome.append(el('p',publicSite?'This article is unavailable.':'This article is unavailable in the private preview.'));
-  main.append(welcome);
+  const [latest,...more]=articles;
   const stories=el('section',undefined,'bw-stories');
   stories.id='articles';
-  stories.append(el('h2','Latest stories'));
-  if(articles.length){
-   const [latest,...more]=articles;
+  if(selected)stories.append(el('p',publicSite?'This article is unavailable.':'This article is unavailable in the private preview.','bw-notice'));
+  if(latest){
    stories.append(articleCard(latest,base,true));
    if(more.length){
+    stories.append(el('h2','More stories','bw-section-heading'));
     const grid=el('div',undefined,'bw-grid');
     grid.append(...more.map(item=>articleCard(item,base)));
     stories.append(grid);
    }
   }else{
-   stories.append(el('p','No articles have been published yet.','bw-empty'));
+   stories.append(el('h1',name),el('p','No articles have been published yet.','bw-empty'));
   }
   main.append(stories);
  }
- page.append(main,footer());
+ page.append(main,footer(name));
  root.replaceChildren(page);
 }
