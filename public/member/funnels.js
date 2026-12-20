@@ -10,8 +10,8 @@ const editorUrl=(id,quiz=false)=>'/dashboard/business/'+(quiz?'funnels/':'websit
 const problems={'funnel-publishing-limit':'Your published funnel allowance is full. Use Swap Funnel to replace a live funnel.','funnel-draft-limit':'Your workspace has reached its 25-draft storage limit. Contact support for help retaining or exporting your work.','funnel-not-ready':'Save a website and a complete quiz before publishing this funnel.','funnel-path-unavailable':'That path is already reserved in your workspace. Choose another.','save-conflict':'This funnel changed in another session. Reload before continuing.','invalid-funnel-path':'Use up to 60 letters, numbers or single hyphens.','reserved-funnel-path':'That path is reserved. Choose another.','plan-feature-required':'Custom domains and white labeling require Business Class or First Class. In Brand Studio, you can adjust these settings before publishing on your current plan.'};
 const message=error=>problems[error.message]||error.message;
 
-export async function funnelLibrary(){
- document.title='My Funnels | Travel Pro X';const main=document.querySelector('main'),header=main.querySelector('header');main.replaceChildren(header);main.classList.add('funnel-library');
+export async function funnelLibrary(main){
+ const header=main.querySelector('header');main.replaceChildren(header);main.classList.add('funnel-library');
  const hero=el('section',undefined,main);hero.className='hero';el('div','YOUR MARKETING DESTINATIONS',hero).className='eyebrow';el('h1','My Funnels',hero);el('p','One address. Independent destinations. Your primary website stays at the root.',hero);
  link('Arcade Campaign Studio','/dashboard/studio/arcade/',hero);
  const body=el('section',undefined,main);body.className='panel';const status=el('p','Loading your funnels…',body);status.role='status';

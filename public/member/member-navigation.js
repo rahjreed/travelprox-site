@@ -3,43 +3,56 @@ import {mountDashboardHome} from './dashboard-home.js';
 import {mountDesktopShell} from './desktop-shell.js';
 import {createItinerary} from './itinerary.js';
 import {appendBusinessLinks,appendSignOut,decorateMemberPage,mountStudioLanding} from './page-content.js';
-import {mountWorkspace,updateWorkspacePage} from './workspace.js';
+import {mountWorkspace,mountPageLayout,updateWorkspacePage} from './workspace.js';
 
 const pages=new Map([
   ['/dashboard/','Dashboard'],
   ['/dashboard/missions/','Missions'],
   ['/dashboard/passport/','Marketing Passport'],
-  ['/dashboard/studio/','Travel Studio']
+  ['/dashboard/studio/','Travel Studio'],
+  ['/dashboard/business/','Business Tools'],
+  ['/dashboard/business/funnel-library/','My Funnels'],
+  ['/dashboard/business/leads/','Lead Studio'],
+  ['/dashboard/business/analytics/','My Performance'],
+  ['/dashboard/business/links/','Smart Marketing Links']
 ]);
 const pagePath=path=>path.replace(/\/$/,'')+'/';
 
 function supported(url){
-  return url.origin===location.origin&&!url.search&&!url.hash&&pages.has(pagePath(url.pathname));
+  return url.origin===location.origin&&!url.hash&&pages.has(pagePath(url.pathname))&&(!url.search||pagePath(url.pathname)==='/dashboard/business/analytics/');
 }
 
 export async function mountMemberNavigation(account,logout,initialJourney){
-  const main=document.querySelector('body > main');
+  let main=document.querySelector('body > main');
   const header=main.querySelector(':scope > header');
   const templates=new Map();
   let current=pagePath(location.pathname);
   let navigation=0;
+  let view=new AbortController();
+  let pending=null;
+  let currentUrl=location.href;
 
-  function mountContent(path){
-    decorateMemberPage(account,main);
-    if(account.entitlements.funnels>0)appendBusinessLinks(main);
-    appendSignOut(main,logout);
-    if(path==='/dashboard/')mountDashboardHome(main,account);
-    if(path==='/dashboard/studio/')mountStudioLanding(main);
+  async function mountContent(container,url,signal){
+    const path=pagePath(url.pathname);
+    decorateMemberPage(account,container);
+    if(path.startsWith('/dashboard/business/')){
+      const {mountMarketingPage}=await import('./marketing-pages.js');
+      await mountMarketingPage(container,url,account,{signal,navigate:target=>void navigate(new URL(target,location.origin),true)});
+    }
+    if(account.entitlements.funnels>0)appendBusinessLinks(container);
+    appendSignOut(container,logout,path==='/dashboard/business/website/');
+    if(path==='/dashboard/')mountDashboardHome(container,account);
+    if(path==='/dashboard/studio/')mountStudioLanding(container);
   }
 
-  mountContent(current);
+  await mountContent(main,new URL(location.href),view.signal);
   const itinerary=createItinerary({
     container:main,
     initialJourney,
     onAccessDenied:status=>location.replace(status===401?'/login/':'/auth/account/')
   });
   const progress=itinerary.start();
-  if(current==='/dashboard/studio/')void progress.catch(error=>console.warn('Unable to refresh itinerary.',error));
+  if(current==='/dashboard/studio/'||current.startsWith('/dashboard/business/'))void progress.catch(error=>console.warn('Unable to refresh itinerary.',error));
   else await progress;
   mountDesktopShell(account,logout);
   mountWorkspace();
@@ -56,7 +69,6 @@ export async function mountMemberNavigation(account,logout,initialJourney){
         const content=page.querySelector('body > main');
         const pageHeader=content?.querySelector(':scope > header');
         if(!pageHeader)throw new Error('Dashboard page content unavailable');
-        pageHeader.remove();
         return {title:page.title,content};
       }).catch(error=>{
         templates.delete(path);
@@ -70,21 +82,35 @@ export async function mountMemberNavigation(account,logout,initialJourney){
   async function navigate(url,push){
     const id=++navigation;
     const path=pagePath(url.pathname);
-    if(path===current)return;
+    pending?.abort();
+    if(url.href===currentUrl)return;
+    const target=new AbortController();
+    pending=target;
     try{
       const {title,content}=await template(path);
-      if(path!=='/dashboard/studio/')await progress;
+      if(id!==navigation)return;
+      const next=document.importNode(content,true);
+      await mountContent(next,url,target.signal);
+      if(path!=='/dashboard/studio/'&&!path.startsWith('/dashboard/business/'))await progress;
       if(id!==navigation)return;
       if(auth.currentUser?.uid!==account.profile.uid){
         location.replace(url.href);
         return;
       }
       if(push)history.pushState(null,'',url.href);
-      main.replaceChildren(...[header,utility].filter(Boolean),...Array.from(content.childNodes,node=>document.importNode(node,true)));
-      mountContent(path);
-      main.querySelector(':scope > button:last-child')?.classList.add('dx1-duplicate-exit');
-      itinerary.showPage();
+      next.querySelector(':scope > header')?.replaceWith(header);
+      if(utility)header.after(utility);
+      next.classList.add('dx1-main');
+      next.querySelector(':scope > button:last-child')?.classList.add('dx1-duplicate-exit');
+      view.abort();
+      view=target;
+      pending=null;
+      main.replaceWith(next);
+      main=next;
+      mountPageLayout(main,path);
+      itinerary.showPage(main);
       current=path;
+      currentUrl=url.href;
       document.title=title;
       if(topbarTitle)topbarTitle.textContent=pages.get(path);
       main.classList.toggle('dx1-home',path==='/dashboard/');
@@ -98,6 +124,7 @@ export async function mountMemberNavigation(account,logout,initialJourney){
       heading.focus({preventScroll:true});
       window.scrollTo(0,0);
     }catch(error){
+      target.abort();
       if(id!==navigation)return;
       if(push&&location.href!==url.href)location.assign(url.href);
       else location.reload();

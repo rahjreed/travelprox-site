@@ -8,7 +8,7 @@ export async function itineraryExperience(options){
 }
 
 export function createItinerary({container,initialJourney,onAccessDenied}={}){
-  const main=container||document.querySelector('main')||document.body;
+  let main=container||document.querySelector('main')||document.body;
   let path,tool;
   let journey,busy=false,again=false,banner,panel,status;
   const node=(tag,text,parent)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent?.append(el);return el;};
@@ -142,7 +142,8 @@ export function createItinerary({container,initialJourney,onAccessDenied}={}){
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh();});
     return journey;
   }
-  function showPage(){
+  function showPage(container){
+    main=container;
     preparePage();
     if(journey)render();
     void refresh().catch(error=>console.warn('Unable to refresh itinerary.',error));

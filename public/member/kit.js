@@ -1,6 +1,6 @@
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 const errors={'integration-not-configured':'Kit connection is awaiting owner setup. Lead capture and CSV export are available.','kit-busy-retry':'Another Kit operation is finishing. Try again shortly.','kit-account-already-assigned':'That Kit account belongs to another TPX workspace. Use a separate Kit account.','kit-reconnect-required':'Reconnect Kit to renew access.','kit-invalid-tag':'Refresh the tags and select tags from this Kit account.','kit-invalid-quiz':'Select at least one quiz from this workspace.','kit-rate-limited':'Kit requested a pause. Pending leads will retry after the delay.','kit-connect-required':'Connect your Kit account first.','save-conflict':'Settings changed in another session. Refresh before saving.'};
-export async function mountKit({container=document.querySelector('main'),send}={}){
+export async function mountKit({container=document.querySelector('main'),send,signal}={}){
   if(!send)send=(await import('./client.js')).request;
   if(!document.querySelector('link[href="/member/kit.css"]')){const css=el('link');css.rel='stylesheet';css.href='/member/kit.css';document.head.append(css);}
   const panel=el('section');panel.className='panel tpx-kit';panel.id='kitSettings';panel.setAttribute('aria-labelledby','kitHeading');const heading=el('h2','Kit email marketing');heading.id='kitHeading';
@@ -29,6 +29,7 @@ export async function mountKit({container=document.querySelector('main'),send}={
     controls.append(action('Refresh connection status',refresh));
   }
   try{await refresh();}catch(error){status.textContent='Kit status unavailable. Your leads and CSV export are still available.';controls.append(action('Retry Kit status',refresh));}
+  if(signal?.aborted)return {panel,refresh};
   const timer=setInterval(()=>{if(!document.hidden&&!busy&&state?.syncEnabled&&state.pending)run(()=>send('/api/kit',{action:'sync'}));},60000);
-  const dispose=()=>clearInterval(timer);window.addEventListener('pagehide',dispose,{once:true});return {panel,refresh,dispose};
+  const dispose=()=>clearInterval(timer);window.addEventListener('pagehide',dispose,{once:true,signal});signal?.addEventListener('abort',dispose,{once:true});return {panel,refresh,dispose};
 }

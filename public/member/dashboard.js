@@ -6,7 +6,8 @@ const route=location.pathname.replace(/\/$/,'');
 const studioRoute=route==='/dashboard/studio';
 const studioQuery=new URLSearchParams(location.search);
 const blogStudio=studioRoute&&studioQuery.get('workspace')==='blog';
-const mainRoute=['/dashboard','/dashboard/missions','/dashboard/passport'].includes(route)||(studioRoute&&!blogStudio);
+const marketingRoute=['/dashboard/business','/dashboard/business/funnel-library','/dashboard/business/leads','/dashboard/business/analytics','/dashboard/business/links'].includes(route);
+const mainRoute=marketingRoute||['/dashboard','/dashboard/missions','/dashboard/passport'].includes(route)||(studioRoute&&!blogStudio);
 const journeyPage=mainRoute||route==='/dashboard/studio/academy';
 const initialJourney=journeyPage?signedIn
   .then(()=>request('/api/member',{action:'journey',operation:'celebrate'}))
@@ -40,8 +41,7 @@ try {
   const header=decorateMemberPage(account);
   window.tpxGeneratePrompt=fields=>request('/api/member',{action:'activity',kind:'script',operation:'generate',fields});
   if(path.includes('/studio/prompts/'))await import('/dashboard/studio/prompts/prompt.js');
-  if(path.includes('/business/funnel-library/'))await (await import('./funnels.js')).funnelLibrary();
-  else if(path.includes('/business/website/preview/')){
+  if(path.includes('/business/website/preview/')){
     await import('/dashboard/business/website/preview/preview.js');
     const notice=document.getElementById('previewNotice');if(notice)notice.textContent='Private saved website preview · Nothing is published and preview quiz details are not saved.';
   }
@@ -62,10 +62,7 @@ try {
   else if(path.includes('/business/website/preview/'))await import('/dashboard/business/website/preview/preview.js');
   else if(path.includes('/business/website/'))await import('/dashboard/business/website/brand.js');
   else if(path.includes('/business/funnels/'))await import('/dashboard/business/funnels/builder.js');
-  else if(path.includes('/business/leads/'))await import('./leads.js');
-  else if(path.includes('/business/analytics/'))await import('./analytics.js');
   else if(path.includes('/account/'))await import('./profile.js');
-  else if(path.includes('/business/links/'))await import('./links.js');
   else if(path.includes('/business/organization/'))await import('./organization.js');
   const main=document.querySelector('main');
   if(main&&account.entitlements.funnels>0){
@@ -81,18 +78,6 @@ try {
   }
   if(funnelEditor)funnelEditor.mount();
   if(main&&!path.includes('/website/preview/')){
-    // Keep funnel management discoverable on mobile under Business, not above every page.
-    if(path.replace(/\/$/,'')==='/dashboard/business'&&account.entitlements.funnels>0){
-      const grid=main.querySelector('.grid');if(grid){
-        const tile=document.createElement('a');tile.className='tile tool';tile.href='/dashboard/business/funnel-library/';
-        const title=document.createElement('h3');title.textContent='My Funnels';
-        const description=document.createElement('p');description.textContent='Manage websites and publishing slots.';
-        const tag=document.createElement('span');tag.className='tag';tag.textContent='Explore →';
-        const symbol=document.createElement('span');symbol.className='symbol';
-        symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z M2 12l10 5 10-5 M2 16l10 5 10-5"/></svg>';
-        tile.append(symbol,title,description,tag);grid.append(tile);
-      }
-    }
     appendSignOut(main,logout,path.includes('/business/website/'));
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
