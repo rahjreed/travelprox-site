@@ -22,12 +22,14 @@ const pages=new Map([
   ['/dashboard/business/funnels/','Quiz Funnels']
 ]);
 const pagePath=path=>path.replace(/\/$/,'')+'/';
+const blogPage=url=>pagePath(url.pathname)==='/dashboard/studio/'&&url.searchParams.get('workspace')==='blog'&&url.searchParams.get('view')!=='website';
 
 function supported(url){
   const path=pagePath(url.pathname);
   if(url.origin!==location.origin||url.hash||!pages.has(path))return false;
   const option=path==='/dashboard/business/analytics/'?'funnelId':'funnel';
   const hasFilter=['/dashboard/business/analytics/','/dashboard/business/website/','/dashboard/business/funnels/'].includes(path);
+  if(blogPage(url))return [...url.searchParams.keys()].every(key=>key==='workspace'||key==='offer');
   if(path==='/dashboard/studio/prompts/')return [...url.searchParams.keys()].every(key=>key==='path');
   return !url.search||(hasFilter&&[...url.searchParams.keys()].every(key=>key===option));
 }
@@ -64,7 +66,12 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     if(account.entitlements.funnels>0)appendBusinessLinks(container);
     appendSignOut(container,logout,path==='/dashboard/business/website/');
     if(path==='/dashboard/')mountDashboardHome(container,account);
-    if(path==='/dashboard/studio/')mountStudioLanding(container);
+    if(path==='/dashboard/studio/'){
+      if(blogPage(url)){
+        const {mountBlogWorkspace}=await import('./blog-workspace.js');
+        editor=await mountBlogWorkspace(container,url);
+      }else mountStudioLanding(container);
+    }
     return editor;
   }
 
@@ -79,7 +86,9 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     else window.removeEventListener('beforeunload',warnBeforeUnload);
   }
 
-  trackDraft(await mountContent(main,new URL(location.href),view.signal));
+  const startUrl=new URL(location.href);
+  trackDraft(await mountContent(main,startUrl,view.signal));
+  if(blogPage(startUrl))document.title='Blog Studio | Travel Pro X';
   const itinerary=createItinerary({
     container:main,
     initialJourney,
@@ -170,12 +179,13 @@ export async function mountMemberNavigation(account,logout,initialJourney){
       itinerary.showPage(main);
       current=path;
       currentUrl=url.href;
-      document.title=title;
-      if(topbarTitle)topbarTitle.textContent=pages.get(path);
+      const blog=blogPage(url);
+      document.title=blog?'Blog Studio | Travel Pro X':title;
+      if(topbarTitle)topbarTitle.textContent=blog?'Blog Studio':pages.get(path);
       main.classList.toggle('dx1-home',path==='/dashboard/');
       updateWorkspacePage(path);
       for(const link of links){
-        if(link.pathname===path&&!link.search)link.setAttribute('aria-current','page');
+        if(link.pathname===path&&(blog?link.search==='?workspace=blog':!link.search))link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       }
       const heading=main.querySelector('h1')||main;

@@ -1,10 +1,10 @@
-export async function connectBlogStudio({root,tools,view,panels,request}){
+export async function connectBlogStudio({root,tools,view,panels,request,url:workspaceUrl=new URL(location.href)}){
  const endpoint='/api/member?action=subscriber-blog';
  const status=document.createElement('p');status.role='status';root.querySelector('.panel').append(status);
  const ad=document.createElement('section');ad.className='panel';ad.style.cssText='border:1px solid #b9914c;padding:24px;margin:20px 0';
  ad.innerHTML='<span class="tag">CALLISTA DIGITAL · BESPOKE DESIGN</span><h2>Go beyond the template.</h2><p>Want a blog built entirely around your professional brand? Callista Digital creates custom websites and blogs with tailored layouts, typography, visual identity and a premium branded experience.</p><p>Custom design is a separate premium service. Request a personalized quote.</p><a class="textlink" href="/dashboard/studio/?workspace=blog&amp;offer=go-beyond">Discover Go Beyond →</a>';
  root.append(ad);
- if(new URLSearchParams(location.search).get('offer')==='go-beyond'){
+ if(workspaceUrl.searchParams.get('offer')==='go-beyond'){
   root.replaceChildren();
   const page=document.createElement('section');page.className='panel';page.style.cssText='padding:clamp(16px,4vw,40px);border:1px solid #b9914c';
   page.innerHTML='<a class="textlink" href="/dashboard/studio/?workspace=blog">← Back to Blog Studio</a><section style="background:#14243a;color:#f3f5f9;padding:clamp(22px,5vw,48px);border-radius:16px;margin:18px 0"><p style="color:#e6c785;font-size:12px;font-weight:800;letter-spacing:.12em">CALLISTA DIGITAL · BESPOKE DESIGN</p><h1 style="color:#fff;margin:12px 0">Go beyond the template.</h1><p style="color:#e2e8f0;font-size:18px;max-width:650px">Your travel business has its own identity. Give it a website and blog designed around your brand, your audience and your ambitions.</p><p style="color:#e6c785">Custom design. Professional branding. Personal attention.</p></section><h2>Built around you, not a template</h2><div class="grid" id="beyond-benefits"></div><h2>Choose the experience that fits your business</h2><div class="grid"><section class="panel"><h3>TPX Blog Studio</h3><p>Self-service publishing with one professional magazine layout, a consistent color palette and a simple article editor. Ideal for getting started quickly.</p></section><section class="panel" style="border:1px solid #b9914c"><h3>Callista Digital custom blog</h3><p>Individually designed around your brand and goals, with a tailored website and blog experience. Scope, integrations and ongoing support are agreed in your personalized quote.</p></section></div><h2>How it works</h2><p><strong>1. Tell us about your brand.</strong> Share your business, audience and design goals.</p><p><strong>2. Get a personalized proposal.</strong> We discuss your requirements, scope and pricing before you commit.</p><p><strong>3. Bring your brand to life.</strong> Callista Digital builds the agreed custom experience for your review.</p><section class="panel" style="border:1px solid #b9914c;margin-top:24px"><h2>Ready to go beyond?</h2><p>Tell us what you have in mind. There is no automatic purchase or change to your TPX membership.</p><a id="beyond-email" href="mailto:hello@callistadigital.com" style="display:inline-block;background:#e6c785;color:#14243a;padding:14px 20px;border-radius:9px;font-weight:800;text-decoration:none">Email Callista Digital →</a><p><small>hello@callistadigital.com · Opens your email app so you can review and send your inquiry.</small></p></section>';
@@ -49,7 +49,7 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
  if(previewTile){
   const link=document.createElement('a');link.className=previewTile.className;link.href=previewUrl;link.target='_blank';link.rel='noopener';link.style.textAlign='left';link.innerHTML=previewTile.innerHTML;link.querySelector('p').textContent='Open your blog as visitors would see it';link.querySelector('.tag').textContent='Open website preview ↗';previewTile.replaceWith(link);
  }
- if(new URLSearchParams(location.search).get('view')==='website'){
+ if(workspaceUrl.searchParams.get('view')==='website'){
   const {renderBlogWebsite}=await import('./subscriber-blog-website.js');
   renderBlogWebsite(root,state);return;
  }
@@ -63,12 +63,16 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
  const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
  const open=label=>[...tools.children].find(b=>b.querySelector('h3')?.textContent===label)?.click();
- function clear(){id='';image='';for(const f of fields)f.value='';}
- function edit(a){id=a.id;image=a.image;title.value=a.title;category.value=a.category;body.value=a.body;file.value='';seo.value=a.seo;cta.value=a.cta;url.value=a.url;open('New Article');}
+ const article=()=>({id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image});
+ let savedArticle=JSON.stringify(article());
+ const articleDirty=()=>JSON.stringify(article())!==savedArticle;
+ const canReset=()=>!busy&&!reading&&(!articleDirty()||confirm('Discard unsaved article changes?'));
+ function clear(){if(!canReset())return false;id='';image='';for(const f of fields)f.value='';savedArticle=JSON.stringify(article());return true;}
+ function edit(a){if(!canReset())return;id=a.id;image=a.image;title.value=a.title;category.value=a.category;body.value=a.body;file.value='';seo.value=a.seo;cta.value=a.cta;url.value=a.url;savedArticle=JSON.stringify(article());open('New Article');}
  function render(){
   renderTrial();
   name.value=state.design.name;
-  library.replaceChildren(el('h2','My Articles'),button('New article',()=>{clear();open('New Article');}));
+  library.replaceChildren(el('h2','My Articles'),button('New article',()=>{if(clear())open('New Article');}));
   if(!state.articles.length)library.append(el('p','No articles yet.'));
   for(const a of state.articles){const row=document.createElement('section');row.className='panel';row.append(el('h3',a.title),el('p',a.status==='preview-published'?'Published to private preview':a.status),button('Edit',()=>edit(a)),button('Delete',()=>{if(confirm('Delete this article?'))change('delete',{id:a.id});}));library.append(row);}
   calendar.replaceChildren(el('h2','Publishing Calendar'),el('p','Preview schedule only. Automatic public publication is not connected.'));
@@ -84,10 +88,11 @@ export async function connectBlogStudio({root,tools,view,panels,request}){
  }
  async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state=await request(endpoint,{operation,revision:state.revision,data});render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
  file.onchange=()=>{const f=file.files[0];if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>130000){file.value='';status.textContent='Choose a PNG, JPEG or WebP image under 130 KB for this preview.';return;}reading=true;const reader=new FileReader();reader.onload=()=>{image=String(reader.result);reading=false;};reader.onerror=()=>{reading=false;status.textContent='Image could not be read.';};reader.readAsDataURL(f);};
- async function saveArticle(){if(reading||busy)return false;const previous=new Set(state.articles.map(a=>a.id));const ok=await change('article',{id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image});if(ok&&!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';return ok;}
+ async function saveArticle(){if(reading||busy)return false;const previous=new Set(state.articles.map(a=>a.id));const snapshot=article();const ok=await change('article',snapshot);if(ok){if(!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';savedArticle=JSON.stringify({...snapshot,id});}return ok;}
  save.onclick=saveArticle;publish.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))location.assign(previewUrl);};
  saveDesign.onclick=()=>change('design',{name:name.value});
  editor.append(button('Start fresh',clear),button('Remove featured image',()=>{image='';file.value='';}));
  for(const b of buttons)b.disabled=false;
  render();
+ return ()=>({busy:busy||reading,dirty:articleDirty()||name.value!==state.design.name});
 }
