@@ -388,7 +388,7 @@ export function createRenderer(canvas) {
     }
     function drawActor(a,options) {
       const px=center(a.x),py=center(a.y),frame=Math.floor(a.distance*2.6);
-      const appearance={...options,dir:a.dir,frame,floatPhase:a.distance*1.5};
+      const appearance={...options,dir:a.dir,frame};
       const half=CHARACTER_SIZE.width/2;
       person(c,px,py,appearance);
       if(px<half || px>SIZE-half) person(c,px+(px<half?SIZE:-SIZE),py,appearance);

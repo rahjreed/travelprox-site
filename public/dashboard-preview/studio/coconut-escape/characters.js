@@ -284,16 +284,12 @@ function spiritCel(id,frame){
   frames.set(key,canvas);return canvas;
 }
 
-export function person(c, x, y, {id=-1, style='man', dir='down', frame=0, scared=false, flash=false, returning=false, floatPhase=0}={}) {
+export function person(c, x, y, {id=-1, style='man', dir='down', frame=0, scared=false, flash=false, returning=false}={}) {
   const cx = Math.round(x), cy = Math.round(y);
   if (returning) {
     const spirit=spiritCel(id,frame);
-    // Tilt around the original sprite center. No lateral drift or bobbing.
-    const wave=Math.sin(floatPhase);
     c.save();c.imageSmoothingEnabled=false;
-    c.translate(cx,cy);
-    c.rotate(wave*.11);
-    c.drawImage(spirit,-10,-10);
+    c.drawImage(spirit,cx-10,cy-10);
     c.restore();return;
   }
   const direction = dir === 'up' || dir === 'down' ? dir : 'side';
