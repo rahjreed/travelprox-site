@@ -130,9 +130,11 @@ function fitCabinet(){
     const layout=cabinet.parentElement;
     const sideWidth=px(css.getPropertyValue('--cabinet-side-width'));
     const controlsHeight=sideWidth?0:Math.max(outerHeight(cabinet.querySelector('.deck')),outerHeight($('controlDeck')));
-    const fixed=outerHeight(cabinet.querySelector('.hud'))+controlsHeight+
+    // In short landscape all HUD, controls and notices are in the side rail,
+    // so they never consume any of the maze's vertical space.
+    const fixed=sideWidth?0:outerHeight(cabinet.querySelector('.hud'))+controlsHeight+
       outerHeight($('saveNotice'))+outerHeight($('fruitNotice'));
-    const width=layout.clientWidth-px(css.paddingLeft)-px(css.paddingRight)-px(css.borderLeftWidth)-px(css.borderRightWidth)-sideWidth;
+    const width=layout.clientWidth-px(css.paddingLeft)-px(css.paddingRight)-px(css.borderLeftWidth)-px(css.borderRightWidth)-sideWidth-(sideWidth?px(css.columnGap):0);
     const height=layout.clientHeight-px(css.paddingTop)-px(css.paddingBottom)-px(css.borderTopWidth)-px(css.borderBottomWidth)-fixed-2;
     const board=Math.max(0,Math.floor(Math.min(width,height)));
     const next=board+'px';if(cabinet.style.getPropertyValue('--game-board')!==next)cabinet.style.setProperty('--game-board',next);

@@ -261,18 +261,69 @@ html.in-game.touch-landscape .deck button{min-height:36px}
 html.in-game.touch-landscape .power-tools button{width:36px;height:36px}
 html.in-game.touch-landscape .power-tools button kbd{display:none}
 
-/* Put controls beside the maze on short screens to keep the board large. */
-html.in-game.short-landscape .cabinet{
-  --cabinet-side-width:124px;
-  width:min(100%,calc(var(--game-board,260px) + var(--cabinet-side-width) + 16px));
-  grid-template-columns:minmax(0,1fr) var(--cabinet-side-width);
+/* Short phones have very little vertical space after browser chrome.
+   Keep only one header row and give the entire cabinet height to the maze. */
+html.in-game.short-landscape .shell{
+  width:min(var(--viewport-width,100vw),calc(var(--viewport-height,100dvh) + 230px),1200px);
 }
-html.in-game.short-landscape .screen{grid-column:1}
+html.in-game.short-landscape .topbar{height:0;border:0}
+html.in-game.short-landscape .topbar .sound-tools{top:4px;right:5px}
+html.in-game.short-landscape .mast{
+  align-self:stretch;width:auto;margin:0 0 4px;min-height:30px;
+  justify-content:flex-start;padding:3px 94px 3px 7px;gap:6px;
+}
+html.in-game.short-landscape .mast canvas{width:26px;flex:none}
+html.in-game.short-landscape .mast>div{justify-content:flex-start;gap:2px 8px;min-width:0}
+html.in-game.short-landscape .mast h1{font-size:clamp(15px,2.5vw,20px)}
+html.in-game.short-landscape .mast .kicker{font-size:9px}
+html.in-game.short-landscape .cabinet{
+  --cabinet-side-width:184px;
+  width:min(100%,calc(var(--game-board,260px) + var(--cabinet-side-width) + 22px));
+  height:calc(var(--game-board,260px) + 12px);
+  grid-template-columns:minmax(0,1fr) var(--cabinet-side-width);
+  grid-template-rows:min-content min-content minmax(0,1fr) min-content min-content;
+  column-gap:6px;align-items:start;align-content:stretch;
+}
+html.in-game.short-landscape .screen{
+  grid-column:1;grid-row:1/-1;align-self:stretch;
+  width:100%;height:100%;aspect-ratio:1;min-width:0;min-height:0;
+}
+html.in-game.short-landscape .hud,
 html.in-game.short-landscape .deck,
-html.in-game.short-landscape .control-deck{grid-column:2;grid-row:2;padding:6px 0 6px 8px}
-html.in-game.short-landscape .deck{align-self:start}
-html.in-game.short-landscape .control-deck{align-self:end;justify-content:center}
-html.in-game.short-landscape .control-deck .power-tools{display:grid;grid-template-columns:repeat(2,36px)}
+html.in-game.short-landscape .save-notice,
+html.in-game.short-landscape #fruitNotice,
+html.in-game.short-landscape .control-deck{grid-column:2;width:100%;min-width:0}
+html.in-game.short-landscape .hud{
+  grid-row:1;grid-template-columns:1fr 1fr;gap:4px 0;padding:4px 2px;
+}
+html.in-game.short-landscape .hud>div{flex-direction:column;gap:2px}
+html.in-game.short-landscape .hud>div:nth-child(3){border-left:0}
+html.in-game.short-landscape .hud small{font-size:9px}
+html.in-game.short-landscape .hud strong{font-size:17px}
+html.in-game.short-landscape .deck{
+  grid-row:2;display:grid;gap:4px;padding:5px 0;
+}
+html.in-game.short-landscape .readout{min-width:0}
+html.in-game.short-landscape .readout output{overflow-wrap:anywhere}
+html.in-game.short-landscape .deck-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+html.in-game.short-landscape .deck button{min-height:31px;padding:3px 4px;font-size:11px}
+html.in-game.short-landscape .deck button:only-child,
+html.in-game.short-landscape .deck-tools:not(:has(#saveExit:not([hidden]))) #pause{grid-column:1/-1}
+html.in-game.short-landscape .save-notice{grid-row:3;min-height:0;max-height:100%;overflow:auto;margin:0;padding:3px}
+html.in-game.short-landscape #fruitNotice{grid-row:4;margin:0 0 3px}
+html.in-game.short-landscape #fruitNotice[hidden]{display:none!important}
+html.in-game.short-landscape .control-deck{grid-row:5;align-self:end;padding:0}
+html.in-game.short-landscape .control-deck .power-tools{
+  display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+}
+html.in-game.short-landscape .power-tools button{width:100%;height:42px}
+html.in-game.short-landscape .cabinet:has(#saveExit:not([hidden])) .control-deck{display:none}
+@media(max-height:275px){
+  html.in-game.short-landscape .hud strong{font-size:15px}
+  html.in-game.short-landscape .hud{gap:1px 0;padding:2px}
+  html.in-game.short-landscape .deck button{min-height:27px}
+  html.in-game.short-landscape .power-tools button{height:36px}
+}
 html.touch-landscape .swipe-portrait,html:not(.touch-landscape) .swipe-landscape{display:none}
 
 /* Share the Resort Edition artwork without shrinking the touch cabinet. */
