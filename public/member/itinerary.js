@@ -3,7 +3,7 @@ import {missions,destination,currentTool,passport} from './itinerary-model.js';
 import {celebrate} from './celebration.js';
 import {renderPassport} from './passport-medals.js';
 
-export async function itineraryExperience({container}={}){
+export async function itineraryExperience({container,initialJourney}={}){
   const main=container||document.querySelector('main')||document.body,path=location.pathname,tool=currentTool(path),isItinerary=path.includes('/missions/');
   let journey,busy=false,again=false,banner,panel,status;
   const node=(tag,text,parent)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent?.append(el);return el;};
@@ -107,7 +107,18 @@ export async function itineraryExperience({container}={}){
     // Keep unclaimed awards for after the current modal is closed.
     if(document.querySelector('.tpx-achievement[open]'))return;
     busy=true;
-    try{journey=await request('/api/member',{action:'journey',operation:'celebrate'});render();celebrate(journey);}
+    try{
+      if(initialJourney){
+        const pending=initialJourney;
+        initialJourney=null;
+        const result=await pending;
+        if(result.error)throw result.error;
+        journey=result.data;
+      }else{
+        journey=await request('/api/member',{action:'journey',operation:'celebrate'});
+      }
+      render();celebrate(journey);
+    }
     catch(error){if(status)status.textContent='Progress could not refresh. Your tool remains available. '+error.message;else if(!journey)throw error;}
     finally{busy=false;if(again){again=false;void refresh();}}
   }

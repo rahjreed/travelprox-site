@@ -8,8 +8,11 @@ export async function request(path='/api/member',data) {
   if(path==='/api/member'&&data&&(['save','publish'].includes(data.action)||(data.action==='funnel'&&['save','publish','swap'].includes(data.operation))||(data.action==='activity'&&data.operation!=='begin')))window.dispatchEvent(new CustomEvent('tpx:activity-confirmed'));
   return result;
 }
+let resolveSignedIn;
+export const signedIn=new Promise(resolve=>{resolveSignedIn=resolve;});
 export const ready=new Promise((resolve,reject)=>onAuthStateChanged(auth,async user=>{
   if(!user){location.replace('/login/');return;}
+  resolveSignedIn();
   try{const account=await request('/api/account');if(!account.entitlements.active&&!['/dashboard/account/','/dashboard/business/domains/'].includes(location.pathname)){location.replace('/auth/account/');return;}window.tpxAccount=account;resolve(account);}catch(error){reject(error);}
 }));
 export async function logout(){await signOut(auth);location.assign('/login/');}

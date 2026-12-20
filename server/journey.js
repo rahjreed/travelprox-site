@@ -15,8 +15,11 @@ export async function journey(db,uid,input={}) {
   if(Object.keys(input).some(k=>!['action','operation','lesson','answer'].includes(k))||(input.operation!==undefined&&!['celebrate','check','confirm-recording'].includes(input.operation))||(input.operation!=='check'&&(input.lesson!==undefined||input.answer!==undefined)))throw new HttpError(400,'invalid-action');
   return db.runTransaction(async tx=>{
     const {path,workspaceId,entitlements}=await memberContext(tx,uid);
-    let [old,quizzes,website,links,ledger]=await Promise.all([tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),tx.get(path+'/state/links'),rewardState(tx,path)]);
-    const funnelManifest=await tx.get(path+'/publishing/current');let funnelEvidence=null,funnelPublished=false;
+    let [old,quizzes,website,links,ledger,funnelManifest]=await Promise.all([
+      tx.get(path+'/state/journey'),tx.get(path+'/state/quizzes'),tx.get(path+'/state/website'),
+      tx.get(path+'/state/links'),rewardState(tx,path),tx.get(path+'/publishing/current')
+    ]);
+    let funnelEvidence=null,funnelPublished=false;
     if(funnelManifest){const rows=await tx.list(path+'/funnels',{limit:25}),drafts=await Promise.all(rows.filter(row=>row.data.ownerUid===uid&&row.data.workspaceId===workspaceId).map(async row=>({id:row.id,draft:await tx.get(path+'/funnels/'+row.id+'/content/draft')})));const ready=drafts.filter(row=>row.draft?.website&&row.draft?.quiz);funnelEvidence=ready.find(row=>funnelManifest.publishedIds.slice(0,entitlements.funnels).includes(row.id))||ready[0];if(funnelEvidence){website={data:funnelEvidence.draft.website};const published=await tx.get(path+'/funnels/'+funnelEvidence.id+'/publications/current');funnelPublished=funnelManifest.publishedIds.slice(0,entitlements.funnels).includes(funnelEvidence.id)&&!!published?.website&&!!published?.quiz;}}
     const before=JSON.stringify(ledger),now=new Date().toISOString(),business=entitlements.funnels>0;
     const eligible=journeySteps.filter(id=>business||!['quiz','website','publish','links'].includes(id));

@@ -1,6 +1,12 @@
-import {ready,request,logout} from './client.js';
+import {ready,request,logout,signedIn} from './client.js';
 import {mountDesktopShell} from './desktop-shell.js';
 document.documentElement.style.visibility='hidden';
+const route=location.pathname.replace(/\/$/,'');
+const journeyPage=['/dashboard','/dashboard/missions','/dashboard/passport','/dashboard/studio/academy'].includes(route);
+const initialJourney=journeyPage?signedIn
+  .then(()=>request('/api/member',{action:'journey',operation:'celebrate'}))
+  .then(data=>({data}),error=>({error})):null;
+let needsBackgroundJourney=false;
 const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[plan];
 try {
   const account=await ready;window.tpxAccount=account;
@@ -12,8 +18,8 @@ try {
     await import('./domains.js');
   }else{
   const path=location.pathname;
-  const passportPage=path.replace(/\/$/,'')==='/dashboard/passport';
-  const state=passportPage?null:await request();
+  const usesDraftCache=path.includes('/business/website/')||path.includes('/business/funnels/');
+  const state=usesDraftCache?await request():null;
   const funnelEditorPage=location.pathname.includes('/business/website/')||(location.pathname.includes('/business/funnels/')&&new URLSearchParams(location.search).has('funnel'));
   const funnelEditor=funnelEditorPage&&(account.entitlements.funnels>0||location.pathname.includes('/website/preview/'))?await (await import('./funnels.js')).prepareFunnelEditor(state):null;
   if(state){
@@ -92,7 +98,12 @@ try {
     const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;if(path.includes('/business/website/'))exit.classList.add('website-sign-out');main.append(exit);
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
-  if(!path.includes('/website/preview/')){const {missionExperience}=await import('./missions.js');await missionExperience(state);}
+  if(journeyPage){
+    const {missionExperience}=await import('./missions.js');
+    await missionExperience({initialJourney});
+  }else{
+    needsBackgroundJourney=!path.includes('/website/preview/');
+  }
   }
   if(location.pathname.replace(/\/$/,'')==='/dashboard'){
     const main=document.querySelector('body > main'),header=main?.querySelector(':scope > header');
@@ -122,7 +133,7 @@ try {
           }else{message.textContent='NTTS is already assigned to another workspace. No records were moved. Review the existing assignment in Super Admin.';addLink('Super Admin','/super-admin/');}
           addLink('View preserved NTTS Preview','/ntts-preview/');
         }catch(error){message.textContent='NTTS setup could not be loaded: '+error.message;}};
-        ntts.append(label,title,message,actions);arcade.after(ntts);await describe();
+        ntts.append(label,title,message,actions);arcade.after(ntts);void describe();
       }
 
     }
@@ -177,3 +188,6 @@ try {
   }
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
 finally{document.documentElement.style.visibility='visible';}
+if(needsBackgroundJourney){
+  void import('./missions.js').then(({missionExperience})=>missionExperience()).catch(error=>console.warn('Unable to refresh itinerary.',error));
+}

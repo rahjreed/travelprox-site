@@ -1,7 +1,7 @@
 import {request} from './client.js';
 import {itineraryExperience} from './itinerary.js';
-export async function missionExperience(){
-  const journey=await itineraryExperience();
+export async function missionExperience({initialJourney}={}){
+  const journey=await itineraryExperience({initialJourney});
   if(location.pathname.includes('/studio/academy/'))await academy(journey);
 }
 async function academy(journey){
