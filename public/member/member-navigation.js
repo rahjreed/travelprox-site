@@ -2,6 +2,7 @@ import {auth} from './client.js';
 import {mountDashboardHome} from './dashboard-home.js';
 import {mountDesktopShell} from './desktop-shell.js';
 import {createItinerary} from './itinerary.js';
+import {loadPageScripts,stagePageStyles} from './member-page-assets.js';
 import {appendBusinessLinks,appendSignOut,decorateMemberPage,mountStudioLanding} from './page-content.js';
 import {mountWorkspace,mountPageLayout,updateWorkspacePage} from './workspace.js';
 
@@ -14,12 +15,18 @@ const pages=new Map([
   ['/dashboard/business/funnel-library/','My Funnels'],
   ['/dashboard/business/leads/','Lead Studio'],
   ['/dashboard/business/analytics/','My Performance'],
-  ['/dashboard/business/links/','Smart Marketing Links']
+  ['/dashboard/business/links/','Smart Marketing Links'],
+  ['/dashboard/business/website/','Brand Studio'],
+  ['/dashboard/business/funnels/','Quiz Funnels']
 ]);
 const pagePath=path=>path.replace(/\/$/,'')+'/';
 
 function supported(url){
-  return url.origin===location.origin&&!url.hash&&pages.has(pagePath(url.pathname))&&(!url.search||pagePath(url.pathname)==='/dashboard/business/analytics/');
+  const path=pagePath(url.pathname);
+  if(url.origin!==location.origin||url.hash||!pages.has(path))return false;
+  const option=path==='/dashboard/business/analytics/'?'funnelId':'funnel';
+  const hasFilter=['/dashboard/business/analytics/','/dashboard/business/website/','/dashboard/business/funnels/'].includes(path);
+  return !url.search||(hasFilter&&[...url.searchParams.keys()].every(key=>key===option));
 }
 
 export async function mountMemberNavigation(account,logout,initialJourney){
@@ -31,21 +38,41 @@ export async function mountMemberNavigation(account,logout,initialJourney){
   let view=new AbortController();
   let pending=null;
   let currentUrl=location.href;
+  let entry=history.state?.memberEntry??0;
+  history.replaceState({...history.state,memberEntry:entry},'');
+  let activeStyles=[...document.head.querySelectorAll('[data-member-route-style]')];
+  let draftStatus;
 
   async function mountContent(container,url,signal){
+    let editor;
     const path=pagePath(url.pathname);
     decorateMemberPage(account,container);
     if(path.startsWith('/dashboard/business/')){
       const {mountMarketingPage}=await import('./marketing-pages.js');
-      await mountMarketingPage(container,url,account,{signal,navigate:target=>void navigate(new URL(target,location.origin),true)});
+      editor=await mountMarketingPage(container,url,account,{signal,navigate:(target,{refresh=false}={})=>{
+        if(signal.aborted)return;
+        void navigate(new URL(target,location.origin),!refresh,undefined,refresh);
+      }});
     }
     if(account.entitlements.funnels>0)appendBusinessLinks(container);
     appendSignOut(container,logout,path==='/dashboard/business/website/');
     if(path==='/dashboard/')mountDashboardHome(container,account);
     if(path==='/dashboard/studio/')mountStudioLanding(container);
+    return editor;
   }
 
-  await mountContent(main,new URL(location.href),view.signal);
+  function warnBeforeUnload(event){
+    const state=draftStatus?.();
+    if(state?.dirty||state?.busy){event.preventDefault();event.returnValue='';}
+  }
+
+  function trackDraft(status){
+    draftStatus=status;
+    if(status)window.addEventListener('beforeunload',warnBeforeUnload);
+    else window.removeEventListener('beforeunload',warnBeforeUnload);
+  }
+
+  trackDraft(await mountContent(main,new URL(location.href),view.signal));
   const itinerary=createItinerary({
     container:main,
     initialJourney,
@@ -69,7 +96,7 @@ export async function mountMemberNavigation(account,logout,initialJourney){
         const content=page.querySelector('body > main');
         const pageHeader=content?.querySelector(':scope > header');
         if(!pageHeader)throw new Error('Dashboard page content unavailable');
-        return {title:page.title,content};
+        return {title:page.title,content,head:page.head};
       }).catch(error=>{
         templates.delete(path);
         throw error;
@@ -79,25 +106,49 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     return templates.get(path);
   }
 
-  async function navigate(url,push){
+  function canLeave(){
+    const state=draftStatus?.();
+    if(state?.busy){
+      alert('Wait for the current save or upload to finish before leaving this editor.');
+      return false;
+    }
+    return !state?.dirty||confirm('Leave this page and discard unsaved edits?');
+  }
+
+  async function navigate(url,push,nextEntry,refresh=false){
     const id=++navigation;
     const path=pagePath(url.pathname);
     pending?.abort();
-    if(url.href===currentUrl)return;
+    if(url.href===currentUrl&&!refresh)return;
     const target=new AbortController();
     pending=target;
     try{
-      const {title,content}=await template(path);
+      const {title,content,head}=await template(path);
       if(id!==navigation)return;
       const next=document.importNode(content,true);
-      await mountContent(next,url,target.signal);
+      const styles=stagePageStyles(head,target.signal);
+      const scripts=loadPageScripts(head);
+      const [activate,editor]=await Promise.all([
+        styles,
+        scripts.then(()=>{target.signal.throwIfAborted();return mountContent(next,url,target.signal);})
+      ]);
       if(path!=='/dashboard/studio/'&&!path.startsWith('/dashboard/business/'))await progress;
       if(id!==navigation)return;
       if(auth.currentUser?.uid!==account.profile.uid){
         location.replace(url.href);
         return;
       }
-      if(push)history.pushState(null,'',url.href);
+      if(!canLeave()){
+        target.abort();
+        if(!push&&!refresh&&Number.isSafeInteger(nextEntry)&&nextEntry!==entry)history.go(entry-nextEntry);
+        return;
+      }
+      if(push){
+        entry++;
+        history.pushState({memberEntry:entry},'',url.href);
+      }else if(Number.isSafeInteger(nextEntry))entry=nextEntry;
+      activeStyles.forEach(style=>style.remove());
+      activeStyles=activate();
       next.querySelector(':scope > header')?.replaceWith(header);
       if(utility)header.after(utility);
       next.classList.add('dx1-main');
@@ -105,6 +156,7 @@ export async function mountMemberNavigation(account,logout,initialJourney){
       view.abort();
       view=target;
       pending=null;
+      trackDraft(editor);
       main.replaceWith(next);
       main=next;
       mountPageLayout(main,path);
@@ -126,6 +178,10 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     }catch(error){
       target.abort();
       if(id!==navigation)return;
+      if(!canLeave()){
+        if(!push&&!refresh&&Number.isSafeInteger(nextEntry)&&nextEntry!==entry)history.go(entry-nextEntry);
+        return;
+      }
       if(push&&location.href!==url.href)location.assign(url.href);
       else location.reload();
     }
@@ -140,9 +196,9 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     event.preventDefault();
     void navigate(url,true);
   });
-  window.addEventListener('popstate',()=>{
+  window.addEventListener('popstate',event=>{
     const url=new URL(location.href);
-    if(supported(url))void navigate(url,false);
+    if(supported(url))void navigate(url,false,event.state?.memberEntry);
     else if(pagePath(url.pathname)!==current)location.reload();
   });
 

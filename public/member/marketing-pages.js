@@ -3,7 +3,7 @@ const business='/dashboard/business/';
 export async function mountMarketingPage(main,url,account,{signal,navigate}){
   const path=url.pathname.replace(/\/$/,'')+'/';
   if(path===business+'funnel-library/'){
-    await (await import('./funnels.js')).funnelLibrary(main);
+    await (await import('./funnels.js')).funnelLibrary(main,navigate);
     return;
   }
   if(!account.entitlements.funnels){
@@ -21,6 +21,9 @@ export async function mountMarketingPage(main,url,account,{signal,navigate}){
     }
     main.replaceChildren(...[header,panel].filter(Boolean));
     return;
+  }
+  if(path===business+'website/'||path===business+'funnels/'){
+    return (await import('./member-editor.js')).mountMemberEditor(main,url,account,{signal,navigate});
   }
   if(path===business+'analytics/')await (await import('./analytics.js')).mountAnalytics(main,url,navigate);
   else if(path===business+'leads/')await (await import('./leads.js')).mountLeads(main,signal);

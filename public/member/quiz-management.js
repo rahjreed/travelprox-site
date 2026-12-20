@@ -1,8 +1,8 @@
 import {request} from './client.js';
-export function quizManagement(state){
-  const library=document.getElementById('library');
-  document.querySelectorAll('p').forEach(p=>{if(p.textContent==='Local design preview only. No public publishing or real lead collection yet.')p.textContent='Manage your saved quizzes and their public availability. Saved edits stay private until you publish them.';});
-  const eyebrow=document.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='QUIZ MANAGEMENT · A.E.R. RECOMMEND';
+export function quizManagement(state,{main,account,signal,renderLibrary}){
+  const library=main.querySelector('#library');
+  main.querySelectorAll('p').forEach(p=>{if(p.textContent==='Local design preview only. No public publishing or real lead collection yet.')p.textContent='Manage your saved quizzes and their public availability. Saved edits stay private until you publish them.';});
+  const eyebrow=main.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='QUIZ MANAGEMENT · A.E.R. RECOMMEND';
   const draw=()=>{
     // Retain the existing builder's editor/delete handlers, replacing only its library presentation.
     for(const row of [...library.children]){
@@ -10,7 +10,7 @@ export function quizManagement(state){
       const title=row.querySelector('strong'),edit=row.querySelector('button');
       const q=state.quizzes.data.find(q=>q.id===row.dataset.quizId);
       if(!q)continue;
-      const on=state.publications[q.id]===true,url='/q/?id='+window.tpxAccount.workspaceId+'_'+q.id;
+      const on=state.publications[q.id]===true,url='/q/?id='+account.workspaceId+'_'+q.id;
       row.className='quiz-card';const head=document.createElement('header'),heading=document.createElement('h3'),badge=document.createElement('span');heading.textContent=q.title;badge.className='publication-status';badge.textContent=on?'Published':'Draft';head.append(heading,badge);
       const actions=document.createElement('div');actions.className='card-actions';const status=document.createElement('p');status.role='status';
       const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;actions.append(b);return b;};
@@ -33,11 +33,12 @@ export function quizManagement(state){
     }
   };
   let rendering=false;
-  const render=()=>{if(rendering)return;rendering=true;const original=window.tpxRenderQuizLibrary;if(original)original();draw();rendering=false;};
-  window.addEventListener('tpx:state-saved',event=>{if(event.detail==='quizzes')queueMicrotask(render);});
+  const render=()=>{if(rendering||signal.aborted)return;rendering=true;renderLibrary();draw();rendering=false;};
+  main.addEventListener('tpx:state-saved',event=>{if(event.detail==='quizzes')queueMicrotask(render);},{signal});
   const observer=new MutationObserver(()=>{if(library.querySelector('.saved-row'))draw();});observer.observe(library,{childList:true});
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
   // Reuse builder closures for editing by letting its existing library function regenerate rows.
   const originals=()=>{for(const card of [...library.querySelectorAll('.quiz-card')])card.className='saved-row';draw();};
-  window.addEventListener('tpx:publication-changed',originals);
+  main.addEventListener('tpx:publication-changed',originals,{signal});
   draw();
 }

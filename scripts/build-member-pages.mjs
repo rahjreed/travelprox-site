@@ -21,6 +21,12 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
     return nav.slice(0,links[1].index)+links[2][0]+nav.slice(links[1].index+links[1][0].length,links[2].index)+links[1][0]+nav.slice(links[2].index+links[2][0].length);
   });
   const relative=path.relative(target,file).split(path.sep).join('/');
+  if(['business/website/index.html','business/funnels/index.html'].includes(relative)){
+    text=text.replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/g,link=>link.includes('href="/dashboard/dashboard.css"')?link:link.replace('<link ','<link data-member-route-style '));
+    text=text.replace(/<style>/g,'<style data-member-route-style>');
+    text=text.replace(/<script defer src=/g,'<script data-member-route-script defer src=');
+  }
+  if(relative==='business/leads/index.html')text=text.replace('</head>','<link data-member-route-style rel="stylesheet" href="/member/kit.css"></head>');
   const shellCss=relative.startsWith('business/website/preview/')||relative.startsWith('studio/coconut-escape/')?'':'<link rel="stylesheet" href="/member/desktop-shell.css">';
   if(shellCss)text=text.replace('<body>','<body class="dx2-workspace">');
   const workspaceCss=shellCss?'<script src="/member/workspace-theme.js"></script>'+(relative.startsWith('account/')?'<link rel="stylesheet" href="/member/account.css">':'')+'<link rel="stylesheet" href="/member/workspace.css">':'';
@@ -79,7 +85,7 @@ await writeFile('dist/prompterson/index.html',recordingPage);
 let launcher=await readFile(target+'/studio/prompterson/index.html','utf8');
 launcher=launcher.replace('href="/prompterson/"','href="/prompterson/?itinerary=1"');
 await writeFile(target+'/studio/prompterson/index.html',launcher);
-await mkdir(target+'/business/links',{recursive:true});await cp(target+'/business/analytics/index.html',target+'/business/links/index.html');
+await mkdir(target+'/business/links',{recursive:true});await writeFile(target+'/business/links/index.html',(await readFile(target+'/business/analytics/index.html','utf8')).replace('My Performance | Travel Pro X','Smart Marketing Links | Travel Pro X'));
 await mkdir(target+'/business/organization',{recursive:true});await cp(target+'/business/analytics/index.html',target+'/business/organization/index.html');
 await mkdir(target+'/business/domains',{recursive:true});await writeFile(target+'/business/domains/index.html',(await readFile(target+'/business/analytics/index.html','utf8')).replace('<title>My Performance | Travel Pro X</title>','<title>Domains &amp; publishing | Travel Pro X</title>'));
 await mkdir(target+'/business/funnel-library',{recursive:true});await writeFile(target+'/business/funnel-library/index.html',(await readFile(target+'/business/analytics/index.html','utf8')).replace('<title>My Performance | Travel Pro X</title>','<title>My Funnels | Travel Pro X</title>'));
@@ -96,6 +102,15 @@ brand=brand.replace("const quizStorageKey='tpx-quiz-drafts-v1',quizLimit=","cons
 brand=brand.replace("q.brand=$('brandName')","if(window.tpxFunnelContext)q.id='quiz-'+window.tpxFunnelContext.id;q.brand=$('brandName')");
 brand=brand.replace("link.href='/dashboard/business/website/preview/';","link.href='/dashboard/business/website/preview/'+(window.tpxFunnelContext?'?funnel='+encodeURIComponent(window.tpxFunnelContext.id):'');");
 brand=brand.replace("used+' of '+quizLimit+' quiz slots used · up to 10 questions per quiz'","window.tpxFunnelContext?'Independent quiz for this funnel · up to 10 questions':used+' of '+quizLimit+' quiz slots used · up to 10 questions per quiz'");
+brand=replace(brand,'(()=>{const $=id=>document.getElementById(id)',"export function mountBrand({main,storage,account,funnel}){const $=id=>main.querySelector('#'+id)");
+brand=brand.replaceAll('window.tpxMemberStorage||window.localStorage','storage').replaceAll('window.tpxMemberStorage','storage').replaceAll('window.tpxAccount','account').replaceAll('window.tpxFunnelContext','funnel');
+const draftStart=brand.indexOf('const draft=Object.fromEntries(fields.map'),draftEnd=brand.indexOf('try{await storage.setItem(key',draftStart);
+if(draftStart<0||draftEnd<0)throw Error('Missing website draft adapter');
+const draftValues=brand.slice(draftStart,draftEnd);
+brand=brand.slice(0,draftStart)+"const draft=draftValues();"+brand.slice(draftEnd);
+brand=replace(brand,'async function saveDraft(){','function draftValues(){'+draftValues+'return draft}async function saveDraft(){');
+brand=replace(brand,'await storage.setItem(key,JSON.stringify(draft));','const snapshot=JSON.stringify(draft);await storage.setItem(key,snapshot);savedDraft=snapshot;');
+brand=replace(brand,';render()})();',';render();let savedDraft=JSON.stringify(draftValues());return {dirty:()=>quizDirty||JSON.stringify(draftValues())!==savedDraft,busy:()=>quizBusy||backgroundLoading||sectionLoading};}');
 await writeFile(target+'/business/website/brand.js',brand);
 let quiz=await readFile(source+'/business/funnels/builder.js','utf8');
 quiz=quiz.replaceAll('localStorage.getItem','window.tpxMemberStorage.getItem');
@@ -108,6 +123,10 @@ quiz=quiz.replaceAll('Draft saved on this browser.','Draft saved to your private
 quiz=replace(quiz,"row.className='saved-row';","row.className='saved-row';row.dataset.quizId=q.id;");
 quiz=replace(quiz,"$('closePreview').onclick=()=>{$('player').hidden=true;$('playContent').replaceChildren()};library();","window.tpxRenderQuizLibrary=library;$('closePreview').onclick=()=>{$('player').hidden=true;$('playContent').replaceChildren()};library();");
 quiz=quiz.replace("function limit(){","function limit(){if(window.tpxFunnelContext)return 1;").replace("const q=template($('template').value);","const q=template($('template').value);if(window.tpxFunnelContext)q.id='quiz-'+window.tpxFunnelContext.id;");
+quiz=replace(quiz,"'use strict';",'');
+quiz=replace(quiz,'(()=>{','export function mountQuizBuilder({main,storage,account,funnel}){');
+quiz=quiz.replaceAll('window.tpxMemberStorage','storage').replaceAll('window.tpxAccount','account').replaceAll('window.tpxFunnelContext','funnel').replace('id=>document.getElementById(id)',"id=>main.querySelector('#'+id)").replace('window.tpxRenderQuizLibrary=library;','');
+quiz=replace(quiz,'})();','return {library,dirty:()=>{if(!active)return false;const values=Object.fromEntries(["brand","title","intro","cta"].map(key=>[key,$(key).value.trim()]));return JSON.stringify({...active,...values})!==JSON.stringify(drafts.find(draft=>draft.id===active.id));}}; }');
 await writeFile(target+'/business/funnels/builder.js',quiz);
 let preview=await readFile(source+'/business/website/preview/preview.js','utf8');
 preview=preview.replaceAll('localStorage.getItem','window.tpxMemberStorage.getItem');

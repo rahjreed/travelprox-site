@@ -6,7 +6,7 @@ const route=location.pathname.replace(/\/$/,'');
 const studioRoute=route==='/dashboard/studio';
 const studioQuery=new URLSearchParams(location.search);
 const blogStudio=studioRoute&&studioQuery.get('workspace')==='blog';
-const marketingRoute=['/dashboard/business','/dashboard/business/funnel-library','/dashboard/business/leads','/dashboard/business/analytics','/dashboard/business/links'].includes(route);
+const marketingRoute=['/dashboard/business','/dashboard/business/funnel-library','/dashboard/business/leads','/dashboard/business/analytics','/dashboard/business/links','/dashboard/business/website','/dashboard/business/funnels'].includes(route);
 const mainRoute=marketingRoute||['/dashboard','/dashboard/missions','/dashboard/passport'].includes(route)||(studioRoute&&!blogStudio);
 const journeyPage=mainRoute||route==='/dashboard/studio/academy';
 const initialJourney=journeyPage?signedIn
@@ -28,10 +28,9 @@ try {
     await import('./domains.js');
   }else{
   const path=location.pathname;
-  const usesDraftCache=path.includes('/business/website/')||path.includes('/business/funnels/');
+  const usesDraftCache=path.includes('/business/website/preview/');
   const state=usesDraftCache?await request():null;
-  const funnelEditorPage=location.pathname.includes('/business/website/')||(location.pathname.includes('/business/funnels/')&&new URLSearchParams(location.search).has('funnel'));
-  const funnelEditor=funnelEditorPage&&(account.entitlements.funnels>0||location.pathname.includes('/website/preview/'))?await (await import('./funnels.js')).prepareFunnelEditor(state):null;
+  const funnelEditor=usesDraftCache?await (await import('./funnels.js')).prepareFunnelEditor(state):null;
   if(state){
     const cache={'tpx-dashboard-demo-v2':{plan:account.entitlements.plan,missions:state.progress.data.missions||[false,false,false]},'tpx-brand-demo-v1':state.website.data,'tpx-quiz-drafts-v1':state.quizzes.data};
     const resources={'tpx-brand-demo-v1':'website','tpx-quiz-drafts-v1':'quizzes','tpx-dashboard-demo-v2':'progress'};
@@ -60,21 +59,12 @@ try {
     main.replaceChildren(...[header,panel].filter(Boolean));
   }
   else if(path.includes('/business/website/preview/'))await import('/dashboard/business/website/preview/preview.js');
-  else if(path.includes('/business/website/'))await import('/dashboard/business/website/brand.js');
-  else if(path.includes('/business/funnels/'))await import('/dashboard/business/funnels/builder.js');
   else if(path.includes('/account/'))await import('./profile.js');
   else if(path.includes('/business/organization/'))await import('./organization.js');
   const main=document.querySelector('main');
   if(main&&account.entitlements.funnels>0){
     appendBusinessLinks(main);
-    if(path.includes('/business/website/')&&!path.includes('/preview/')){
-      const destinations=document.createElement('a');destinations.href='/dashboard/business/domains/';destinations.className='textlink';destinations.textContent='Manage domains & your TPX address';main.prepend(destinations);
-    }
-    if(path.includes('/business/website/')&&!path.includes('/preview/')&&!funnelEditor){
-      const quizNote=document.getElementById('websiteQuizPublicationNote');if(quizNote){quizNote.textContent='Save & connect your quiz, then publish it to make it available to website visitors.';const publishQuiz=document.createElement('button');publishQuiz.type='button';publishQuiz.textContent='Publish connected quiz';publishQuiz.onclick=async()=>{const id=document.getElementById('quiz')?.value;if(!state.quizzes.data.some(q=>q.id===id)){quizNote.textContent='Save and connect a quiz first.';return}publishQuiz.disabled=true;try{await request('/api/member',{action:'publish',type:'quiz',quizId:id,publish:true});state.publications[id]=true;quizNote.textContent='Connected quiz published. Publish your saved website to make the website available too.'}catch(error){quizNote.textContent=error.message}finally{publishQuiz.disabled=false}};quizNote.after(publishQuiz)}const panel=document.createElement('section');panel.className='panel website-publish-panel';const heading=document.createElement('h2');heading.textContent='Website actions';const actions=document.createElement('div');actions.className='website-publish-actions';const preview=document.createElement('button');preview.type='button';preview.textContent='Preview Website ↗';preview.className='website-action-secondary';const originalPreview=document.getElementById('openPreview');preview.disabled=!originalPreview||originalPreview.disabled;preview.onclick=()=>{if(originalPreview&&!originalPreview.disabled)originalPreview.click()};const publish=document.createElement('button');publish.type='button';publish.textContent='Publish saved website';const unpublish=document.createElement('button');unpublish.type='button';unpublish.className='website-action-secondary';unpublish.textContent='Unpublish website';const status=document.createElement('p');status.role='status';
-      for(const [button,on]of[[publish,true],[unpublish,false]])button.onclick=async()=>{if(!confirm(on?'Publish your saved website configuration?':'Unpublish this website?'))return;try{const result=await request('/api/member',{action:'publish',type:'site',publish:on});status.replaceChildren();if(result.url){const link=document.createElement('a');link.href=result.url;link.className='textlink';link.textContent=location.origin+result.url;status.append(link);}else status.textContent='Website unpublished.';}catch(error){status.textContent=error.message;}};actions.append(preview,publish,unpublish);panel.append(heading,actions,status);main.append(panel);
-    }
-    if(path.includes('/business/funnels/')&&!funnelEditor){const {quizManagement}=await import('./quiz-management.js');quizManagement(state);}
+
   }
   if(funnelEditor)funnelEditor.mount();
   if(main&&!path.includes('/website/preview/')){
