@@ -1,9 +1,12 @@
 import {ready,request,logout,signedIn} from './client.js';
 import {mountDesktopShell} from './desktop-shell.js';
-import {appendBusinessLinks,appendSignOut,decorateMemberPage} from './page-content.js';
+import {appendBusinessLinks,appendSignOut,decorateMemberPage,studioPalette} from './page-content.js';
 document.documentElement.style.visibility='hidden';
 const route=location.pathname.replace(/\/$/,'');
-const mainRoute=['/dashboard','/dashboard/missions','/dashboard/passport'].includes(route);
+const studioRoute=route==='/dashboard/studio';
+const studioQuery=new URLSearchParams(location.search);
+const blogStudio=studioRoute&&studioQuery.get('workspace')==='blog';
+const mainRoute=['/dashboard','/dashboard/missions','/dashboard/passport'].includes(route)||(studioRoute&&!blogStudio);
 const journeyPage=mainRoute||route==='/dashboard/studio/academy';
 const initialJourney=journeyPage?signedIn
   .then(()=>request('/api/member',{action:'journey',operation:'celebrate'}))
@@ -11,6 +14,7 @@ const initialJourney=journeyPage?signedIn
 let needsBackgroundJourney=false;
 try {
   const account=await ready;window.tpxAccount=account;
+  document.querySelectorAll('body>nav a[href="/dashboard/studio/"] svg path').forEach(p=>{p.setAttribute('d',studioPalette);p.setAttribute('stroke-width','2');});
   if(mainRoute){
     const {mountMemberNavigation}=await import('./member-navigation.js');
     await mountMemberNavigation(account,logout,initialJourney);
@@ -100,16 +104,7 @@ try {
   }
   }
   // Blog Studio preview: separate full-screen workspace, no billing or database writes.
-  const palette='M12 3a9 9 0 1 0 0 18h1.5a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.6H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z M7.5 10h.01 M10 6.5h.01 M15 7h.01 M17.5 11h.01';
-  document.querySelectorAll('body>nav a[href="/dashboard/studio/"] svg path').forEach(p=>{p.setAttribute('d',palette);p.setAttribute('stroke-width','2');});
-  if(location.pathname.replace(/\/$/,'')==='/dashboard/studio'){
-    const grid=document.querySelector('main .grid');
-    const blog=new URLSearchParams(location.search).get('workspace')==='blog';
-    if(grid&&!blog){
-      const tile=document.createElement('a');tile.className='tile tool';tile.href='/dashboard/studio/?workspace=blog';
-      tile.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3h12l4 4v14H4z M8 11h8 M8 15h8"/></svg></span><h3>Blog Studio</h3><p>Publish travel stories and turn readers into leads.</p><span class="tag">30 days free</span>';
-      grid.append(tile);
-    }else if(blog){
+  if(blogStudio){
       const main=document.querySelector('main'),header=main.querySelector(':scope>header');
       const root=document.createElement('section');root.id='blog-studio';
       root.innerHTML='<a class="textlink" href="/dashboard/studio/">← Back to Create</a><h1>Blog Studio <span class="tag">PRO</span></h1><p>Your travel publishing headquarters.</p><section class="panel"><strong>30 days free · Blog Studio</strong><p>Activate your one-time blog trial, then choose whether to continue for $19.97/month. Complimentary testing access remains available; public publishing is not connected yet.</p></section><div class="grid" id="blog-tools"></div><section class="panel" id="blog-view" hidden></section>';
@@ -119,7 +114,7 @@ try {
       const screens=[
         ['New Article','Write your next story','M4 3h12l4 4v14H4z M8 12h8 M8 16h8','<label>Article title <input maxlength="140"></label><label>Category <input></label><label>Article <textarea rows="8"></textarea></label><label>Featured image <input type="file" accept="image/*"></label><label>SEO description <textarea maxlength="160"></textarea></label><label>Travel offer button text <input></label><label>Travel offer URL <input type="url"></label><button type="button" disabled>Save draft</button> <button type="button" disabled>Publish article</button>'],
         ['My Articles','Drafts and published posts','M4 4h13v17H4z M8 2h12v16 M7 9h7 M7 13h7','<p>No articles yet. Your drafts and published stories will appear here once storage is connected.</p>'],
-        ['Blog Settings','Personalize your blog name',palette,'<label>Blog name <input maxlength="100" value="My Travel Journal"></label><p>Every TPX blog uses the same professional magazine layout and color palette. For a custom design, explore Go Beyond.</p><button type="button" disabled>Save settings</button>'],
+        ['Blog Settings','Personalize your blog name',studioPalette,'<label>Blog name <input maxlength="100" value="My Travel Journal"></label><p>Every TPX blog uses the same professional magazine layout and color palette. For a custom design, explore Go Beyond.</p><button type="button" disabled>Save settings</button>'],
         ['Publishing Calendar','Schedule your content','M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18','<p>No scheduled articles yet.</p><label>Publication date <input type="datetime-local"></label><button type="button" disabled>Schedule article</button>'],
         ['Blog Analytics','Track readership','M3 3v18h18 M6 16l5-6 4 3 6-8','<p>Analytics are not connected in this preview.</p><p>Article views · — &nbsp; Leads · — &nbsp; Clicks · —</p>'],
         ['View My Blog','See your public website','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2c-6 6-6 14 0 20 6-6 6-14 0-20','<p>Sample public blog appearance — not published.</p><h2>My Travel Journal</h2><p>Travel inspiration, destination guides and vacation tips.</p><article><h3>Explore your next adventure</h3><p>Your published articles will appear here.</p></article>']
@@ -134,9 +129,8 @@ try {
         tools.append(button);
       }
       await connectBlogStudio({root,tools,view,panels,request});
-    }
   }
-  if(location.pathname.replace(/\/$/,'')==='/dashboard/studio'&&new URLSearchParams(location.search).get('workspace')==='blog'&&new URLSearchParams(location.search).get('view')==='website'){
+  if(blogStudio&&studioQuery.get('view')==='website'){
     const main=document.querySelector('body>main'),root=document.getElementById('blog-studio');
     if(main&&root){main.replaceChildren(root);main.style.cssText='width:100%;max-width:none;margin:0;padding:0;';}
     // Standalone visitor preview has no subscriber navigation, even when

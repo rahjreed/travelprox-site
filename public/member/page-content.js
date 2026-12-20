@@ -36,3 +36,13 @@ export function appendSignOut(main,logout,website=false){
   if(website)button.classList.add('website-sign-out');
   main.append(button);
 }
+
+export const studioPalette='M12 3a9 9 0 1 0 0 18h1.5a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.6H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z M7.5 10h.01 M10 6.5h.01 M15 7h.01 M17.5 11h.01';
+
+export function mountStudioLanding(main){
+  const grid=main.querySelector('.grid');
+  if(!grid)return;
+  const tile=document.createElement('a');tile.className='tile tool';tile.href='/dashboard/studio/?workspace=blog';
+  tile.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3h12l4 4v14H4z M8 11h8 M8 15h8"/></svg></span><h3>Blog Studio</h3><p>Publish travel stories and turn readers into leads.</p><span class="tag">30 days free</span>';
+  grid.append(tile);
+}

@@ -2,13 +2,14 @@ import {auth} from './client.js';
 import {mountDashboardHome} from './dashboard-home.js';
 import {mountDesktopShell} from './desktop-shell.js';
 import {createItinerary} from './itinerary.js';
-import {appendBusinessLinks,appendSignOut,decorateMemberPage} from './page-content.js';
+import {appendBusinessLinks,appendSignOut,decorateMemberPage,mountStudioLanding} from './page-content.js';
 import {mountWorkspace,updateWorkspacePage} from './workspace.js';
 
 const pages=new Map([
   ['/dashboard/','Dashboard'],
   ['/dashboard/missions/','Missions'],
-  ['/dashboard/passport/','Marketing Passport']
+  ['/dashboard/passport/','Marketing Passport'],
+  ['/dashboard/studio/','Travel Studio']
 ]);
 const pagePath=path=>path.replace(/\/$/,'')+'/';
 
@@ -28,6 +29,7 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     if(account.entitlements.funnels>0)appendBusinessLinks(main);
     appendSignOut(main,logout);
     if(path==='/dashboard/')mountDashboardHome(main,account);
+    if(path==='/dashboard/studio/')mountStudioLanding(main);
   }
 
   mountContent(current);
@@ -36,7 +38,9 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     initialJourney,
     onAccessDenied:status=>location.replace(status===401?'/login/':'/auth/account/')
   });
-  await itinerary.start();
+  const progress=itinerary.start();
+  if(current==='/dashboard/studio/')void progress.catch(error=>console.warn('Unable to refresh itinerary.',error));
+  else await progress;
   mountDesktopShell(account,logout);
   mountWorkspace();
 
@@ -69,6 +73,7 @@ export async function mountMemberNavigation(account,logout,initialJourney){
     if(path===current)return;
     try{
       const {title,content}=await template(path);
+      if(path!=='/dashboard/studio/')await progress;
       if(id!==navigation)return;
       if(auth.currentUser?.uid!==account.profile.uid){
         location.replace(url.href);
