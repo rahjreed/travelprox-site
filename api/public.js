@@ -40,6 +40,17 @@ export const createHandler=({connect=database,identity=authenticate,now=Date.now
     if(scoped.custom)throw new HttpError(404,'not-found');
     return captureCorporateLead(scoped.db,input,budget);
   }
+  if(req.query?.resource==='subscriber-journal'){
+    const host=(req.headers?.host||'').split(':')[0];
+    if(!['preview.travelprox.com',process.env.VERCEL_URL,'127.0.0.1','localhost'].includes(host))throw new HttpError(404,'not-found');
+    const {readSubscriberJournal,recordSubscriberJournalEvent}=await import('../server/subscriber-journal.js');
+    if(req.method==='GET')return readSubscriberJournal(await req.connect(),req.query.journal,req.query.article,now());
+    if(!trustedPreviewOrigin(req.headers?.origin)||req.headers.origin!=='https://'+host)throw new HttpError(403,'journal-origin-denied');
+    const input=body(req,['id','articleId','event'],2048);
+    const network=publicClientNetwork(req);
+    limitAttempts('view',network,now());
+    return recordSubscriberJournalEvent(await req.connect(),input,{network,now:now()});
+  }
   if(req.query?.resource==='arcade'){
     if(!['preview.travelprox.com',process.env.VERCEL_URL,'127.0.0.1','localhost'].includes((req.headers?.host||'').split(':')[0]))throw new HttpError(404,'not-found');
     const {arcadePublic,arcadeWrite,arcadeManifest}=await import('../server/arcade.js');

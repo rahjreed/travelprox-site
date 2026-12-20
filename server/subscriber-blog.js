@@ -20,17 +20,47 @@ export function blogAccess({profile,entitlements},billing,now){
  const included=entitlements.active&&entitlements.plan==='first_arcade';
  return {...trial,included,canEdit:trial.canEdit||included};
 }
-const response=(state,context,billing)=>({...state,trial:blogAccess(context,billing)});
+const idPattern=/^[a-f0-9-]{36}$/;
+const manifestPath=path=>path+'/state/subscriberBlogPublic';
+const imagePath=(path,id)=>path+'/blogImages/'+id;
+const postPath=(path,id)=>path+'/blogPublicPosts/'+id;
+const publicLink=id=>'/travel-journal/?journal='+encodeURIComponent(id);
+const response=(state,context,billing,manifest={},analytics={})=>({...state,
+ articles:state.articles.map(a=>({...a,publication:manifest.posts?.find(post=>post.id===a.id)||null})),
+ publicUrl:manifest.id?publicLink(manifest.id):null,analytics,
+ trial:blogAccess(context,billing)});
 const str=(v,n)=>typeof v==='string'&&v.length<=n;
 const fail=()=>{throw new HttpError(400,'invalid-blog-data')};
-export async function readBlog(db,uid){
- return readSnapshot(db,async tx=>{const c=await memberContext(tx,uid);const [state,billing]=await Promise.all([tx.get(c.path+'/state/subscriberBlog'),tx.get(c.path+'/billing/blog')]);return response(standardize(state||initial()),c,billing||{});});
+export async function readBlog(db,uid,{includeImages=false}={}){
+ return readSnapshot(db,async tx=>{
+  const c=await memberContext(tx,uid);
+  const [saved,billing,manifest,analytics]=await Promise.all([
+   tx.get(c.path+'/state/subscriberBlog'),tx.get(c.path+'/billing/blog'),tx.get(manifestPath(c.path)),tx.get(c.path+'/state/subscriberBlogAnalytics')
+  ]);
+  const state=standardize(saved||initial());
+  if(includeImages){
+   state.articles=await Promise.all(state.articles.map(async a=>a.hasImage?{...a,image:(await tx.get(imagePath(c.path,a.id)))?.data||''}:a));
+  }
+  return response(state,c,billing||{},manifest||{},analytics||{});
+ });
+}
+export async function readBlogImage(db,uid,id){
+ if(!idPattern.test(id||''))fail();
+ return readSnapshot(db,async tx=>{
+  const c=await memberContext(tx,uid),state=await tx.get(c.path+'/state/subscriberBlog');
+  const article=state?.articles.find(a=>a.id===id);
+  if(!article)throw new HttpError(404,'article-not-found');
+  return {image:article.hasImage?(await tx.get(imagePath(c.path,id)))?.data||'':article.image||''};
+ });
 }
 export async function changeBlog(db,uid,{operation,revision,data}){
  if(!Number.isSafeInteger(revision)||revision<0||!data||typeof data!=='object'||Array.isArray(data))fail();
  return db.runTransaction(async tx=>{
   const c=await memberContext(tx,uid),path=c.path+'/state/subscriberBlog';
-  const [saved,billing]=await Promise.all([tx.get(path),tx.get(c.path+'/billing/blog')]);
+  const [saved,billing,publicState,analytics]=await Promise.all([
+   tx.get(path),tx.get(c.path+'/billing/blog'),tx.get(manifestPath(c.path)),tx.get(c.path+'/state/subscriberBlogAnalytics')
+  ]);
+  let manifest=publicState||{id:null,posts:[]};
   const current=saved||initial();
   if(current.revision!==revision)throw new HttpError(409,'save-conflict');
   const next=standardize(structuredClone(current));
@@ -41,22 +71,59 @@ export async function changeBlog(db,uid,{operation,revision,data}){
   }else if(operation==='article'){
    if(!str(data.title,140)||!data.title.trim()||!str(data.category,80)||!str(data.body,20000)||!str(data.seo,160)||!str(data.cta,100)||!str(data.url,2048)||!str(data.image,180000))fail();
    if(data.image&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.image))fail();
+   if(data.imageAlt!==undefined&&!str(data.imageAlt,160))fail();
    if(data.url){try{const u=new URL(data.url);if(u.protocol!=='https:'||u.username||u.password)fail();}catch{fail();}}
    const old=data.id?next.articles.find(a=>a.id===data.id):null;
    if(data.id&&!old)throw new HttpError(404,'article-not-found');
    if(!old&&next.articles.length>=20)throw new HttpError(400,'preview-article-limit');
-   const article={id:old?.id||randomUUID(),title:data.title.trim(),category:data.category,body:data.body,seo:data.seo,cta:data.cta,url:data.url,image:data.image,status:old?.status||'draft',scheduled:old?.scheduled||'',updatedAt:new Date().toISOString()};
+   const article={id:old?.id||randomUUID(),title:data.title.trim(),category:data.category,body:data.body,seo:data.seo,cta:data.cta,url:data.url,hasImage:!!data.image,imageAlt:data.imageAlt||'',status:old?.status||'draft',scheduled:old?.scheduled||'',updatedAt:new Date().toISOString()};
    next.articles=old?next.articles.map(a=>a.id===old.id?article:a):[article,...next.articles];
-  }else if(operation==='schedule'||operation==='preview-publish'||operation==='draft'){
+   if(data.image)tx.set(imagePath(c.path,article.id),{data:data.image});
+   else if(old?.hasImage)tx.delete(imagePath(c.path,article.id));
+  }else if(operation==='publish'||operation==='schedule-public'){
+   const a=next.articles.find(a=>a.id===data.id);
+   if(!a)throw new HttpError(404,'article-not-found');
+   const now=Date.now();
+   const old=manifest.posts.find(post=>post.id===a.id);
+   const publishAt=operation==='schedule-public'?Date.parse(data.date):now;
+   if(!Number.isFinite(publishAt)||operation==='schedule-public'&&(publishAt<=now||old&&Date.parse(old.publishAt)<=now))fail();
+   const photo=a.hasImage?(await tx.get(imagePath(c.path,a.id)))?.data||'':a.image||'';
+   const publication={id:a.id,title:a.title,category:a.category,body:a.body,seo:a.seo,cta:a.cta,url:a.url,image:photo,imageAlt:a.imageAlt||'',publishAt:new Date(publishAt).toISOString()};
+   const entry={id:a.id,publishAt:publication.publishAt,title:a.title,category:a.category,excerpt:articleExcerpt(a.body)};
+   if(!manifest.id){
+    manifest={...manifest,id:randomUUID()};
+    tx.set('subscriberJournals/'+manifest.id,{uid},true);
+   }
+   manifest={...manifest,posts:[...manifest.posts.filter(post=>post.id!==a.id),entry]};
+   tx.set(postPath(c.path,a.id),publication);
+   tx.set(manifestPath(c.path),manifest);
+  }else if(operation==='unpublish'){
+   if(!manifest.posts.some(post=>post.id===data.id))throw new HttpError(404,'article-not-found');
+   manifest={...manifest,posts:manifest.posts.filter(post=>post.id!==data.id)};
+   tx.delete(postPath(c.path,data.id));
+   tx.set(manifestPath(c.path),manifest);
+  }else if(operation==='preview-publish'||operation==='draft'){
    const a=next.articles.find(a=>a.id===data.id);if(!a)throw new HttpError(404,'article-not-found');
-   if(operation==='schedule'){if(!str(data.date,40)||!Number.isFinite(Date.parse(data.date))||Date.parse(data.date)<=Date.now())fail();a.scheduled=new Date(data.date).toISOString();a.status='scheduled';}
-   else{a.status=operation==='draft'?'draft':'preview-published';a.scheduled='';}
+   a.status=operation==='draft'?'draft':'preview-published';a.scheduled='';
   }else if(operation==='delete'){
    if(!next.articles.some(a=>a.id===data.id))throw new HttpError(404,'article-not-found');
+   const removed=next.articles.find(a=>a.id===data.id);
    next.articles=next.articles.filter(a=>a.id!==data.id);
+   if(removed.hasImage)tx.delete(imagePath(c.path,data.id));
+   if(analytics?.articles?.[data.id]){
+    delete analytics.articles[data.id];
+    tx.set(c.path+'/state/subscriberBlogAnalytics',analytics);
+   }
+   if(manifest.posts.some(post=>post.id===data.id)){
+    manifest={...manifest,posts:manifest.posts.filter(post=>post.id!==data.id)};
+    tx.delete(postPath(c.path,data.id));
+    tx.set(manifestPath(c.path),manifest);
+   }
   }else fail();
   next.revision++;
   if(Buffer.byteLength(JSON.stringify(next))>650000)throw new HttpError(400,'preview-storage-limit');
-  tx.set(path,next);return response(next,c,billing||{});
+  tx.set(path,next);return response(next,c,billing||{},manifest,analytics||{});
  });
 }
+
+function articleExcerpt(body){return body.split(/\r?\n/).filter(line=>!/^#{1,6}\s/.test(line)).join(' ').trim().slice(0,220);}

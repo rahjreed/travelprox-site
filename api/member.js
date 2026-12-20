@@ -21,11 +21,12 @@ export const createHandler=({identity=authenticate,connect=database,domainConfig
   const db=await connect();
   const connected=performance.now();
   if(req.query?.action==='subscriber-blog'){
-    const {readBlog,changeBlog}=await import('../server/subscriber-blog.js');
+    const {readBlog,readBlogImage,changeBlog}=await import('../server/subscriber-blog.js');
     if(req.method==='GET'){
+      if(req.query.articleImage)return readBlogImage(db,user.uid,req.query.articleImage);
       const {billingConfig}=await import('../server/billing.js');
       const {blogCheckoutAvailable}=await import('../server/blog-billing.js');
-      return {...await readBlog(db,user.uid),checkoutAvailable:!!blogCheckoutAvailable(billingConfig())};
+      return {...await readBlog(db,user.uid,{includeImages:req.query.preview==='1'}),checkoutAvailable:!!blogCheckoutAvailable(billingConfig())};
     }
     if(!trustedPreviewOrigin(req.headers?.origin))throw new HttpError(403,'blog-origin-denied');
     return changeBlog(db,user.uid,body(req,['operation','revision','data'],300000));

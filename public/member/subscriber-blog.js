@@ -1,3 +1,6 @@
+import {appendArticleBody} from './blog-article-body.js';
+import {prepareBlogImage} from './blog-image.js';
+
 export async function connectBlogStudio({root,tools,view,panels,request,url:workspaceUrl=new URL(location.href)}){
  const endpoint='/api/member?action=subscriber-blog';
  const status=document.createElement('p');status.role='status';root.querySelector('.panel').append(status);
@@ -27,7 +30,7 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   root.append(page);return;
  }
  let state;
- try{state=await request(endpoint);}catch(e){status.textContent='Blog storage unavailable: '+e.message;return;}
+ try{state=await request(workspaceUrl.searchParams.get('view')==='website'?endpoint+'&preview=1':endpoint);}catch(e){status.textContent='Blog storage unavailable: '+e.message;return;}
  const trialPanel=document.createElement('section');trialPanel.className='panel';trialPanel.style.cssText='border:1px solid #b9914c;margin:16px 0;padding:20px';
  root.querySelector('.panel').after(trialPanel);
  function renderTrial(){
@@ -80,46 +83,150 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   const {renderBlogWebsite}=await import('./subscriber-blog-website.js');
   renderBlogWebsite(root,state);return;
  }
- const editor=panels.get('New Article'),design=panels.get('Blog Settings'),library=panels.get('My Articles'),calendar=panels.get('Publishing Calendar'),preview=panels.get('View My Blog');
- const fields=editor.querySelectorAll('input,textarea'),[title,category,body,file,seo,cta,url]=fields;
+ const editor=panels.get('New Article'),design=panels.get('Blog Settings'),library=panels.get('My Articles'),calendar=panels.get('Publishing Calendar'),analytics=panels.get('Blog Analytics');
+ const fields=[...editor.querySelectorAll('input,textarea')];
+ const [title,category,body,file,alt,seo,cta,url]=fields;
  let id='',image='',reading=false,busy=false;
  const buttons=[...editor.querySelectorAll('button'),...design.querySelectorAll('button')];
- const [save,publish,saveDesign]=buttons;
- publish.textContent='Publish to private preview';
+ const [save,privatePreview,saveDesign]=buttons;
  const name=design.querySelector('input');
  const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
  const open=label=>[...tools.children].find(b=>b.querySelector('h3')?.textContent===label)?.click();
- const article=()=>({id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image});
+ const article=()=>({id,title:title.value,category:category.value,body:body.value,seo:seo.value,cta:cta.value,url:url.value,image,imageAlt:alt.value.trim()});
  let savedArticle=JSON.stringify(article());
  const articleDirty=()=>JSON.stringify(article())!==savedArticle;
  const canReset=()=>!busy&&!reading&&(!articleDirty()||confirm('Discard unsaved article changes?'));
- function clear(){if(!canReset())return false;id='';image='';for(const f of fields)f.value='';savedArticle=JSON.stringify(article());return true;}
- function edit(a){if(!canReset())return;id=a.id;image=a.image;title.value=a.title;category.value=a.category;body.value=a.body;file.value='';seo.value=a.seo;cta.value=a.cta;url.value=a.url;savedArticle=JSON.stringify(article());open('New Article');}
+ const illustration=el('img');
+ illustration.style.cssText='display:block;width:min(100%,480px);max-height:280px;object-fit:contain;object-position:left;border-radius:10px;margin:12px 0';
+ const imageStatus=el('p');imageStatus.role='status';
+ file.closest('label').after(imageStatus,illustration);
+ const articlePreview=el('details');
+ articlePreview.append(el('summary','Preview article formatting'));
+ const sample=el('article');sample.style.cssText='max-width:660px;padding:20px 0;line-height:1.7';
+ articlePreview.append(sample);editor.append(articlePreview);
+ function reflect(){
+  illustration.hidden=!image;
+  if(image){illustration.src=image;illustration.alt=alt.value.trim();}
+  else illustration.removeAttribute('src');
+  sample.replaceChildren(el('h1',title.value||'Article title'));
+  appendArticleBody(sample,body.value);
+ }
+ const format=el('div');
+ format.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0';
+ const insertHeading=(marker,label)=>button(label,()=>{
+  const {selectionStart:start,selectionEnd:end,value}=body;
+  const selected=value.slice(start,end).trim()||'Heading text';
+  const before=start>0&&!value.slice(0,start).endsWith('\n')?'\n\n':'';
+  const after=end<value.length&&!value.slice(end).startsWith('\n')?'\n\n':'\n';
+  body.setRangeText(before+marker+selected+after,start,end,'end');
+  body.focus();body.setSelectionRange(start+before.length+marker.length,start+before.length+marker.length+selected.length);
+  reflect();
+ });
+ format.append(insertHeading('## ','Add section heading (H2)'),insertHeading('### ','Add subheading (H3)'));
+ body.closest('label').before(format);
+ for(const el of [title,body,alt])el.addEventListener('input',reflect);
+
+ function clear(){
+  if(!canReset())return false;
+  id='';image='';for(const f of fields)f.value='';
+  imageStatus.textContent='';reflect();savedArticle=JSON.stringify(article());return true;
+ }
+ async function edit(a){
+  if(!canReset())return;
+  let photo=a.image||'';
+  if(a.hasImage){
+   reading=true;
+   try{photo=(await request(endpoint+'&articleImage='+encodeURIComponent(a.id))).image;}
+   catch(error){status.textContent='Could not load the featured image. '+error.message;return;}
+   finally{reading=false;}
+  }
+  id=a.id;image=photo;title.value=a.title;category.value=a.category;body.value=a.body;file.value='';alt.value=a.imageAlt||'';seo.value=a.seo;cta.value=a.cta;url.value=a.url;
+  imageStatus.textContent='';reflect();savedArticle=JSON.stringify(article());open('New Article');
+ }
+ const publicArticle=(a,text='Open public article')=>{
+  const link=el('a',text);
+  link.href=state.publicUrl+'&article='+encodeURIComponent(a.id);link.target='_blank';link.rel='noopener';
+  return link;
+ };
  function render(){
   renderTrial();
   name.value=state.design.name;
   library.replaceChildren(el('h2','My Articles'),button('New article',()=>{if(clear())open('New Article');}));
-  if(!state.articles.length)library.append(el('p','No articles yet.'));
-  for(const a of state.articles){const row=document.createElement('section');row.className='panel';row.append(el('h3',a.title),el('p',a.status==='preview-published'?'Published to private preview':a.status),button('Edit',()=>edit(a)),button('Delete',()=>{if(confirm('Delete this article?'))change('delete',{id:a.id});}));library.append(row);}
-  calendar.replaceChildren(el('h2','Publishing Calendar'),el('p','Preview schedule only. Automatic public publication is not connected.'));
-  for(const a of state.articles){const row=document.createElement('div'),date=document.createElement('input');date.type='datetime-local';if(a.scheduled){const d=new Date(a.scheduled);date.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}row.append(el('h3',a.title),date,button('Save schedule',()=>{if(!date.value){status.textContent='Choose a date and time.';return;}change('schedule',{id:a.id,date:new Date(date.value).toISOString()});}));calendar.append(row);}
-  preview.replaceChildren(el('h2','Private blog preview'),el('p','Not publicly accessible.'));
-  const brand=el('h2',state.design.name);brand.style.color='#b9914c';preview.append(brand);
-  const list=document.createElement('div');list.style.display='grid';list.style.gap='16px';list.style.gridTemplateColumns='repeat(auto-fit,minmax(min(240px,100%),1fr))';
-  for(const a of state.articles.filter(a=>a.status==='preview-published')){const item=document.createElement('article');item.className='panel';if(a.image){const img=document.createElement('img');img.src=a.image;img.alt='';img.style.cssText='width:100%;max-height:220px;object-fit:cover;border-radius:8px';item.append(img);}const h=el('h3',a.title);h.style.color='#b9914c';const copy=el('p',a.body);copy.style.whiteSpace='pre-wrap';item.append(h,el('small',a.category),copy);if(a.cta&&a.url){const link=el('a',a.cta);link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link);}list.append(item);}
-  if(!list.children.length)list.append(el('p','Publish an article to private preview to see it here.'));preview.append(list);
+  if(state.publicUrl){
+   const link=el('a','Open public blog');link.href=state.publicUrl;link.target='_blank';link.rel='noopener';library.append(link);
+  }
+  calendar.replaceChildren(el('h2','Publishing Calendar'),el('p','Scheduled articles become public at the date and time you choose. Times are shown in your local time zone.'));
+  if(!state.articles.length){library.append(el('p','No articles yet.'));calendar.append(el('p','Save an article draft to schedule it.'));}
+  const sorted=[...state.articles].sort((a,b)=>(a.publication?.publishAt||'9999').localeCompare(b.publication?.publishAt||'9999'));
+  for(const a of sorted){
+   const live=a.publication&&Date.parse(a.publication.publishAt)<=Date.now();
+   const row=el('section');row.className='panel';
+   const label=live?'Published':a.publication?'Scheduled':a.status==='preview-published'?'Private preview':a.status==='scheduled'?'Draft · reschedule to publish':'Draft';
+   row.append(el('h3',a.title),el('p',label),button('Edit',()=>edit(a)));
+   if(live)row.append(publicArticle(a));
+   row.append(button('Delete',()=>{if(confirm('Delete this article and remove any public version?'))void change('delete',{id:a.id});}));
+   library.append(row);
+   const card=el('section');card.className='panel';
+   card.append(el('h3',a.title),el('p',a.publication?(live?'Published ':'Scheduled for ')+new Date(a.publication.publishAt).toLocaleString():label));
+   if(live)card.append(publicArticle(a));
+   else{
+    const label=el('label','Publish on ');
+    const date=el('input');date.type='datetime-local';label.append(date);
+    if(a.publication){const d=new Date(a.publication.publishAt);date.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+    card.append(label,button(a.publication?'Update schedule':'Schedule publication',()=>{
+     if(!date.value||Date.parse(date.value)<=Date.now()){status.textContent='Choose a future date and time.';return;}
+     if(confirm('Make this article public at the selected time?'))void change('schedule-public',{id:a.id,date:new Date(date.value).toISOString()});
+    }));
+   }
+   if(a.publication)card.append(button(live?'Unpublish article':'Cancel schedule',()=>{
+    if(confirm(live?'Remove this article from the public blog?':'Cancel this publication schedule?'))void change('unpublish',{id:a.id});
+   }));
+   calendar.append(card);
+  }
+  const stats=state.analytics||{};
+  analytics.replaceChildren(el('h2','Blog Analytics'),el('p','Counts activity on your public blog. Private previews are excluded.'));
+  const metrics=el('div');metrics.className='grid';
+  for(const [label,value]of [['Article views',stats.views],['Offer-link clicks',stats.clicks]]){
+   const card=el('section');card.className='panel';card.append(el('h3',label),el('p',String(value||0)));metrics.append(card);
+  }
+  analytics.append(metrics);
+  if(!state.articles.some(a=>a.publication&&Date.parse(a.publication.publishAt)<=Date.now())){
+   analytics.append(el('p','Publish an article to start tracking reader activity.'));
+  }
+  for(const a of state.articles.filter(a=>stats.articles?.[a.id])){
+   const counts=stats.articles[a.id],row=el('section');row.className='panel';
+   row.append(el('h3',a.title),el('p',counts.views+' views · '+counts.clicks+' offer-link clicks'));analytics.append(row);
+  }
   const allowed=state.trial?.canEdit!==false;
   for(const b of [...buttons,...editor.querySelectorAll('button'),...library.querySelectorAll('button'),...calendar.querySelectorAll('button')])b.disabled=!allowed;
   for(const field of [...fields,name,...calendar.querySelectorAll('input')])field.disabled=!allowed;
  }
  async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
- file.onchange=()=>{const f=file.files[0];if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>130000){file.value='';status.textContent='Choose a PNG, JPEG or WebP image under 130 KB for this preview.';return;}reading=true;const reader=new FileReader();reader.onload=()=>{image=String(reader.result);reading=false;};reader.onerror=()=>{reading=false;status.textContent='Image could not be read.';};reader.readAsDataURL(f);};
+ file.onchange=async()=>{
+  const selected=file.files[0];
+  if(!selected)return;
+  if(reading){file.value='';return;}
+  reading=true;
+  imageStatus.textContent='Preparing your image…';
+  try{
+   image=await prepareBlogImage(selected);
+   reflect();imageStatus.textContent='Image ready. Save the article to keep it.';
+  }catch(error){imageStatus.textContent=error.message;}
+  finally{file.value='';reading=false;}
+ };
  async function saveArticle(){if(reading||busy)return false;const previous=new Set(state.articles.map(a=>a.id));const snapshot=article();const ok=await change('article',snapshot);if(ok){if(!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';savedArticle=JSON.stringify({...snapshot,id});}return ok;}
- save.onclick=saveArticle;publish.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))location.assign(previewUrl);};
+ save.onclick=saveArticle;
+ privatePreview.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))location.assign(previewUrl);};
+ const publish=button('Publish now',async()=>{
+  if(busy||reading||!confirm('Publish this article to your public blog?'))return;
+  if(await saveArticle()&&await change('publish',{id})){open('My Articles');status.textContent='Published to your public blog.';}
+ });
+ privatePreview.after(publish);
  saveDesign.onclick=()=>change('design',{name:name.value});
- editor.append(button('Start fresh',clear),button('Remove featured image',()=>{image='';file.value='';}));
+ editor.append(button('Start fresh',clear),button('Remove featured image',()=>{if(reading)return;image='';alt.value='';file.value='';imageStatus.textContent='';reflect();}));
  for(const b of buttons)b.disabled=false;
+ reflect();
  render();
  return ()=>({busy:busy||reading,dirty:articleDirty()||name.value!==state.design.name});
 }

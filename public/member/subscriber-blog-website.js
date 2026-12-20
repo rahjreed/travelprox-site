@@ -1,9 +1,9 @@
-// Authenticated, read-only visitor-style rendering; never publishes a public URL.
-export function renderBlogWebsite(root,state){
- const base='/dashboard/studio/?workspace=blog&view=website';
+import {appendArticleBody} from './blog-article-body.js';
+
+export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace=blog&view=website',publicSite=false,onOffer}={}){
  const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
  const link=(text,href,cls)=>{const a=el('a',text,cls);a.href=href;return a;};
- const articles=state.articles.filter(a=>a.status==='preview-published');
+ const articles=publicSite?state.articles:state.articles.filter(a=>a.status==='preview-published');
  const accent='#b9914c';
  const page=el('div',undefined,'blog-website');
  page.style.setProperty('--blog-accent',accent);
@@ -33,9 +33,11 @@ export function renderBlogWebsite(root,state){
  .blog-website .bw-card h2{font-family:Georgia,serif;font-size:clamp(23px,3vw,34px)}
  .blog-website .bw-action{display:inline-block;padding:11px 16px;background:#182737;color:#fff;border-radius:5px;font-weight:700;font-size:13px}
  .blog-website .bw-article{max-width:760px;margin:auto;overflow-wrap:anywhere}
- .blog-website .bw-article h2{font-family:Georgia,serif;font-size:clamp(30px,5vw,56px)}
+ .blog-website .bw-article h1{font-family:Georgia,serif;font-size:clamp(30px,5vw,56px)}
+ .blog-website .bw-body h2{font-family:Georgia,serif;font-size:clamp(24px,3.2vw,34px);margin:1.25em 0 .5em}
+ .blog-website .bw-body h3{font-size:clamp(19px,2.2vw,24px);margin:1.15em 0 .45em}
  .blog-website .bw-article .bw-image{height:auto;max-height:440px;border-radius:8px;margin-bottom:24px}
- .blog-website .bw-body{white-space:pre-wrap;font-size:17px;line-height:1.8}
+ .blog-website .bw-body{font-size:17px;line-height:1.8}.blog-website .bw-body p{white-space:pre-line}.blog-website .bw-brand .bw-name{font-family:Georgia,serif;font-size:clamp(26px,5vw,52px);color:#172634}
  .blog-website .bw-footer{border-top:1px solid #e5e7eb;padding:30px;text-align:center;color:#526271;font-size:13px}
  @media(max-width:680px){.blog-website .bw-grid,.blog-website .bw-grid.magazine article:first-child{grid-template-columns:1fr}.blog-website .bw-copy{padding:18px}}
  `;
@@ -45,25 +47,28 @@ export function renderBlogWebsite(root,state){
  const main=el('section',undefined,'bw-main');main.id='articles';
  const selected=new URLSearchParams(location.search).get('article');
  const article=articles.find(a=>a.id===selected);
- function image(a){if(!a.image)return el('div','Travel journal','bw-noimage');const img=el('img',undefined,'bw-image');img.src=a.image;img.alt='';return img;}
+ function image(a){if(!a.image)return el('div','Travel journal','bw-noimage');const img=el('img',undefined,'bw-image');img.src=a.image;img.alt=a.imageAlt||'';return img;}
  function cta(a){if(!a.cta||!a.url)return null;try{const u=new URL(a.url);if(u.protocol!=='https:'||u.username||u.password)return null;const aLink=link(a.cta,u.href,'bw-action');aLink.target='_blank';aLink.rel='noopener noreferrer';return aLink;}catch{return null;}}
  if(article){
+  const heading=brand.querySelector('h1');heading.replaceWith(link(heading.textContent,base,'bw-name'));
   const detail=el('article',undefined,'bw-article');
-  detail.append(link('← All articles',base),el('div',article.category||'Travel','bw-category'),el('h2',article.title));
+  detail.append(link('← All articles',base),el('div',article.category||'Travel','bw-category'),el('h1',article.title));
   if(article.image)detail.append(image(article));
-  detail.append(el('p',article.body,'bw-body'));const action=cta(article);if(action)detail.append(action);main.append(detail);
+  const body=el('div',undefined,'bw-body');appendArticleBody(body,article.body);detail.append(body);
+  const action=cta(article);if(action){action.addEventListener('click',()=>onOffer?.(article.id));detail.append(action);}
+  main.append(detail);
  }else{
   if(selected)main.append(el('p','That article is not available in this private preview.'));
   main.append(el('h2','Latest stories'));
   const grid=el('div',undefined,'bw-grid magazine');
   for(const a of articles){
    const card=el('article',undefined,'bw-card'),copy=el('div',undefined,'bw-copy'),href=base+'&article='+encodeURIComponent(a.id);
-   const title=el('h2');title.append(link(a.title,href));
-   const excerpt=(a.body||'').trim();copy.append(el('div',a.category||'Travel','bw-category'),title,el('p',excerpt.length>220?excerpt.slice(0,220).trim()+'…':excerpt),link('Read article →',href,'bw-action'));card.append(image(a),copy);grid.append(card);
+   const title=el('h3');title.append(link(a.title,href));
+   const excerpt=(a.excerpt||a.body||'').trim();copy.append(el('div',a.category||'Travel','bw-category'),title,el('p',excerpt.length>220?excerpt.slice(0,220).trim()+'…':excerpt),link('Read article →',href,'bw-action'));card.append(image(a),copy);grid.append(card);
   }
   if(!articles.length)main.append(el('p','Your blog is ready for its first story. Publish an article to private preview in Blog Studio to see it here.'));
   else main.append(grid);
  }
- page.append(style,bar,brand,nav,main,el('footer',state.design.name+' · Travel Journal','bw-footer'));
+ page.append(style,...(publicSite?[]:[bar]),brand,nav,main,el('footer',state.design.name+' · Travel Journal','bw-footer'));
  root.replaceChildren(page);
 }
