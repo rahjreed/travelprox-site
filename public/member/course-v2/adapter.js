@@ -1,9 +1,9 @@
 export const VERSION='tpx-no-crash-2026-12-v1';
 const copy=x=>JSON.parse(JSON.stringify(x));
 export function createCourseAdapter({call,onStatus=()=>{},themeApi}={}){
- const attempts=new Map(),queues=new Map(),exercises=new Map();let loaded=null;
+ const attempts=new Map(),queues=new Map(),exercises=new Map();let loaded=null,pendingCount=0;
  const post=data=>call('/api/member?action=course',{version:VERSION,...data});
- const serial=(key,work)=>{const previous=queues.get(key)||Promise.resolve();const pending=previous.catch(()=>{}).then(work);queues.set(key,pending);return pending;};
+ const serial=(key,work)=>{const previous=queues.get(key)||Promise.resolve();pendingCount++;const pending=previous.catch(()=>{}).then(work).finally(()=>pendingCount--);queues.set(key,pending);return pending;};
  const getState=async()=>{const next=await call('/api/member?action=course&version='+VERSION);loaded=next;for(const [id,row]of Object.entries(next.exercises||{}))if(!exercises.has(id))exercises.set(id,copy(row));return next;};
  const api={getState,completeLesson:lessonId=>post({operation:'lesson',lessonId}),
   async getExam(sectionId,{reset=false}={}){
@@ -27,7 +27,7 @@ export function createCourseAdapter({call,onStatus=()=>{},themeApi}={}){
  const exerciseStore={get:key=>copy(exercises.get(key)?.data||{}),set(key,data){const current=exercises.get(key)||{data:{},revision:0},payload=copy(data);if(JSON.stringify(current.data)===JSON.stringify(payload))return;current.confirmedData??=copy(current.data);current.data=payload;exercises.set(key,current);
   void serial('exercise:'+key,async()=>{if(JSON.stringify(current.data)!==JSON.stringify(payload))return;onStatus('Saving practice draft…');try{const value=await post({operation:'exercise',exerciseId:key,data:payload,revision:current.revision});current.revision=value.revision;current.confirmedData=copy(payload);onStatus('Practice draft saved.');}catch(error){onStatus('Practice draft not saved: '+error.message+'. Keep this page open and retry saving your practice drafts.',true);throw error;}}).catch(()=>{});
  }};
- return {api,exerciseStore,async flush(){await Promise.all([...queues.values()]);},async retryExercises(){
+ return {api,exerciseStore,isSaving:()=>pendingCount>0,async flush(){await Promise.all([...queues.values()]);},async retryExercises(){
   const latest=new Map([...exercises].map(([id,value])=>[id,copy(value.data)]));
   // Refresh revisions, then save only this learner's current in-memory work after an explicit retry.
   const state=await call('/api/member?action=course&version='+VERSION);

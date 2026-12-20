@@ -26,6 +26,12 @@ async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true
     text=text.replace(/<style>/g,'<style data-member-route-style>');
     text=text.replace(/<script defer src=/g,'<script data-member-route-script defer src=');
   }
+  if(relative==='studio/prompts/index.html')text=text.replace('href="prompt.css"','data-member-route-style href="/dashboard/studio/prompts/prompt.css"');
+  if(relative==='studio/prompterson/index.html')text=text.replace(/<style>/g,'<style data-member-route-style>');
+  if(relative==='studio/academy/index.html'){
+    text=text.replace('<title>Marketing No-Crash Course | Travel Pro X</title>','<title>Crash Course | Travel Pro X</title>');
+    text=text.replace(/(<\/header>)[\s\S]*?(<\/main>)/,'$1<section class="panel"><h1>Marketing No-Crash Course</h1><div data-course-workspace></div></section>$2');
+  }
   if(relative==='business/leads/index.html')text=text.replace('</head>','<link data-member-route-style rel="stylesheet" href="/member/kit.css"></head>');
   const shellCss=relative.startsWith('business/website/preview/')||relative.startsWith('studio/coconut-escape/')?'':'<link rel="stylesheet" href="/member/desktop-shell.css">';
   if(shellCss)text=text.replace('<body>','<body class="dx2-workspace">');
@@ -37,9 +43,6 @@ await walk(target);
 // Versioned supplied course: isolated design, normal member authentication, no demo/instructor assets.
 const courseDir=target+'/studio/academy/course';await mkdir(courseDir,{recursive:true});
 await writeFile(courseDir+'/index.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Marketing No-Crash Course | Travel Pro X</title><script src="/member/workspace-theme.js"></script><link rel="stylesheet" href="/member/course-v2/course.css"><link rel="stylesheet" href="/member/course-v2/integration.css"><style>html{visibility:hidden}</style></head><body><a class="skip" href="#course-main">Skip to lessons</a><div class="academy-member-nav"><a href="/dashboard/studio/">Back to Create</a><a href="/dashboard/">Dashboard</a><button type="button" id="course-logout">Sign out</button></div><div class="academy-save"><span id="course-save-status" role="status" aria-live="polite">Use fictional practice examples; no personal contact information. Education is included in every active membership tier. Your existing XP is preserved.</span><button type="button" id="retry-course-save">Retry practice saves</button></div><div id="tpx-course"></div><nav class="academy-bottom" aria-label="Member navigation"><a href="/dashboard/">Home</a><a href="/dashboard/missions/">Missions</a><a class="create" href="/dashboard/studio/">Create</a><a href="/dashboard/business/">Business</a><a href="/dashboard/account/">Account</a></nav><script type="module" src="/member/course-v2/bootstrap.js"></script></body></html>`);
-// Retire the legacy member UI without modifying stored progress or XP.
-// Old bookmarks and existing dashboard links resolve to the current course.
-await writeFile(target+'/studio/academy/index.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=/dashboard/studio/academy/course/"><title>Marketing No-Crash Course | Travel Pro X</title></head><body><main><p>Opening the complete Marketing No-Crash Course.</p><a href="/dashboard/studio/academy/course/">Continue to course</a></main></body></html>`);
 
 // Build a standalone arcade from the same approved source; no member bootstrap.
 const arcadeSource=source+'/studio/coconut-escape',arcadeTarget='dist/coconut-escape';
@@ -163,6 +166,10 @@ if(promptStart<0||promptEnd<0)throw Error('Prompt activity adapter needs review'
 prompt=prompt.slice(0,promptStart)+"const {prompt}=await window.tpxGeneratePrompt(Object.fromEntries(['path','goal','audience','platform','format','tone','length','topic','cta','details'].map(id=>[id,value(id)])))"+prompt.slice(promptEnd);
 prompt=prompt.replace("addEventListener('submit',e=>{e.preventDefault();","addEventListener('submit',async e=>{e.preventDefault();const submit=e.submitter||$('promptForm').querySelector('button[type=submit]');submit.disabled=true;try{");
 prompt=prompt.replace(";show(prompt)});",";show(prompt)}catch{document.getElementById('result').hidden=false;document.getElementById('status').textContent='Prompt generation unavailable. Please try again.';}finally{submit.disabled=false;}});");
+prompt=replace(prompt,"(()=>{'use strict';const $=id=>document.getElementById(id)","export function mountPromptStudio({main,url,generate}){const $=id=>main.querySelector('#'+id)");
+prompt=prompt.replaceAll('window.tpxGeneratePrompt','generate').replaceAll('new URLSearchParams(location.search)','url.searchParams').replaceAll("document.getElementById('result')","$('result')").replaceAll("document.getElementById('status')","$('status')");
+if(!prompt.trimEnd().endsWith('})();'))throw Error('Prompt workspace adapter needs review');
+prompt=prompt.trimEnd().slice(0,-5)+';return ()=>({busy:$(\'promptForm\').querySelector(\'button[type=submit]\').disabled}); }\n';
 await writeFile(target+'/studio/prompts/prompt.js',prompt);
 
 // TPX-only Signature edition wraps the unchanged original engine. Never ship the demo runtime.

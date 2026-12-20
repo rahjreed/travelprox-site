@@ -11,6 +11,9 @@ const pages=new Map([
   ['/dashboard/missions/','Missions'],
   ['/dashboard/passport/','Marketing Passport'],
   ['/dashboard/studio/','Travel Studio'],
+  ['/dashboard/studio/prompts/','Prompt Studio'],
+  ['/dashboard/studio/prompterson/','Mr. Prompterson'],
+  ['/dashboard/studio/academy/','Crash Course'],
   ['/dashboard/business/','Business Tools'],
   ['/dashboard/business/funnel-library/','My Funnels'],
   ['/dashboard/business/leads/','Lead Studio'],
@@ -26,6 +29,7 @@ function supported(url){
   if(url.origin!==location.origin||url.hash||!pages.has(path))return false;
   const option=path==='/dashboard/business/analytics/'?'funnelId':'funnel';
   const hasFilter=['/dashboard/business/analytics/','/dashboard/business/website/','/dashboard/business/funnels/'].includes(path);
+  if(path==='/dashboard/studio/prompts/')return [...url.searchParams.keys()].every(key=>key==='path');
   return !url.search||(hasFilter&&[...url.searchParams.keys()].every(key=>key===option));
 }
 
@@ -53,6 +57,10 @@ export async function mountMemberNavigation(account,logout,initialJourney){
         if(signal.aborted)return;
         void navigate(new URL(target,location.origin),!refresh,undefined,refresh);
       }});
+    }
+    if(['/dashboard/studio/prompts/','/dashboard/studio/prompterson/','/dashboard/studio/academy/'].includes(path)){
+      const {mountCreatorPage}=await import('./creator-pages.js');
+      editor=await mountCreatorPage(container,url,signal);
     }
     if(account.entitlements.funnels>0)appendBusinessLinks(container);
     appendSignOut(container,logout,path==='/dashboard/business/website/');

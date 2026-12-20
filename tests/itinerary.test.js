@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {destination,passport,achievementCopy,currentTool,missions} from '../public/member/itinerary-model.js';
 test('itinerary Continue routes to each actual tool and publishing prerequisite',()=>{
   const eligible=Object.keys(missions);
-  for(const next of eligible)assert.equal(destination({eligible,next}),next==='record'?'/prompterson/?itinerary=1':'/dashboard/'+missions[next].route);
+  for(const next of eligible)assert.equal(destination({eligible,next}),'/dashboard/'+missions[next].route);
   assert.equal(destination({eligible,next:'publish',publication:{connected:true,quizLive:false}}),'/dashboard/business/funnels/');
   assert.equal(destination({eligible,next:'publish',publication:{connected:true,quizLive:true}}),'/dashboard/business/website/');
   assert.equal(destination({eligible:['brief','script','record'],next:'quiz'}),'/dashboard/');

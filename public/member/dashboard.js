@@ -7,7 +7,7 @@ const studioRoute=route==='/dashboard/studio';
 const studioQuery=new URLSearchParams(location.search);
 const blogStudio=studioRoute&&studioQuery.get('workspace')==='blog';
 const marketingRoute=['/dashboard/business','/dashboard/business/funnel-library','/dashboard/business/leads','/dashboard/business/analytics','/dashboard/business/links','/dashboard/business/website','/dashboard/business/funnels'].includes(route);
-const mainRoute=marketingRoute||['/dashboard','/dashboard/missions','/dashboard/passport'].includes(route)||(studioRoute&&!blogStudio);
+const mainRoute=marketingRoute||['/dashboard','/dashboard/missions','/dashboard/passport','/dashboard/studio/prompts','/dashboard/studio/prompterson','/dashboard/studio/academy'].includes(route)||(studioRoute&&!blogStudio);
 const journeyPage=mainRoute||route==='/dashboard/studio/academy';
 const initialJourney=journeyPage?signedIn
   .then(()=>request('/api/member',{action:'journey',operation:'celebrate'}))
@@ -38,8 +38,6 @@ try {
     if(funnelEditor){const original=window.tpxMemberStorage.setItem;window.tpxMemberStorage.setItem=(key,value)=>['tpx-brand-demo-v1','tpx-quiz-drafts-v1'].includes(key)?funnelEditor.save(key,value,cache):original(key,value);}
   }
   const header=decorateMemberPage(account);
-  window.tpxGeneratePrompt=fields=>request('/api/member',{action:'activity',kind:'script',operation:'generate',fields});
-  if(path.includes('/studio/prompts/'))await import('/dashboard/studio/prompts/prompt.js');
   if(path.includes('/business/website/preview/')){
     await import('/dashboard/business/website/preview/preview.js');
     const notice=document.getElementById('previewNotice');if(notice)notice.textContent='Private saved website preview · Nothing is published and preview quiz details are not saved.';

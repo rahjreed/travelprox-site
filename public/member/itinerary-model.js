@@ -14,7 +14,6 @@ export function passport(xp){
 }
 export function destination(journey,id=journey.next){
   if(!id||!journey.eligible.includes(id))return '/dashboard/';
-  if(id==='record')return '/prompterson/?itinerary=1';
   if(id==='publish'&&journey.publication?.connected&&!journey.publication.quizLive)return '/dashboard/business/funnels/';
   return '/dashboard/'+missions[id].route;
 }
