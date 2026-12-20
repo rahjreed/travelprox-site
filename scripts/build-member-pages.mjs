@@ -111,7 +111,7 @@ const draftValues=brand.slice(draftStart,draftEnd);
 brand=brand.slice(0,draftStart)+"const draft=draftValues();"+brand.slice(draftEnd);
 brand=replace(brand,'async function saveDraft(){','function draftValues(){'+draftValues+'return draft}async function saveDraft(){');
 brand=replace(brand,'await storage.setItem(key,JSON.stringify(draft));','const snapshot=JSON.stringify(draft);await storage.setItem(key,snapshot);savedDraft=snapshot;');
-brand=replace(brand,';render()})();',';render();let savedDraft=JSON.stringify(draftValues());return {dirty:()=>quizDirty||JSON.stringify(draftValues())!==savedDraft,busy:()=>quizBusy||backgroundLoading||sectionLoading};}');
+brand=replace(brand,';render()})();',';render();let savedDraft=JSON.stringify(draftValues());return {dirty:()=>quizDirty||JSON.stringify(draftValues())!==savedDraft,busy:()=>quizBusy||backgroundLoading||sectionLoading||logoLoading};}');
 await writeFile(target+'/business/website/brand.js',brand);
 let quiz=await readFile(source+'/business/funnels/builder.js','utf8');
 quiz=quiz.replaceAll('localStorage.getItem','window.tpxMemberStorage.getItem');

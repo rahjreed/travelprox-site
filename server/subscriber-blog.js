@@ -1,6 +1,7 @@
 import {memberContext} from './member.js';
 import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
+import {publicationMedia} from './publication-media.js';
 import {randomUUID} from 'node:crypto';
 const initial=()=>({revision:0,design:{name:'My Travel Journal',layout:'Magazine',accent:'#b9914c'},articles:[]});
 const standardize=state=>({...state,design:{name:state.design?.name||'My Travel Journal',layout:'Magazine',accent:'#b9914c'}});
@@ -53,7 +54,7 @@ export async function readBlogImage(db,uid,id){
   return {image:article.hasImage?(await tx.get(imagePath(c.path,id)))?.data||'':article.image||''};
  });
 }
-export async function changeBlog(db,uid,{operation,revision,data}){
+export async function changeBlog(db,uid,{operation,revision,data},{upload=publicationMedia()}={}){
  if(!Number.isSafeInteger(revision)||revision<0||!data||typeof data!=='object'||Array.isArray(data))fail();
  return db.runTransaction(async tx=>{
   const c=await memberContext(tx,uid),path=c.path+'/state/subscriberBlog';
@@ -88,8 +89,9 @@ export async function changeBlog(db,uid,{operation,revision,data}){
    const publishAt=operation==='schedule-public'?Date.parse(data.date):now;
    if(!Number.isFinite(publishAt)||operation==='schedule-public'&&(publishAt<=now||old&&Date.parse(old.publishAt)<=now))fail();
    const photo=a.hasImage?(await tx.get(imagePath(c.path,a.id)))?.data||'':a.image||'';
-   const publication={id:a.id,title:a.title,category:a.category,body:a.body,seo:a.seo,cta:a.cta,url:a.url,image:photo,imageAlt:a.imageAlt||'',publishAt:new Date(publishAt).toISOString()};
-   const entry={id:a.id,publishAt:publication.publishAt,title:a.title,category:a.category,excerpt:articleExcerpt(a.body)};
+   const image=await upload(c.workspaceId,'blog',photo);
+   const publication={id:a.id,title:a.title,category:a.category,body:a.body,seo:a.seo,cta:a.cta,url:a.url,image,imageAlt:a.imageAlt||'',publishAt:new Date(publishAt).toISOString()};
+   const entry={id:a.id,publishAt:publication.publishAt,title:a.title,category:a.category,excerpt:articleExcerpt(a.body),...(image!==photo?{image,imageAlt:publication.imageAlt}:{})};
    if(!manifest.id){
     manifest={...manifest,id:randomUUID()};
     tx.set('subscriberJournals/'+manifest.id,{uid},true);

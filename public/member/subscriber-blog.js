@@ -202,7 +202,7 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   for(const b of [...buttons,...editor.querySelectorAll('button'),...library.querySelectorAll('button'),...calendar.querySelectorAll('button')])b.disabled=!allowed;
   for(const field of [...fields,name,...calendar.querySelectorAll('input')])field.disabled=!allowed;
  }
- async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message;return false;}finally{busy=false;}}
+ async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message==='image-hosting-unavailable'?'Image hosting is temporarily unavailable. Your draft is saved. Try publishing again shortly.':e.message;return false;}finally{busy=false;}}
  file.onchange=async()=>{
   const selected=file.files[0];
   if(!selected)return;

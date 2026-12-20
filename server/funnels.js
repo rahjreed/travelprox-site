@@ -2,6 +2,7 @@ import {arcadeSlotsUsed} from './arcade-quota.js';
 import {randomUUID,createHash} from 'node:crypto';
 import {HttpError} from './http.js';
 import {memberContext,validateWebsite,validateQuizzes} from './member.js';
+import {publicationMedia,publishWebsiteMedia} from './publication-media.js';
 import {validId} from './admin.js';
 import {rewardState,award} from './rewards.js';
 
@@ -73,7 +74,7 @@ export async function readFunnels(db,uid,id){
  });
 }
 
-export async function funnelAction(db,uid,input){
+export async function funnelAction(db,uid,input,{upload=publicationMedia()}={}){
  const fields={review:[],migrate:[],create:['name','slug','sourceId','operationId'],save:['id','revision','data'],publish:['id','revision','operationId'],unpublish:['id','revision','operationId'],swap:['id','outgoingId','revision','outgoingRevision','operationId'],rename:['id','revision','slug'],priority:['ids','manifestRevision']};
  if(!input||!Object.hasOwn(fields,input.operation)||Object.keys(input).some(k=>!['action','operation',...fields[input.operation]].includes(k)))throw new HttpError(400,'invalid-funnel-operation');
  if(['migrate','review'].includes(input.operation))return migrateFunnels(db,uid,{dryRun:input.operation==='review'});
@@ -123,6 +124,7 @@ export async function funnelAction(db,uid,input){
    const arcadeCount=await arcadeSlotsUsed(tx,ctx);if(publishedIds.length+arcadeCount>=ctx.entitlements.funnels)throw new HttpError(409,'funnel-publishing-limit');publishedIds.push(input.id);
   }
   const current=await tx.get(base(ctx,input.id)+'/publications/current'),rewards=await rewardState(tx,ctx.path),ids=publicIds(ctx,input.id);
+  data.website=await publishWebsiteMedia(data.website,ctx.workspaceId,upload);
   award(rewards,'sitePublished',stamp);if(data.quiz)award(rewards,'quizPublished',stamp);
   tx.set(base(ctx,input.id)+'/publications/current',{...data,revision:(current?.revision||0)+1,publishedAt:stamp});tx.set(base(ctx,input.id),{...next,status:'published'});
   tx.set('published/'+ids.site,pointer(ctx,input.id,'site'));tx.set('published/'+ids.quiz,pointer(ctx,input.id,'quiz'));

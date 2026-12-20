@@ -2,6 +2,7 @@ import {arcadeSlotsUsed} from './arcade-quota.js';
 import {answerPairs} from './answer-rows.js';
 import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
+import {publicationMedia,publishWebsiteMedia} from './publication-media.js';
 import {effectiveEntitlements,requireWorkspace} from './accounts.js';
 import {validId} from './admin.js';
 import {rewardState,award} from './rewards.js';
@@ -91,7 +92,7 @@ export async function updateLead(db,uid,input) {
     const lead={...current,...(current.responses?{responses:current.responses.map(row=>Array.isArray(row)?{question:row[0],answer:row[1]}:row)}:{}),status:input.status,notes:input.notes,follow:input.follow,revision:input.revision+1,updatedAt:new Date().toISOString()};tx.set(target,lead);return {lead:{...lead,...(lead.responses?{responses:answerPairs(lead.responses)}:{}),id:input.id}};
   });
 }
-export async function publishAsset(db,uid,{type,quizId,publish}) {
+export async function publishAsset(db,uid,{type,quizId,publish},{upload=publicationMedia()}={}) {
   if(!['site','quiz'].includes(type)||typeof publish!=='boolean'||(type==='quiz'&&!validId(quizId)))throw new HttpError(400,'invalid-publication');
   return db.runTransaction(async tx=>{
     const context=await memberContext(tx,uid,true),[website,quizzes]=await Promise.all([tx.get(context.path+'/state/website'),tx.get(context.path+'/state/quizzes')]);
@@ -100,8 +101,8 @@ export async function publishAsset(db,uid,{type,quizId,publish}) {
     let data=type==='site'?website?.data:quizzes?.data?.find(q=>q.id===quizId);
     if(publish&&!data)throw new HttpError(404,'draft-required');
     if(publish&&type==='quiz')validateQuizzes(quizzes.data,context.entitlements.funnels);
-    if(publish&&type==='site')data=validateWebsite(data,context.entitlements);
     const rewards=await rewardState(tx,context.path);
+    if(publish&&type==='site')data=await publishWebsiteMedia(validateWebsite(data,context.entitlements),context.workspaceId,upload);
     if(publish)award(rewards,type==='site'?'sitePublished':'quizPublished',new Date().toISOString());
     if(publish)tx.set('published/'+id,{type,workspaceId:context.workspaceId,ownerUid:uid,data,revision:type==='site'?website.revision:quizzes.revision,updatedAt:new Date().toISOString()});else tx.delete('published/'+id);
     tx.set(context.path+'/state/accomplishments',rewards);
