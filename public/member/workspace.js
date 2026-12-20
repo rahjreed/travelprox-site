@@ -17,9 +17,12 @@ function organizeBrand(form){
   else if(body)body.append(child);
  }
 }
+export function updateWorkspacePage(path){
+ document.body.dataset.dx2Page=path.split('/').filter(Boolean).slice(1).join('-')||'home';
+}
 export function mountWorkspace(){
  const main=document.querySelector('body>main');if(!main||!document.body.classList.contains('dx2-workspace'))return;
- const path=location.pathname;document.body.dataset.dx2Page=path.split('/').filter(Boolean).slice(1).join('-')||'home';
+ const path=location.pathname;updateWorkspacePage(path);
  const top=document.querySelector('.dx1-top-actions');if(top&&!top.querySelector('.dx2-arcade-shortcut'))top.prepend(arcade());
  const mobile=make('div','dx2-mobile-utility'),appearance=make('button');appearance.type='button';
  const sync=()=>{const light=document.documentElement.dataset.dx1Theme==='light';appearance.textContent=light?'Dark appearance':'Light appearance';appearance.setAttribute('aria-label','Switch to '+(light?'dark':'light')+' appearance');};

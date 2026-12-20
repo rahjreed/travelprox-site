@@ -3,8 +3,13 @@ import {missions,destination,currentTool,passport} from './itinerary-model.js';
 import {celebrate} from './celebration.js';
 import {renderPassport} from './passport-medals.js';
 
-export async function itineraryExperience({container,initialJourney}={}){
-  const main=container||document.querySelector('main')||document.body,path=location.pathname,tool=currentTool(path),isItinerary=path.includes('/missions/');
+export async function itineraryExperience(options){
+  return createItinerary(options).start();
+}
+
+export function createItinerary({container,initialJourney,onAccessDenied}={}){
+  const main=container||document.querySelector('main')||document.body;
+  let path,tool;
   let journey,busy=false,again=false,banner,panel,status;
   const node=(tag,text,parent)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent?.append(el);return el;};
   function resume(){try{sessionStorage.removeItem('tpx-itinerary-paused');}catch{}}
@@ -12,12 +17,17 @@ export async function itineraryExperience({container,initialJourney}={}){
   function continueLink(parent,text='Continue My Itinerary →'){
     const link=node('a',text,parent);link.className='button';link.href=destination(journey);link.onclick=resume;return link;
   }
-  if(isItinerary){
-    resume();panel=node('section');panel.className='panel journey-card';main.querySelector('header')?.after(panel);if(!panel.isConnected)main.prepend(panel);
-    const daily=main.querySelector('.panel:not(.journey-card)');
-    if(daily){const details=node('details'),summary=node('summary','Daily flight routine',details);summary.className='textlink';daily.before(details);details.append(daily);daily.replaceChildren();node('h2','Earned flight activity',daily);for(const [name,id,cap]of[['Marketing prompts','script',3],['30-second recordings','record',1],['Qualifying leads','lead',3]]){const p=node('p','',daily);p.dataset.dailyActivity=id;p.dataset.label=name;p.dataset.cap=cap;}node('p','XP is calculated by the server. Repeated content, self-submissions and unverified contacts do not earn points. Daily limits reset at midnight UTC.',daily);}
+  function preparePage(){
+    path=location.pathname.replace(/\/$/,'')+'/';
+    tool=currentTool(path);
+    banner=panel=status=null;
+    if(path.includes('/missions/')){
+      resume();panel=node('section');panel.className='panel journey-card';(main.querySelector(':scope > .dx2-mobile-utility')||main.querySelector('header'))?.after(panel);if(!panel.isConnected)main.prepend(panel);
+      const daily=main.querySelector('.panel:not(.journey-card)');
+      if(daily){const details=node('details'),summary=node('summary','Daily flight routine',details);summary.className='textlink';daily.before(details);details.append(daily);daily.replaceChildren();node('h2','Earned flight activity',daily);for(const [name,id,cap]of[['Marketing prompts','script',3],['30-second recordings','record',1],['Qualifying leads','lead',3]]){const p=node('p','',daily);p.dataset.dailyActivity=id;p.dataset.label=name;p.dataset.cap=cap;}node('p','XP is calculated by the server. Repeated content, self-submissions and unverified contacts do not earn points. Daily limits reset at midnight UTC.',daily);}
+    }
+    if(tool){banner=node('section');banner.className='itinerary-banner';banner.setAttribute('aria-label','Marketing Itinerary guidance');const dashboardReturn=main===document.body?main.querySelector(':scope > .tpx-prompterson-return'):null;if(dashboardReturn)dashboardReturn.after(banner);else main.prepend(banner);}
   }
-  if(tool){banner=node('section');banner.className='itinerary-banner';banner.setAttribute('aria-label','Marketing Itinerary guidance');const dashboardReturn=main===document.body?main.querySelector(':scope > .tpx-prompterson-return'):null;if(dashboardReturn)dashboardReturn.after(banner);else main.prepend(banner);}
   function render(){
     const done=journey.eligible.filter(id=>journey.completed[id]).length,rank=passport(journey.xp),next=journey.next;
     document.querySelectorAll('[data-xp]').forEach(el=>el.textContent=journey.xp+' XP');
@@ -119,14 +129,23 @@ export async function itineraryExperience({container,initialJourney}={}){
       }
       render();celebrate(journey);
     }
-    catch(error){if(status)status.textContent='Progress could not refresh. Your tool remains available. '+error.message;else if(!journey)throw error;}
+    catch(error){if((error.status===401||error.status===403)&&onAccessDenied){onAccessDenied(error.status);return;}if(status)status.textContent='Progress could not refresh. Your tool remains available. '+error.message;else if(!journey)throw error;}
     finally{busy=false;if(again){again=false;void refresh();}}
   }
-  await refresh();
-  window.addEventListener('tpx:activity-confirmed',()=>void refresh());
-  window.addEventListener('tpx:celebration-closed',()=>void refresh());
-  window.addEventListener('focus',()=>void refresh());
-  window.addEventListener('pageshow',event=>{if(event.persisted)void refresh();});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh();});
-  return journey;
+  async function start(){
+    preparePage();
+    await refresh();
+    window.addEventListener('tpx:activity-confirmed',()=>void refresh());
+    window.addEventListener('tpx:celebration-closed',()=>void refresh());
+    window.addEventListener('focus',()=>void refresh());
+    window.addEventListener('pageshow',event=>{if(event.persisted)void refresh();});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh();});
+    return journey;
+  }
+  function showPage(){
+    preparePage();
+    if(journey)render();
+    void refresh().catch(error=>console.warn('Unable to refresh itinerary.',error));
+  }
+  return {start,showPage};
 }

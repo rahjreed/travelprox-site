@@ -24,7 +24,7 @@ export function mountDesktopShell(account,logout){
  function setCollapsed(value,moveFocus=false){document.body.classList.toggle('dx1-collapsed',value);for(const control of [brand,toggle])control.setAttribute('aria-expanded',String(!value));brand.setAttribute('aria-label',value?'Expand sidebar':'Travel Pro X dashboard');brand.title=value?'Expand sidebar':'Travel Pro X dashboard';toggle.setAttribute('aria-label','Collapse sidebar');toggle.title='Collapse sidebar';if(moveFocus)(value?brand:toggle).focus();}
  let collapsed=false;try{collapsed=sessionStorage.getItem('tpx-dx1-sidebar')==='collapsed';}catch{}setCollapsed(collapsed);
  function changeSidebar(value){setCollapsed(value,true);try{sessionStorage.setItem('tpx-dx1-sidebar',value?'collapsed':'expanded');}catch{}}
- brand.addEventListener('click',()=>{if(document.body.classList.contains('dx1-collapsed'))changeSidebar(false);else location.assign(ROOT);});
+ brand.addEventListener('click',()=>{if(document.body.classList.contains('dx1-collapsed'))changeSidebar(false);else nav.querySelector('a[href="'+ROOT+'"]').click();});
  toggle.addEventListener('click',()=>changeSidebar(true));
  nav.querySelectorAll('a').forEach(a=>{a.title=a.textContent;a.setAttribute('aria-label',a.textContent);});
  const actions=el('div','dx1-top-actions');const membership=({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[account.entitlements?.plan]||'Membership';
@@ -52,3 +52,4 @@ export function mountDesktopShell(account,logout){
  // Hide only the exact redundant controls created by the existing member bootstrap.
  main.querySelectorAll(':scope > button').forEach(button=>{if(button.textContent.trim()==='Sign out')button.classList.add('dx1-duplicate-exit');});
 }
+

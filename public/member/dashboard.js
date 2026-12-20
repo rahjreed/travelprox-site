@@ -1,15 +1,20 @@
 import {ready,request,logout,signedIn} from './client.js';
 import {mountDesktopShell} from './desktop-shell.js';
+import {appendBusinessLinks,appendSignOut,decorateMemberPage} from './page-content.js';
 document.documentElement.style.visibility='hidden';
 const route=location.pathname.replace(/\/$/,'');
-const journeyPage=['/dashboard','/dashboard/missions','/dashboard/passport','/dashboard/studio/academy'].includes(route);
+const mainRoute=['/dashboard','/dashboard/missions','/dashboard/passport'].includes(route);
+const journeyPage=mainRoute||route==='/dashboard/studio/academy';
 const initialJourney=journeyPage?signedIn
   .then(()=>request('/api/member',{action:'journey',operation:'celebrate'}))
   .then(data=>({data}),error=>({error})):null;
 let needsBackgroundJourney=false;
-const label=plan=>({launch:'Launch',economy:'Economy',business:'Business Class',first:'First Class',first_arcade:'First Class + Arcade'})[plan];
 try {
   const account=await ready;window.tpxAccount=account;
+  if(mainRoute){
+    const {mountMemberNavigation}=await import('./member-navigation.js');
+    await mountMemberNavigation(account,logout,initialJourney);
+  }else{
   if(location.pathname==='/dashboard/studio/coconut-escape/'||location.pathname==='/dashboard/studio/coconut-escape'){
     // The arcade requires sign-in but no marketing workspace reads or chrome.
   }else if(location.pathname==='/dashboard/account/'){
@@ -28,18 +33,7 @@ try {
     window.tpxMemberStorage={getItem:key=>cache[key]===undefined?null:JSON.stringify(cache[key]),setItem:async(key,value)=>{const resource=resources[key];if(!resource)throw Error('Unsupported member state.');const data=JSON.parse(value);if(resource==='progress')delete data.plan;const saved=await request('/api/member',{action:'save',resource,data,revision:state[resource].revision});state[resource]=saved;cache[key]=JSON.parse(value);window.dispatchEvent(new CustomEvent('tpx:state-saved',{detail:resource}));return saved;}};
     if(funnelEditor){const original=window.tpxMemberStorage.setItem;window.tpxMemberStorage.setItem=(key,value)=>['tpx-brand-demo-v1','tpx-quiz-drafts-v1'].includes(key)?funnelEditor.save(key,value,cache):original(key,value);}
   }
-  document.querySelectorAll('[data-plan]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · '+(account.entitlements.lifetime?'Lifetime complimentary':'Active'));
-  document.querySelectorAll('[data-plan-heading]').forEach(el=>el.textContent=label(account.entitlements.plan)+' · Business Tools');
-  // The public demo renderer is intentionally stripped from authenticated pages.
-  // Resolve tile labels using the same entitlement gate as the member routes.
-  const businessIncluded=account.entitlements.funnels>0;
-  document.querySelectorAll('[data-business]').forEach(tile=>{
-    tile.classList.toggle('locked',!businessIncluded);
-    tile.querySelectorAll('.access').forEach(access=>{access.textContent=businessIncluded?'✓ Included in '+label(account.entitlements.plan):'Economy and above';});
-  });
-  document.querySelectorAll('.notice').forEach(el=>{if(el.textContent.trim()==='Your private Travel Pro X workspace'||/Design preview|Sample account|No live subscriber/.test(el.textContent))el.remove();});
-  const header=document.querySelector('main>header');
-  if(header&&account.superAdmin){const link=document.createElement('a');link.href='/super-admin/';link.className='textlink';link.textContent='Super Admin';header.append(link);}
+  const header=decorateMemberPage(account);
   window.tpxGeneratePrompt=fields=>request('/api/member',{action:'activity',kind:'script',operation:'generate',fields});
   if(path.includes('/studio/prompts/'))await import('/dashboard/studio/prompts/prompt.js');
   if(path.includes('/business/funnel-library/'))await (await import('./funnels.js')).funnelLibrary();
@@ -71,7 +65,7 @@ try {
   else if(path.includes('/business/organization/'))await import('./organization.js');
   const main=document.querySelector('main');
   if(main&&account.entitlements.funnels>0){
-    const links=document.createElement('p');links.className='notice';for(const [text,url]of[['Smart Marketing Links','links'],['Private Jet organization','organization']]){const a=document.createElement('a');a.href='/dashboard/business/'+url+'/';a.className='textlink';a.textContent=text;links.append(a,document.createTextNode(' · '));}main.append(links);
+    appendBusinessLinks(main);
     if(path.includes('/business/website/')&&!path.includes('/preview/')){
       const destinations=document.createElement('a');destinations.href='/dashboard/business/domains/';destinations.className='textlink';destinations.textContent='Manage domains & your TPX address';main.prepend(destinations);
     }
@@ -95,7 +89,7 @@ try {
         tile.append(symbol,title,description,tag);grid.append(tile);
       }
     }
-    const exit=document.createElement('button');exit.textContent='Sign out';exit.onclick=logout;if(path.includes('/business/website/'))exit.classList.add('website-sign-out');main.append(exit);
+    appendSignOut(main,logout,path.includes('/business/website/'));
   }
   const plan=document.getElementById('plan');if(plan){plan.value=account.entitlements.plan;plan.disabled=true;}
   if(journeyPage){
@@ -104,39 +98,6 @@ try {
   }else{
     needsBackgroundJourney=!path.includes('/website/preview/');
   }
-  }
-  if(location.pathname.replace(/\/$/,'')==='/dashboard'){
-    const main=document.querySelector('body > main'),header=main?.querySelector(':scope > header');
-    if(header){
-      const arcade=document.createElement('section');arcade.className='tpx-home-arcade';arcade.setAttribute('aria-label','TPX Arcade');
-      arcade.innerHTML='<div class="tpx-arcade-copy"><span class="tpx-arcade-kicker">TPX ARCADE</span><h2>Take a tropical break.</h2><p>Coconut Escape · Play now</p><small>Coconut Escape · Included member arcade</small></div><a class="tpx-arcade-play" href="/dashboard/studio/coconut-escape/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l4 9-3 3-5-4h-4l-5 4-3-3z M7 10v6 M4 13h6 M17 11h1 M19 14h1"/></svg><span>Play now</span></a>';
-      header.after(arcade);
-      if(account.superAdmin&&['first','first_arcade'].includes(account.entitlements.plan)){
-        const ntts=document.createElement('section');ntts.className='panel tpx-owner-ntts';ntts.style.cssText='margin:16px 0;padding:22px;border:1px solid #b9914c;border-radius:18px;background:linear-gradient(120deg,#152c48,#243b57);color:#f4f7fb';
-        ntts.setAttribute('aria-label','No Time to Share');
-        const label=document.createElement('span');label.textContent='YOUR TRAVEL BUSINESS';label.style.cssText='font-size:11px;font-weight:800;letter-spacing:.13em;color:#f2cb77';
-        const title=document.createElement('h2');title.textContent='No Time to Share';title.style.cssText='color:#fff;margin:8px 0';
-        const message=document.createElement('p');message.role='status';message.style.color='#e2e9f3';message.textContent='Checking your private NTTS connection…';
-        const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:10px;margin-top:12px';
-        const addLink=(text,url)=>{const a=document.createElement('a');a.href=url;a.textContent=text;a.className='textlink';a.style.cssText='padding:10px 14px;border:1px solid #94a8c1;border-radius:9px;color:#fff;text-decoration:none';actions.append(a);};
-        const endpoint='/api/admin?action=command';
-        const describe=async()=>{actions.replaceChildren();try{
-          const info=await request(endpoint+'&operation=ntts-self-status');
-          if(info.state==='available'){
-            message.textContent='Connect the preserved NTTS Flight Plan Quiz to this existing First Class workspace. Your membership, current website, funnels, leads and live NTTS domain will not be changed.';
-            const connect=document.createElement('button');connect.type='button';connect.textContent='Connect No Time to Share';connect.style.cssText='background:#e9c373;color:#14243a;border:0;padding:12px 16px;border-radius:10px;font-weight:800';
-            connect.onclick=async()=>{if(!confirm('Connect the NTTS quiz as a private draft in your existing workspace? This does not publish anything or change your membership.'))return;connect.disabled=true;try{await request(endpoint,{operation:'ntts-self-attach',data:{reason:'Owner approved NTTS integration into existing First Class workspace'}});await describe();}catch(error){message.textContent=error.message==='recent-sign-in-required'?'Sign out, sign in again, then retry within 15 minutes.':error.message==='ntts-quiz-conflict'?'An existing quiz or publication needs review. Nothing was overwritten.':error.message==='quiz-limit-exceeded'?'Your quiz slots are full. Nothing was overwritten.':error.message;connect.disabled=false;}};
-            actions.append(connect);
-          }else if(info.state==='connected'){
-            message.textContent=(info.quizReady?'Your NTTS Flight Plan Quiz is in your private quiz library.':'The existing NTTS binding needs quiz review.')+' Preview collection: '+(info.previewEnabled?'enabled.':'disabled. Nothing is collecting through the NTTS Preview binding yet.');
-            addLink('Manage NTTS quiz','/dashboard/business/funnels/');addLink('Lead Studio','/dashboard/business/leads/');addLink('Analytics','/dashboard/business/analytics/');addLink('NTTS integration settings','/super-admin/');
-          }else{message.textContent='NTTS is already assigned to another workspace. No records were moved. Review the existing assignment in Super Admin.';addLink('Super Admin','/super-admin/');}
-          addLink('View preserved NTTS Preview','/ntts-preview/');
-        }catch(error){message.textContent='NTTS setup could not be loaded: '+error.message;}};
-        ntts.append(label,title,message,actions);arcade.after(ntts);void describe();
-      }
-
-    }
   }
   // Blog Studio preview: separate full-screen workspace, no billing or database writes.
   const palette='M12 3a9 9 0 1 0 0 18h1.5a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.6H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z M7.5 10h.01 M10 6.5h.01 M15 7h.01 M17.5 11h.01';
@@ -185,6 +146,7 @@ try {
   }else{
     mountDesktopShell(account,logout);
     const {mountWorkspace}=await import('./workspace.js');mountWorkspace();
+  }
   }
 }catch(error){document.querySelector('main')?.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Workspace unavailable: '+error.message}));}
 finally{document.documentElement.style.visibility='visible';}
