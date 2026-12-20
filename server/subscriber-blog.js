@@ -3,8 +3,13 @@ import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
 import {publicationMedia} from './publication-media.js';
 import {randomUUID} from 'node:crypto';
-const initial=()=>({revision:0,design:{name:'My Travel Journal',layout:'Magazine',accent:'#b9914c'},articles:[]});
-const standardize=state=>({...state,design:{name:state.design?.name||'My Travel Journal',layout:'Magazine',accent:'#b9914c'}});
+const aboutHeadings=['About Me','About Us'];
+export function journalDetails(design){
+ return {name:design?.name||'My Travel Journal',aboutHeading:design?.aboutHeading==='About Us'?'About Us':'About Me',
+  aboutBio:typeof design?.aboutBio==='string'?design.aboutBio:''};
+}
+const initial=()=>({revision:0,articles:[]});
+const standardize=state=>({...state,design:{...journalDetails(state.design),layout:'Magazine',accent:'#b9914c'}});
 const DAY=86400000;
 export const blogPriceCents=1997;
 export function blogTrial(createdAt, billing={}, now=Date.now()){
@@ -68,7 +73,11 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
   if(!blogAccess(c,billing||{}).canEdit)throw new HttpError(403,'blog-trial-inactive');
   if(operation==='design'){
    if(!str(data.name,100)||!data.name.trim())fail();
+   if(data.aboutHeading!==undefined&&!aboutHeadings.includes(data.aboutHeading))fail();
+   if(data.aboutBio!==undefined&&!str(data.aboutBio,1600))fail();
    next.design.name=data.name.trim();
+   if(data.aboutHeading!==undefined)next.design.aboutHeading=data.aboutHeading;
+   if(data.aboutBio!==undefined)next.design.aboutBio=data.aboutBio.trim();
   }else if(operation==='article'){
    if(!str(data.title,140)||!data.title.trim()||!str(data.category,80)||!str(data.body,20000)||!str(data.seo,160)||!str(data.cta,100)||!str(data.url,2048)||!str(data.image,180000))fail();
    if(data.image&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.image))fail();

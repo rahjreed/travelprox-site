@@ -140,6 +140,15 @@ export const journalStyles = `
 }
 .blog-website .bw-footer-brand {font:500 clamp(22px,3vw,34px)/1.1 var(--bw-serif);letter-spacing:-.035em}
 .blog-website .bw-footer-link {display:inline-flex;align-items:center;min-height:44px;font-size:.8rem;font-weight:650}
+.blog-website .bw-about {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);align-items:start;
+ gap:18px clamp(20px,5vw,55px);max-width:920px;margin:0 auto clamp(28px,5vw,55px);
+ padding:clamp(23px,5vw,49px);background:#eee8db;color:var(--bw-teal);
+ border-top:2px solid var(--bw-brass);scroll-margin-top:24px
+}
+.blog-website .bw-about h2 {font:500 clamp(30px,5vw,49px)/1.05 var(--bw-serif);letter-spacing:-.045em}
+.blog-website .bw-about-copy p {white-space:pre-line;line-height:1.75}
+.blog-website .bw-about-copy p+p {margin-top:14px}
 .blog-website .bw-inquiry {
  max-width:740px;margin:0 auto clamp(35px,6vw,85px);padding:clamp(23px,5vw,55px);
  background:var(--bw-paper);border-top:4px solid var(--bw-brass);color:var(--bw-teal)
@@ -156,7 +165,8 @@ export const journalStyles = `
 .blog-website .bw-inquiry button {justify-self:start;border:0;margin:0;cursor:pointer}
 .blog-website .bw-inquiry button:disabled {opacity:.65;cursor:default}
 @media(max-width:780px) {
- .blog-website .bw-inquiry {margin-inline:var(--bw-gutter)}
+ .blog-website .bw-inquiry,.blog-website .bw-about {margin-inline:var(--bw-gutter)}
+ .blog-website .bw-about {grid-template-columns:minmax(0,1fr)}
  .blog-website .bw-nav {gap:clamp(12px,4vw,36px)}
 }
 @media(min-width:960px) {

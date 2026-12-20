@@ -89,7 +89,15 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  let id='',image='',reading=false,busy=false;
  const buttons=[...editor.querySelectorAll('button'),...design.querySelectorAll('button')];
  const [save,privatePreview,saveDesign]=buttons;
- const name=design.querySelector('input');
+ const name=design.querySelector('[name="name"]'),aboutHeading=design.querySelector('[name="aboutHeading"]'),aboutBio=design.querySelector('[name="aboutBio"]');
+ const settingsFields=[name,aboutHeading,aboutBio];
+ function fillSettings(){
+  name.value=state.design.name;
+  aboutHeading.value=state.design.aboutHeading||'About Me';
+  aboutBio.value=state.design.aboutBio||'';
+ }
+ fillSettings();
+ const settingsDirty=()=>name.value!==state.design.name||aboutHeading.value!==(state.design.aboutHeading||'About Me')||aboutBio.value!==(state.design.aboutBio||'');
  const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
  const inbox=panels.get('Blog Inquiries');
@@ -181,7 +189,6 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  };
  function render(){
   renderTrial();
-  name.value=state.design.name;
   library.replaceChildren(el('h2','My Articles'),button('New article',()=>{if(clear())open('New Article');}));
   if(state.publicUrl){
    const link=el('a','Open public blog');link.href=state.publicUrl;link.target='_blank';link.rel='noopener';library.append(link);
@@ -230,7 +237,7 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   }
   const allowed=state.trial?.canEdit!==false;
   for(const b of [...buttons,...editor.querySelectorAll('button'),...library.querySelectorAll('button'),...calendar.querySelectorAll('button')])b.disabled=!allowed;
-  for(const field of [...fields,name,...calendar.querySelectorAll('input')])field.disabled=!allowed;
+  for(const field of [...fields,...settingsFields,...calendar.querySelectorAll('input')])field.disabled=!allowed;
  }
  async function change(operation,data){if(busy)return false;busy=true;status.textContent='Saving…';try{state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};render();status.textContent=operation==='request-upgrade'?'Interest saved. No payment was taken.':'Saved to your private blog workspace.';return true;}catch(e){status.textContent=e.message==='image-hosting-unavailable'?'Image hosting is temporarily unavailable. Your draft is saved. Try publishing again shortly.':e.message;return false;}finally{busy=false;}}
  file.onchange=async()=>{
@@ -253,10 +260,13 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   if(await saveArticle()&&await change('publish',{id})){open('My Articles');status.textContent='Published to your public blog.';}
  });
  privatePreview.after(publish);
- saveDesign.onclick=()=>change('design',{name:name.value});
+ saveDesign.onclick=async()=>{
+  const data={name:name.value,aboutHeading:aboutHeading.value,aboutBio:aboutBio.value};
+  if(await change('design',data)&&name.value===data.name&&aboutHeading.value===data.aboutHeading&&aboutBio.value===data.aboutBio)fillSettings();
+ };
  editor.append(button('Start fresh',clear),button('Remove featured image',()=>{if(reading)return;image='';alt.value='';file.value='';imageStatus.textContent='';reflect();}));
  for(const b of buttons)b.disabled=false;
  reflect();
  render();
- return ()=>({busy:busy||reading,dirty:articleDirty()||name.value!==state.design.name});
+ return ()=>({busy:busy||reading,dirty:articleDirty()||settingsDirty()});
 }

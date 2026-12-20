@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {memberContext} from './member.js';
-import {blogAccess} from './subscriber-blog.js';
+import {blogAccess,journalDetails} from './subscriber-blog.js';
 import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
 import {publicWriteBudget} from './public-rate-limit.js';
@@ -22,17 +22,17 @@ async function publication(tx,id,now){
  ]);
  if(manifest?.id!==id||!blogAccess(context,billing||{},now).canEdit)throw unavailable();
  const posts=manifest.posts.filter(post=>Date.parse(post.publishAt)<=now).sort((a,b)=>b.publishAt.localeCompare(a.publishAt));
- return {path,ownerUid:binding.uid,posts,name:saved?.design?.name||'My Travel Journal'};
+ return {path,ownerUid:binding.uid,posts,design:journalDetails(saved?.design)};
 }
 
 export async function readSubscriberJournal(db,id,articleId,now=Date.now()){
  return readSnapshot(db,async tx=>{
-  const {path,posts,name}=await publication(tx,id,now);
+  const {path,posts,design}=await publication(tx,id,now);
   if(articleId!==undefined&&(!journalId(articleId)||!posts.some(post=>post.id===articleId)))throw unavailable();
   const selected=articleId||posts[0]?.id;
   const article=selected?await tx.get(path+'/blogPublicPosts/'+selected):null;
   if(articleId&&!article)throw unavailable();
-  return {design:{name},articles:articleId?[article]:posts.map(post=>({...post,...(article?.id===post.id?{image:article.image,imageAlt:article.imageAlt}:{})}))};
+  return {design,articles:articleId?[article]:posts.map(post=>({...post,...(article?.id===post.id?{image:article.image,imageAlt:article.imageAlt}:{})}))};
  });
 }
 

@@ -153,6 +153,16 @@ function inquiryForm(submit,articleId){
  return section;
 }
 
+function aboutSection(heading,bio){
+ const section=el('section',undefined,'bw-about');
+ section.id='about';
+ section.append(el('h2',heading));
+ const copy=el('div',undefined,'bw-about-copy');
+ for(const paragraph of bio.split(/\n\s*\n/))copy.append(el('p',paragraph.trim()));
+ section.append(copy);
+ return section;
+}
+
 function footer(name){
  const section=el('footer',undefined,'bw-footer');
  const copy=el('div');
@@ -178,10 +188,14 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
 
  const masthead=el('header',undefined,'bw-masthead');
  const name=state.design.name||'My Travel Journal';
+ const bio=state.design.aboutBio?.trim();
+ const heading=state.design.aboutHeading==='About Us'?'About Us':'About Me';
  masthead.append(link(name,base,'bw-brand-name'));
  const nav=el('nav',undefined,'bw-nav');
  nav.setAttribute('aria-label','Journal navigation');
- nav.append(link('Home',base),link('Articles',base+'#articles'),link('Plan a Trip','#trip-inquiry'));
+ nav.append(link('Home',base),link('Articles',base+'#articles'));
+ if(bio)nav.append(link('About','#about'));
+ nav.append(link('Plan a Trip','#trip-inquiry'));
  masthead.append(nav);page.append(masthead);
 
  const main=el('section',undefined,'bw-main');
@@ -206,6 +220,7 @@ export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace
   }
   main.append(stories);
  }
+ if(bio)main.append(aboutSection(heading,bio));
  main.append(inquiryForm(onInquiry,article?.id));
  page.append(main,footer(name));
  root.replaceChildren(page);
