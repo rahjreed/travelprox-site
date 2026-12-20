@@ -35,11 +35,11 @@ test('returning bosses are compact, color-coded glowing masks with downturned mo
     const brighter=draws.at(-1).sprite;
     assert.ok(brighter.fills.find(f=>f.alpha<1).alpha>original.fills.find(f=>f.alpha<1).alpha);
     assert.equal(creates,5);
-    // Wobble is bounded, alternates direction, and stays perpendicular to flight.
+    // Wobble alternates around the exact original sprite center in every direction.
     person(c,32,48,{id:0,returning:true,dir:'up',floatPhase:Math.PI/2});
-    assert.deepEqual(draws.at(-1).center,[33.25,48]);assert.equal(draws.at(-1).rotation,.11);
+    assert.deepEqual(draws.at(-1).center,[32,48]);assert.equal(draws.at(-1).rotation,.11);
     person(c,32,48,{id:0,returning:true,dir:'left',floatPhase:3*Math.PI/2});
-    assert.deepEqual(draws.at(-1).center,[32,46.75]);assert.equal(draws.at(-1).rotation,-.11);
+    assert.deepEqual(draws.at(-1).center,[32,48]);assert.equal(draws.at(-1).rotation,-.11);
     assert.equal(creates,5);
   }finally{
     if(previousDocument===undefined)delete globalThis.document;
