@@ -228,3 +228,12 @@
 .site-preview[data-template="travel-collective"] .site-story .story-media,.site-preview[data-template="travel-collective"] .story-card{border-radius:12px}
 .site-preview[data-template="travel-collective"] .site-next.has-underlay{padding-block:clamp(76px,11vw,132px)}
 .site-preview[data-template="travel-collective"] .site-next.has-underlay>h2,.site-preview[data-template="travel-collective"] .site-next.has-underlay>p{max-width:780px;margin-inline:auto}
+
+.site-preview .vacation-fit-quiz {max-width:760px;margin:25px auto;padding:clamp(16px,4vw,30px);scroll-margin-top:20px}
+.site-preview[data-template="vacation-fit"] .site-hero {
+ background:radial-gradient(ellipse at top right,#29486f,transparent 67%),#10294c;color:#fff
+}
+.site-preview[data-template="vacation-fit"] .site-hero h2 {max-width:18ch;font-size:clamp(2.35rem,5vw,4.4rem);line-height:.99}
+.site-preview[data-template="vacation-fit"] .site-hero small {color:#ffda83}
+.site-preview[data-template="vacation-fit"] .site-hero>div:first-child>p {color:#e4ebf7}
+.site-preview[data-template="vacation-fit"] .site-hero .story-card {border:1px solid #ffffff35;border-radius:18px}

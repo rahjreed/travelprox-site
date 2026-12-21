@@ -1,4 +1,5 @@
 import {prepareKitLead} from './kit-queue.js';
+import {vacationFitTemplate,hasVacationFit} from '../public/member/premium-funnel-template.js';
 import {storedAnswers} from './answer-rows.js';
 import {effectiveEntitlements} from './accounts.js';
 import {readSnapshot} from './firestore.js';
@@ -14,7 +15,7 @@ export async function publicContext(tx,id) {
   if(!validId(id))throw new HttpError(400,'invalid-public-id');
   const asset=await tx.get('published/'+id);
   if(!asset)throw new HttpError(404,'publication-unavailable');
-  try {const [profile,entitlements]=await Promise.all([tx.get('users/'+asset.ownerUid),effectiveEntitlements(tx,asset.ownerUid,asset.workspaceId)]);if(!profile||profile.personalWorkspaceId!==asset.workspaceId||!entitlements.active||entitlements.funnels<1)throw new Error('owner-mismatch');const context={profile,workspaceId:asset.workspaceId,entitlements,path:'workspaces/'+asset.workspaceId};if(asset.funnelId)return {...context,...await resolveFunnelPublication(tx,asset,context)};if(asset.type==='quiz'){const drafts=await tx.get(context.path+'/state/quizzes');if(!drafts?.data?.slice(0,context.entitlements.funnels).some(q=>q.id===asset.data.id))throw new Error('slot-unavailable');}return {asset,...context};}
+  try {const [profile,entitlements]=await Promise.all([tx.get('users/'+asset.ownerUid),effectiveEntitlements(tx,asset.ownerUid,asset.workspaceId)]);if(!profile||profile.personalWorkspaceId!==asset.workspaceId||!entitlements.active||entitlements.funnels<1)throw new Error('owner-mismatch');const context={profile,workspaceId:asset.workspaceId,entitlements,path:'workspaces/'+asset.workspaceId};if(asset.funnelId)return {...context,...await resolveFunnelPublication(tx,asset,context)};if(asset.type==='site'&&asset.data.template===vacationFitTemplate&&!hasVacationFit(entitlements))throw new Error('template-unavailable');if(asset.type==='quiz'){const drafts=await tx.get(context.path+'/state/quizzes');if(!drafts?.data?.slice(0,context.entitlements.funnels).some(q=>q.id===asset.data.id))throw new Error('slot-unavailable');}return {asset,...context};}
   catch(error){if(error.status===503||error.message?.startsWith('firestore:'))throw error;throw new HttpError(404,'publication-unavailable');}
 }
 export async function readPublication(db,id) {

@@ -1,4 +1,5 @@
 import {request} from './client.js';
+import {vacationFitTemplate,vacationFitDraft} from './premium-funnel-template.js';
 const root='/dashboard/business/funnel-library/';
 const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent?.append(n);return n;};
 const link=(text,url,parent)=>{const n=el('a',text,parent);n.href=url;n.className='textlink';return n;};
@@ -7,7 +8,7 @@ const call=(operation,input={})=>request('/api/member',{action:'funnel',operatio
 const op=()=>crypto.randomUUID();
 const field=(title,parent)=>{const label=el('label',title,parent),input=el('input','',label);input.required=true;return input;};
 const editorUrl=(id,quiz=false)=>'/dashboard/business/'+(quiz?'funnels/':'website/')+'?funnel='+encodeURIComponent(id);
-const problems={'image-hosting-unavailable':'Image hosting is temporarily unavailable. Your funnel draft is saved. Try publishing again shortly.','funnel-publishing-limit':'Your published funnel allowance is full. Use Swap Funnel to replace a live funnel.','funnel-draft-limit':'Your workspace has reached its 25-draft storage limit. Contact support for help retaining or exporting your work.','funnel-not-ready':'Save a website and a complete quiz before publishing this funnel.','funnel-path-unavailable':'That path is already reserved in your workspace. Choose another.','save-conflict':'This funnel changed in another session. Reload before continuing.','invalid-funnel-path':'Use up to 60 letters, numbers or single hyphens.','reserved-funnel-path':'That path is reserved. Choose another.','plan-feature-required':'Custom domains and white labeling require Business Class or First Class. In Brand Studio, you can adjust these settings before publishing on your current plan.'};
+const problems={'premium-template-required':'Vacation Fit requires Business Class or higher. Your saved work is retained.','image-hosting-unavailable':'Image hosting is temporarily unavailable. Your funnel draft is saved. Try publishing again shortly.','funnel-publishing-limit':'Your published funnel allowance is full. Use Swap Funnel to replace a live funnel.','funnel-draft-limit':'Your workspace has reached its 25-draft storage limit. Contact support for help retaining or exporting your work.','funnel-not-ready':'Save a website and a complete quiz before publishing this funnel.','funnel-path-unavailable':'That path is already reserved in your workspace. Choose another.','save-conflict':'This funnel changed in another session. Reload before continuing.','invalid-funnel-path':'Use up to 60 letters, numbers or single hyphens.','reserved-funnel-path':'That path is reserved. Choose another.','plan-feature-required':'Custom domains and white labeling require Business Class or First Class. In Brand Studio, you can adjust these settings before publishing on your current plan.'};
 const message=error=>problems[error.message]||error.message;
 
 export async function funnelLibrary(main,navigate){
@@ -25,6 +26,16 @@ export async function funnelLibrary(main,navigate){
    link('Review your membership','/dashboard/account/',body);
   }
   try{domains=await request('/api/member?action=domain-settings');}catch{domains=null;}
+  const premiumCard=el('section',undefined,body);premiumCard.className='panel';
+  el('h2','Vacation Fit',premiumCard);
+  el('p','A premium travel landing page with a story, a quick quiz and personal results. Business Class and above.',premiumCard);
+  const premiumActions=el('div',undefined,premiumCard);premiumActions.className='card-actions';
+  button('Preview template',premiumActions,previewPremium);
+  if(!library.migrationRequired&&library.premiumTemplates&&library.items.length<library.draftLimit){
+   button('Create Vacation Fit funnel',premiumActions,()=>create(undefined,vacationFitTemplate));
+  }else if(!library.premiumTemplates){
+   link('View membership options','/dashboard/account/',premiumActions);
+  }
   if(library.migrationRequired&&library.limit===0){
    if(library.legacyPreviewAvailable)link('Privately preview saved website','/dashboard/business/website/preview/',body);
    else el('p','No previously saved website is available to preview.',body);
@@ -57,7 +68,17 @@ export async function funnelLibrary(main,navigate){
   const createButton=button('+ Create Funnel',body,()=>create());createButton.disabled=library.limit===0||library.items.length>=library.draftLimit;createButton.dataset.locked=String(createButton.disabled);
  }
  function dialog(title){const d=el('dialog',undefined,main);d.className='panel';el('h2',title,d);button('Close',d,()=>d.close());d.onclose=()=>d.remove();d.showModal();return d;}
- function create(source){const d=dialog(source?'Duplicate into an independent draft':'Create an independent funnel'),form=el('form',undefined,d),name=field('Funnel name',form),slug=field('URL path',form);name.maxLength=100;slug.maxLength=60;slug.placeholder='greece';el('p','Examples: /greece, /africa, /china. The same path works on your connected addresses.',form);const submit=el('button','Create draft',form),feedback=el('p','',form);feedback.role='status';form.onsubmit=async event=>{event.preventDefault();submit.disabled=true;try{const result=await call('create',{name:name.value,slug:slug.value,operationId:op(),...(source?{sourceId:source.id}:{})});navigate(editorUrl(result.id));}catch(error){feedback.textContent=message(error);submit.disabled=false;}};}
+ function previewPremium(){
+  const sample=vacationFitDraft('Your Travel Brand');
+  const d=dialog('Vacation Fit template preview');
+  el('p','Sample content. Business Class and above can customize the page, questions and results.',d);
+  el('h3',sample.website.tagline,d);el('p',sample.website.bio,d);
+  const details=el('details',undefined,d);el('summary','Preview the starter quiz and results',details);
+  for(const question of sample.quiz.questions)el('p',question.text,details);
+  for(const result of sample.quiz.results){el('h3',result.title,details);el('p',result.description,details);}
+  if(!library.migrationRequired&&library.premiumTemplates&&library.items.length<library.draftLimit)button('Create Vacation Fit funnel',d,()=>{d.close();create(undefined,vacationFitTemplate);});
+ }
+ function create(source,template){const d=dialog(source?'Duplicate into an independent draft':template?'Create a Vacation Fit funnel':'Create an independent funnel'),form=el('form',undefined,d),name=field('Funnel name',form),slug=field('URL path',form);name.maxLength=100;slug.maxLength=60;slug.placeholder='greece';el('p','Examples: /greece, /africa, /china. The same path works on your connected addresses.',form);const submit=el('button','Create draft',form),feedback=el('p','',form);feedback.role='status';form.onsubmit=async event=>{event.preventDefault();submit.disabled=true;try{const result=await call('create',{name:name.value,slug:slug.value,operationId:op(),...(source?{sourceId:source.id}:template?{template}:{})});navigate(editorUrl(result.id));}catch(error){feedback.textContent=message(error);submit.disabled=false;}};}
  function rename(item){const d=dialog('Change funnel URL path'),form=el('form',undefined,d),slug=field('New URL path',form);slug.maxLength=60;slug.value=item.slug;el('p','The old path will stop working and remain reserved. Your stable TPX publication link and lead history will stay intact.',form);const submit=el('button','Confirm path change',form),feedback=el('p','',form);feedback.role='status';form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await call('rename',{id:item.id,revision:item.revision,slug:slug.value});d.close();await render();}catch(error){feedback.textContent=message(error);submit.disabled=false;}};}
  function swap(item){
   const d=dialog('Swap Funnel'),form=el('form',undefined,d),label=el('label','Currently published funnel to replace',form),select=el('select',undefined,label);select.required=true;

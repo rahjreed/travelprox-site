@@ -3,6 +3,7 @@ import {answerPairs} from './answer-rows.js';
 import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
 import {publicationMedia,publishWebsiteMedia} from './publication-media.js';
+import {vacationFitTemplate,hasVacationFit} from '../public/member/premium-funnel-template.js';
 import {effectiveEntitlements,requireWorkspace} from './accounts.js';
 import {validId} from './admin.js';
 import {rewardState,award} from './rewards.js';
@@ -29,7 +30,8 @@ export function validateWebsite(value,entitlements) {
   if(!value||typeof value!=='object'||Array.isArray(value)||Buffer.byteLength(JSON.stringify(value))>700000)throw new HttpError(400,'invalid-website');
   const fields=['template','brandName','tagline','bio','primary','accent','email','quiz','domain','backgroundSource','overlayColor','overlayOpacity','backgroundPosition','backgroundApply','photo','backgroundPhoto','whiteLabel','sections','layoutOrder'];
   if(Object.keys(value).some(key=>!fields.includes(key)))throw new HttpError(400,'invalid-website');
-  if(!['travel-education','luxury-escape','personal-brand','travel-entrepreneur','metropolitan-escape','vegas-nights','african-horizons','china-discovery','aqua-adventure','mediterranean-escape','dubai-royale','thai-paradise','pacific-mexico','grand-resort-escape','travelpreneur','travel-collective'].includes(value.template)||!string(value.brandName,100)||!value.brandName.trim()||!/^#[0-9a-f]{6}$/i.test(value.primary)||!/^#[0-9a-f]{6}$/i.test(value.accent))throw new HttpError(400,'invalid-website');
+  if(!['travel-education','luxury-escape','personal-brand','travel-entrepreneur','metropolitan-escape','vegas-nights','african-horizons','china-discovery','aqua-adventure','mediterranean-escape','dubai-royale','thai-paradise','pacific-mexico','grand-resort-escape','travelpreneur','travel-collective',vacationFitTemplate].includes(value.template)||!string(value.brandName,100)||!value.brandName.trim()||!/^#[0-9a-f]{6}$/i.test(value.primary)||!/^#[0-9a-f]{6}$/i.test(value.accent))throw new HttpError(400,'invalid-website');
+  if(value.template===vacationFitTemplate&&!hasVacationFit(entitlements))throw new HttpError(403,'premium-template-required');
   if(!entitlements.whiteLabel&&value.whiteLabel||!entitlements.customDomain&&value.domain)throw new HttpError(403,'plan-feature-required');
   for(const key of fields.filter(k=>!['sections','layoutOrder','whiteLabel'].includes(k)))if(value[key]!==undefined&&!string(value[key],['photo','backgroundPhoto'].includes(key)?600000:4000))throw new HttpError(400,'invalid-website');
   if(value.sections&&(typeof value.sections!=='object'||Array.isArray(value.sections)||Object.values(value.sections).some(v=>typeof v!=='boolean'&&!string(v,600000))))throw new HttpError(400,'invalid-website');

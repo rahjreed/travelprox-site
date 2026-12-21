@@ -64,7 +64,7 @@ export const createHandler=({identity=authenticate,connect=database,domainConfig
     if(!req.query?.action||req.query.action==='state')return readMemberState(db,user.uid);
     throw new HttpError(400,'invalid-action');
   }
-  const input=body(req,['action','resource','data','revision','name','company','objective','id','status','notes','follow','type','quizId','publish','operation','kind','lesson','track','token','answer','recording','fields','hostname','label','slug','sourceId','operationId','outgoingId','outgoingRevision','ids','manifestRevision'],750000);
+  const input=body(req,['action','resource','data','revision','name','company','objective','id','status','notes','follow','type','quizId','publish','operation','kind','lesson','track','token','answer','recording','fields','hostname','label','slug','sourceId','template','operationId','outgoingId','outgoingRevision','ids','manifestRevision'],750000);
   if(input.action==='funnel'){if(req.headers.origin!=='https://preview.travelprox.com')throw new HttpError(403,'funnel-origin-denied');const result=await funnelAction(db,user.uid,input);if(['publish','swap','priority'].includes(input.operation))await activateReservedDomains(db,user.uid);return result;}
   const actions={domain:['action','operation','hostname','revision'],activity:['action','operation','kind','lesson','track','token','answer','recording','fields'],journey:['action','operation','lesson','answer'],save:['action','resource','data','revision'],profile:['action','name','company','objective'],lead:['action','id','status','notes','follow','revision'],publish:['action','type','quizId','publish']};
   actions.subdomain=['action','operation','label','revision'];
