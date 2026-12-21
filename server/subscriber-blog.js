@@ -95,6 +95,21 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
    next.design.name=data.name.trim();
    if(data.aboutHeading!==undefined)next.design.aboutHeading=data.aboutHeading;
    if(data.aboutBio!==undefined)next.design.aboutBio=data.aboutBio.trim();
+  }else if(operation==='rename-article'){
+   if(!str(data.title,140)||!data.title.trim())throw new HttpError(400,'invalid-blog-title');
+   const article=next.articles.find(a=>a.id===data.id);
+   if(!article)throw new HttpError(404,'article-not-found');
+   const title=data.title.trim();
+   const entry=manifest.posts.find(post=>post.id===article.id);
+   const published=entry?await tx.get(postPath(c.path,article.id)):null;
+   if(entry&&!published)throw new HttpError(409,'article-publication-missing');
+   article.title=title;
+   article.updatedAt=new Date().toISOString();
+   if(entry){
+    manifest={...manifest,posts:manifest.posts.map(post=>post.id===article.id?{...post,title}:post)};
+    tx.set(postPath(c.path,article.id),{...published,title});
+    tx.set(manifestPath(c.path),manifest);
+   }
   }else if(operation==='article'){
    const {article:valid,issue}=prepareArticleForSave(data);
    if(issue)throw new HttpError(400,issue.code);

@@ -247,28 +247,75 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   id=a.id;image=photo;title.value=a.title;category.value=a.category;body.value=a.body;file.value='';alt.value=a.imageAlt||'';seo.value=a.seo;cta.value=a.cta;url.value=a.url;
   imageStatus.textContent='';reflect();savedArticle=JSON.stringify(article());open('New Article');
  }
+ const libraryStatus=el('p','');libraryStatus.className='blog-library-status';libraryStatus.role='status';
  const publicArticle=(a,text='Open public article')=>{
   const link=el('a',text);
   link.href=state.publicUrl+'&article='+encodeURIComponent(a.id);link.target='_blank';link.rel='noopener';
   return link;
  };
+ function articleCard(a,live,label){
+  const row=el('section');row.className='panel blog-library-card';row.dataset.articleId=a.id;
+  const heading=el('h3',a.title);
+  const actions=el('div');actions.className='blog-library-actions';
+  const articleLink=publicArticle(a,'View article');
+  if(!live)articleLink.href=previewUrl+'&article='+encodeURIComponent(a.id);
+  articleLink.className='blog-library-link';
+  if(!live)articleLink.title='Open a private preview';
+  const rename=button('Edit title',()=>{
+   heading.hidden=true;actions.hidden=true;renameForm.hidden=false;nameField.focus();nameField.select();
+  });
+  rename.dataset.renameArticle='';
+  const editArticle=button('Edit article',()=>edit(a));
+  const remove=button('Delete',()=>{if(confirm('Delete this article and remove any public version?'))void change('delete',{id:a.id},libraryStatus);});
+  remove.classList.add('blog-library-delete');
+  actions.append(articleLink,rename,editArticle,remove);
+  const renameForm=el('form');renameForm.className='blog-library-rename';renameForm.hidden=true;
+  const titleLabel=el('label','Article title'),nameField=el('input');
+  nameField.value=a.title;nameField.maxLength=140;nameField.required=true;titleLabel.append(nameField);
+  const saveTitle=el('button','Save title');saveTitle.type='submit';
+  const cancel=button('Cancel',()=>{
+   renameForm.hidden=true;heading.hidden=false;actions.hidden=false;nameField.value=a.title;renameStatus.textContent='';rename.focus();
+  });
+  const renameStatus=el('p','');renameStatus.role='status';
+  const renameActions=el('div');renameActions.className='blog-library-actions';renameActions.append(saveTitle,cancel);
+  renameForm.append(titleLabel,renameActions,renameStatus);
+  renameForm.onsubmit=async event=>{
+   event.preventDefault();
+   const newTitle=nameField.value.trim();
+   if(!newTitle){renameStatus.textContent='Add an article title.';nameField.focus();return;}
+   if(newTitle===a.title){cancel.click();return;}
+   for(const control of [saveTitle,cancel,nameField])control.disabled=true;
+   try{
+    if(!await change('rename-article',{id:a.id,title:newTitle},renameStatus))return;
+    if(id===a.id){
+     if(title.value===a.title)title.value=newTitle;
+     const baseline=JSON.parse(savedArticle);
+     if(baseline.id===id){baseline.title=newTitle;savedArticle=JSON.stringify(baseline);}
+     reflect();
+    }
+    libraryStatus.textContent='Article title saved.';
+    library.querySelector('[data-article-id="'+a.id+'"] [data-rename-article]')?.focus();
+   }finally{for(const control of [saveTitle,cancel,nameField])control.disabled=false;}
+  };
+  row.append(heading,el('p',label),actions,renameForm);
+  return row;
+ }
+
  function render(){
   renderTrial();
-  library.replaceChildren(el('h2','My Articles'),button('New article',()=>{if(clear())open('New Article');}));
+  const libraryActions=el('div');libraryActions.className='blog-library-actions blog-library-toolbar';
+  libraryActions.append(button('New article',()=>{if(clear())open('New Article');}));
   if(state.publicUrl){
-   const link=el('a','Open public blog');link.href=state.publicUrl;link.target='_blank';link.rel='noopener';library.append(link);
+   const link=el('a','Open public blog');link.href=state.publicUrl;link.target='_blank';link.rel='noopener';link.className='blog-library-link';libraryActions.append(link);
   }
+  library.replaceChildren(el('h2','My Articles'),libraryActions,libraryStatus);
   calendar.replaceChildren(el('h2','Publishing Calendar'),el('p','Scheduled articles become public at the date and time you choose. Times are shown in your local time zone.'));
   if(!state.articles.length){library.append(el('p','No articles yet.'));calendar.append(el('p','Save an article draft to schedule it.'));}
   const sorted=[...state.articles].sort((a,b)=>(a.publication?.publishAt||'9999').localeCompare(b.publication?.publishAt||'9999'));
   for(const a of sorted){
    const live=a.publication&&Date.parse(a.publication.publishAt)<=Date.now();
-   const row=el('section');row.className='panel';
-   const label=live?'Published':a.publication?'Scheduled':a.status==='preview-published'?'Private preview':a.status==='scheduled'?'Draft · reschedule to publish':'Draft';
-   row.append(el('h3',a.title),el('p',label),button('Edit',()=>edit(a)));
-   if(live)row.append(publicArticle(a));
-   row.append(button('Delete',()=>{if(confirm('Delete this article and remove any public version?'))void change('delete',{id:a.id});}));
-   library.append(row);
+   const label=live?'Published':a.publication?'Scheduled for '+new Date(a.publication.publishAt).toLocaleString():a.status==='preview-published'?'Private preview':'Draft';
+   library.append(articleCard(a,live,label));
    const card=el('section');card.className='panel';
    card.append(el('h3',a.title),el('p',a.publication?(live?'Published ':'Scheduled for ')+new Date(a.publication.publishAt).toLocaleString():label));
    if(live)card.append(publicArticle(a));
@@ -306,10 +353,10 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   saveDesign.disabled=!allowed||readingProfile;
   refreshProfilePhoto();
  }
- async function change(operation,data){
+ async function change(operation,data,destination){
   if(busy)return false;
   busy=true;
-  const feedback=view.contains(editor)?editorStatus:status;
+  const feedback=destination||(view.contains(editor)?editorStatus:status);
   feedback.textContent='Saving…';
   try{
    state={...await request(endpoint,{operation,revision:state.revision,data}),checkoutAvailable:state.checkoutAvailable};
@@ -319,6 +366,7 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   }catch(e){
    feedback.textContent={
     'image-hosting-unavailable':'Image hosting is temporarily unavailable. Please try again shortly.',
+    'invalid-blog-title':'Enter an article title between 1 and 140 characters.',
     'invalid-blog-data':'Some article details could not be saved. Check the fields and try again.',
     'preview-article-limit':'This blog has reached its 20-article limit. Remove an unused draft to make room.',
     'save-conflict':'This blog changed in another tab. Copy any unsaved work before refreshing.'

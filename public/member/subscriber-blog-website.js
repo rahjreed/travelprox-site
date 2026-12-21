@@ -195,7 +195,7 @@ function footer(name){
 export function renderBlogWebsite(root,state,{base='/dashboard/studio/?workspace=blog&view=website',publicSite=false,onOffer,onInquiry}={}){
  const articles=publicSite?state.articles:state.articles.filter(article=>article.status==='preview-published');
  const selected=new URLSearchParams(location.search).get('article');
- const article=articles.find(item=>item.id===selected);
+ const article=state.articles.find(item=>item.id===selected);
  const page=el('div',undefined,'blog-website');
  const skip=link('Skip to content','#bw-journal-content','bw-skip');
  page.append(skip);
