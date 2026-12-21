@@ -162,3 +162,44 @@ test('a verified canceled first enrollment repairs pending billing lineage witho
  const user=f.db.docs.get('users/'+uid);assert.equal((await provisionIndividual(f.db,{uid,email:user.email,name:user.name})).created,false);
  assert.equal(f.db.docs.get('users/'+uid).personalWorkspaceId,f.workspace);
 });
+
+test('a paid Arcade upgrade stops Blog renewal and retries after a Stripe failure',async()=>{
+  const f=await fixture();
+  f.subscription.status='active';
+  await reconcileMembership(f.db,uid,f);
+  const blogPath=f.path+'/billing/blog',blogStatePath=f.path+'/state/subscriberBlog';
+  const attempt={id:'blog-attempt',priceId:'price_blog'};
+  const end=Math.floor(Date.now()/1000)+7*86400,paidThrough=new Date(end*1000).toISOString();
+  const blog={
+    id:'sub_blog',customer:'cus_blog',livemode:false,status:'active',cancel_at_period_end:false,
+    metadata:{tpx_app:'travel-pro-x-blog',tpx_workspace:f.workspace,tpx_attempt:attempt.id},
+    items:{data:[{price:{id:attempt.priceId},quantity:1,current_period_end:end}]},
+    latest_invoice:{status:'paid',livemode:false,currency:'usd',amount_paid:1997,customer:'cus_blog',subscription:'sub_blog'}
+  };
+  f.db.docs.set(blogPath,{attempt,version:1,subscriptionId:blog.id,customerId:blog.customer,paidThrough});
+  const saved={articles:[{id:'example',title:'Saved article'}]};
+  f.db.docs.set(blogStatePath,saved);
+  const retrieve=f.stripe.subscriptions.retrieve;
+  f.stripe.subscriptions.retrieve=async id=>id===blog.id?structuredClone(blog):retrieve(id);
+  let updates=0;
+  f.stripe.subscriptions.update=async (id,body)=>{
+    assert.equal(id,blog.id);
+    assert.deepEqual(body,{cancel_at_period_end:true});
+    if(++updates===1)throw Error('stripe-temporarily-unavailable');
+    blog.cancel_at_period_end=true;
+  };
+  f.config.planChangesEnabled=true;
+  f.config.prices.first_arcade='price_arcade';
+  const item=f.subscription.items.data[0];
+  item.price={...item.price,id:'price_arcade',unit_amount:9900,product:{...item.price.product,metadata:{...item.price.product.metadata,tpx_plan:'first_arcade'}}};
+  f.subscription.latest_invoice.lines.data[0].pricing.price_details.price=item.price.id;
+  const event=f.makeEvent('evt_arcadeupgrade');
+  await assert.rejects(processStripeEvent(f.db,event,f),/stripe-temporarily-unavailable/);
+  assert.equal((await accountSummary(f.db,uid)).entitlements.plan,'first_arcade');
+  assert.equal((await processStripeEvent(f.db,event,f)).outcome,'duplicate');
+  assert.equal(f.db.docs.get(blogPath).cancelScheduled,true);
+  assert.equal(f.db.docs.get(blogPath).paidThrough,paidThrough);
+  assert.deepEqual(f.db.docs.get(blogStatePath),saved);
+  assert.equal((await processStripeEvent(f.db,event,f)).outcome,'duplicate');
+  assert.equal(updates,2);
+});

@@ -84,3 +84,30 @@ test('First Class + Arcade includes Blog Studio beyond the trial and blocks a se
  assert.equal(downgraded.trial.canEdit,false);
  assert.equal(downgraded.design.name,'Included Blog Studio');
 });
+
+test('a Blog payment reported after an Arcade upgrade cannot start a recurring add-on',async()=>{
+ const {db,workspaceId,path}=await integrationFixture();
+ const grant=await db.get(path+'/entitlements/current');
+ db.docs.set(path+'/entitlements/current',{...grant,plan:'first_arcade'});
+ const attempt={id:'blog-just-purchased',priceId:config.blogPrice};
+ db.docs.set(path+'/billing/blog',{attempt,version:1});
+ const subscription={
+  id:'sub_bloglate',customer:'cus_bloglate',status:'active',livemode:false,
+  metadata:{tpx_app:'travel-pro-x-blog',tpx_workspace:workspaceId,tpx_attempt:attempt.id},
+  items:{data:[{price:{id:attempt.priceId},quantity:1,current_period_end:Math.floor(Date.now()/1000)+3600}]},
+  latest_invoice:{status:'paid',livemode:false,currency:'usd',amount_paid:1997,customer:'cus_bloglate',subscription:'sub_bloglate'}
+ };
+ const stripe={subscriptions:{
+  retrieve:async()=>structuredClone(subscription),
+  update:async(id,patch)=>{
+   assert.equal(id,subscription.id);
+   assert.deepEqual(patch,{cancel_at_period_end:true});
+   Object.assign(subscription,patch);
+  }
+ }};
+ await processBlogEvent(db,event('customer.subscription.created',subscription),stripe);
+ const stored=await db.get(path+'/billing/blog');
+ assert.equal(stored.subscriptionId,subscription.id);
+ assert.equal(stored.cancelScheduled,true);
+ assert.ok(Date.parse(stored.paidThrough)>Date.now());
+});

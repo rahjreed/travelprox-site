@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {HttpError} from './http.js';
+import {effectiveEntitlements} from './accounts.js';
 import {memberContext} from './member.js';
 import {blogPriceCents,blogAccess} from './subscriber-blog.js';
 
@@ -89,15 +90,42 @@ function assertSubscription(subscription,workspaceId,record){
  return item;
 }
 
+async function readBlogBilling(tx,workspaceId){
+ const record=await tx.get(blogPath(workspaceId));
+ if(!record?.attempt)return {record,included:false};
+ const workspacePath='workspaces/'+workspaceId;
+ const grant=await tx.get(workspacePath+'/entitlements/current');
+ if(grant?.status!=='active'||grant.plan!=='first_arcade')return {record,included:false};
+ const workspace=await tx.get(workspacePath);
+ if(!workspace?.ownerUid)return {record,included:false};
+ try{
+  const entitlements=await effectiveEntitlements(tx,workspace.ownerUid,workspaceId);
+  return {record,included:entitlements.active&&entitlements.plan==='first_arcade'};
+ }catch(error){
+  if(error.message==='workspace-access-denied')return {record,included:false};
+  throw error;
+ }
+}
+
+async function scheduleBlogCancellation(stripe,subscription,record){
+ if(terminal.has(subscription.status)||subscription.cancel_at_period_end)return false;
+ await stripe.subscriptions.update(subscription.id,{cancel_at_period_end:true},{idempotencyKey:'tpx-blog-cancel-'+record.attempt.id});
+ return true;
+}
+
 async function syncBlogSubscription(db,stripe,subscriptionId,metadata){
  const workspaceId=metadata.tpx_workspace;
  if(!workspacePattern.test(workspaceId||''))return {outcome:'blog-ignored'};
  const path=blogPath(workspaceId);
  for(let tries=0;tries<3;tries++){
-  const record=await db.runTransaction(tx=>tx.get(path),{readOnly:true});
+  const {record,included}=await db.runTransaction(tx=>readBlogBilling(tx,workspaceId),{readOnly:true});
   if(!matches(metadata,workspaceId,record?.attempt))return {outcome:'blog-ignored'};
-  const sub=await stripe.subscriptions.retrieve(subscriptionId,{expand:['latest_invoice']});
-  const item=assertSubscription(sub,workspaceId,record);
+  let sub=await stripe.subscriptions.retrieve(subscriptionId,{expand:['latest_invoice']});
+  let item=assertSubscription(sub,workspaceId,record);
+  if(included&&['active','past_due','unpaid'].includes(sub.status)&&await scheduleBlogCancellation(stripe,sub,record)){
+   sub=await stripe.subscriptions.retrieve(subscriptionId,{expand:['latest_invoice']});
+   item=assertSubscription(sub,workspaceId,record);
+  }
   const invoice=sub.latest_invoice;
   const paid=sub.status==='active'&&invoice?.livemode===false&&invoice.status==='paid'&&invoice.currency==='usd'&&invoice.amount_paid>=blogPriceCents&&objectId(invoice.customer)===objectId(sub.customer)&&objectId(invoice.parent?.subscription_details?.subscription||invoice.subscription)===sub.id;
   const end=item.current_period_end||sub.current_period_end;
@@ -112,6 +140,12 @@ async function syncBlogSubscription(db,stripe,subscriptionId,metadata){
   if(applied)return {outcome:'blog-synced'};
  }
  throw new HttpError(503,'blog-sync-retry');
+}
+
+export async function stopIncludedBlogRenewal(db,workspaceId,stripe){
+ const record=await db.runTransaction(tx=>tx.get(blogPath(workspaceId)),{readOnly:true});
+ if(!record?.subscriptionId||record.cancelScheduled===true)return;
+ await syncBlogSubscription(db,stripe,record.subscriptionId,{tpx_app:app,tpx_workspace:workspaceId,tpx_attempt:record.attempt?.id});
 }
 
 export async function processBlogEvent(db,event,stripe){
@@ -144,8 +178,6 @@ export async function cancelBlogRenewal(db,uid,{config,stripe}){
  if(!record?.subscriptionId)throw new HttpError(409,'blog-subscription-unavailable');
  const subscription=await stripe.subscriptions.retrieve(record.subscriptionId);
  assertSubscription(subscription,workspaceId,record);
- if(!terminal.has(subscription.status)&&!subscription.cancel_at_period_end){
-  await stripe.subscriptions.update(subscription.id,{cancel_at_period_end:true},{idempotencyKey:'tpx-blog-cancel-'+record.attempt.id});
- }
+ await scheduleBlogCancellation(stripe,subscription,record);
  return syncBlogSubscription(db,stripe,subscription.id,subscription.metadata);
 }

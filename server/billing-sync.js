@@ -6,6 +6,7 @@ import {HttpError} from './http.js';
 import {requireWorkspace} from './accounts.js';
 import {sessionFor,validatePrice} from './billing.js';
 import {catalog} from './accounts.js';
+import {stopIncludedBlogRenewal} from './blog-billing.js';
 
 export const webhookEvents=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed','charge.dispute.created','charge.dispute.updated','radar.early_fraud_warning.created'];
 const objectId=value=>typeof value==='string'?value:value?.id;
@@ -38,13 +39,16 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
   requireSync(config,stripe);const token=randomUUID(),now=Date.now();
   const ctx=await db.runTransaction(async tx=>{
     const ctx=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
-    if(receipt)return {...ctx,skip:'duplicate'};
+    if(receipt)return {...ctx,skip:'duplicate',blogRenewalWorkspaceId:receipt.blogRenewalWorkspaceId};
     if(!ctx.record||protectedGrant(ctx.grant,ctx.record))return {...ctx,skip:'protected'};
     if(ctx.record.syncLease?.expiresAt>now)throw new HttpError(409,'billing-sync-busy');
     const record={...ctx.record,...(riskBlocked?{riskBlocked:true}:{})};
     tx.set(ctx.path+'/billing/test',{...record,syncLease:{token,expiresAt:now+90000}});return {...ctx,record};
   });
-  if(ctx.skip)return {outcome:ctx.skip};
+  if(ctx.skip){
+    if(ctx.blogRenewalWorkspaceId)await stopIncludedBlogRenewal(db,ctx.blogRenewalWorkspaceId,stripe);
+    return {outcome:ctx.skip};
+  }
   try{
     const account=await stripe.accounts.retrieve();if(account.id!==config.accountId)throw new HttpError(503,'billing-account-mismatch');
     const {record}=ctx;
@@ -74,7 +78,7 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const latest=await lookup(tx,uid),receipt=event?await tx.get(receiptPath(event.id)):null;
       if(latest.record?.syncLease?.token!==token||latest.record.syncLease.expiresAt<=Date.now())throw new HttpError(409,'billing-sync-conflict');
       if(latest.record.attempt.id!==record.attempt.id||latest.record.customerId!==record.customerId||latest.record.sessionId&&latest.record.sessionId!==session.id)throw new HttpError(409,'subscription-binding-mismatch');
-      if(receipt){tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null});return {outcome:'duplicate'};}
+      if(receipt){tx.set(latest.path+'/billing/test',{...latest.record,syncLease:null});return {outcome:'duplicate',blogRenewalWorkspaceId:receipt.blogRenewalWorkspaceId};}
       const gracePath=graceEvidence?latest.path+'/renewalGrace/'+graceEvidence.invoiceId:null;
       const savedGrace=gracePath?await tx.get(gracePath):null;
       const paymentGrace=graceEvidence?{...graceEvidence,startsAt:Math.min(savedGrace?.startsAt??Infinity,graceEvidence.startsAt),endsAt:Math.min(savedGrace?.endsAt??Infinity,graceEvidence.endsAt)}:null;
@@ -106,8 +110,10 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
       const upgrade=config.nativeEnabled&&owned&&!protectedNow&&!hold&&!trialChanged&&access.active&&catalog[plan].monthlyCents>catalog[latest.grant.plan].monthlyCents?{id:randomUUID(),from:latest.grant.plan,to:plan,at}:latest.record.upgradeReceipt||null;
       if(gracePath)tx.set(gracePath,paymentGrace);
       tx.set(latest.path+'/billing/test',{...latest.record,trialDenied:!!trialDenied,paymentGrace,upgradeReceipt:upgrade,syncLease:null,sessionId:session.id,status:'complete',trialUsed:true,subscriptionId:subscription.id,subscriptionStatus:access.subscriptionStatus,currentPlan:!protectedNow&&!hold&&!trialChanged&&access.active?plan:latest.record.currentPlan||record.attempt.plan,paymentPending:hold||!!subscription.pending_update,currentPriceId:!protectedNow&&!hold&&!trialChanged&&access.active?item.price.id:latest.record.currentPriceId||record.attempt.priceId,currentPeriodEnd:Number.isSafeInteger(periodEnd)?new Date(periodEnd*1000).toISOString():null,cancelAtPeriodEnd:subscription.cancel_at_period_end===true,cancelAt:Number.isSafeInteger(subscription.cancel_at)?new Date(subscription.cancel_at*1000).toISOString():null,scheduleId:objectId(subscription.schedule)||null,lastSyncedAt:at,activatedAt:latest.record.activatedAt||(!protectedNow&&access.active?at:null)});
-      if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at});
-      if(!expectedUpgrade||!owned||protectedNow||subscription.id!==expectedUpgrade.subscriptionId)return {outcome};
+      const blogRenewalWorkspaceId=outcome==='active'&&plan==='first_arcade'?ctx.workspaceId:null;
+      // Keep enough context to retry the separate Blog renewal update after a committed grant.
+      if(event)tx.set(receiptPath(event.id),{type:event.type,subscriptionId:subscription.id,outcome,at,...(blogRenewalWorkspaceId?{blogRenewalWorkspaceId}:{})});
+      if(!expectedUpgrade||!owned||protectedNow||subscription.id!==expectedUpgrade.subscriptionId)return {outcome,blogRenewalWorkspaceId};
       const targetPrice=expectedUpgrade.targetPrice;
       const paymentPending=subscription.pending_update?.subscription_items?.some(p=>p.id===expectedUpgrade.itemId&&objectId(p.price)===targetPrice);
       const invoice=subscription.latest_invoice;
@@ -117,10 +123,12 @@ async function synchronize(db,uid,{config,stripe,event,expectedSubscriptionId,ex
         &&(expectedUpgrade.trialEnd*1000<=now||subscription.status==='trialing');
       const confirmed=priceMatches&&trialMatches&&outcome==='active'&&!subscription.pending_update;
       const status=confirmed?'confirmed':paymentPending?'pending-payment':priceMatches&&trialMatches&&subscription.status==='active'&&!blocked?'processing':'failed';
-      return {outcome,upgrade:{status,paymentUrl:payable?invoice.hosted_invoice_url:null}};
+      return {outcome,blogRenewalWorkspaceId,upgrade:{status,paymentUrl:payable?invoice.hosted_invoice_url:null}};
     });
+    const {blogRenewalWorkspaceId,...response}=result;
+    if(blogRenewalWorkspaceId)await stopIncludedBlogRenewal(db,blogRenewalWorkspaceId,stripe);
     if(result.outcome==='trial-ineligible'&&subscription.status==='trialing')await stripe.subscriptions.cancel(subscription.id,{invoice_now:false,prorate:false},{idempotencyKey:'tpx-test-duplicate-trial-'+record.attempt.id});
-    return result;
+    return response;
   }catch(error){
     if(error.statusCode===403)throw new HttpError(503,'stripe-read-permission-required');
     throw error;
@@ -134,7 +142,11 @@ export async function processStripeEvent(db,event,{config,stripe}={}){
   requireSync(config,stripe);
   if(event.livemode!==false||event.account&&event.account!==config.accountId||!/^evt_[A-Za-z0-9]+$/.test(event.id||''))throw new HttpError(400,'invalid-test-stripe-event');
   if(!webhookEvents.includes(event.type))return {outcome:'ignored'};
-  const duplicate=await db.runTransaction(tx=>tx.get(receiptPath(event.id)));if(duplicate)return {outcome:'duplicate'};
+  const duplicate=await db.runTransaction(tx=>tx.get(receiptPath(event.id)));
+  if(duplicate){
+    if(duplicate.blogRenewalWorkspaceId)await stopIncludedBlogRenewal(db,duplicate.blogRenewalWorkspaceId,stripe);
+    return {outcome:'duplicate'};
+  }
   const object=event.data?.object;
   if(event.type.startsWith('charge.dispute.')||event.type==='radar.early_fraud_warning.created'){
     const charge=await stripe.charges.retrieve(objectId(object?.charge));
