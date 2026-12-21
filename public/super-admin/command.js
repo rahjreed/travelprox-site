@@ -43,7 +43,40 @@ export async function renderCommand(main,section,{api,run,status,openMembers}){
   if(!state){el('p','Preview collection is disabled until you connect and explicitly enable it.',box);return;}
   el('p','Workspace: '+state.workspaceId,box);el('p','Preview collection: '+(state.previewEnabled?'Enabled':'Disabled'),box);
   const a=el('a','Open preserved NTTS Preview',box);a.href='/ntts-preview/';
-  button(box,state.previewEnabled?'Disable NTTS Preview':'Enable NTTS Preview collection',()=>run(async()=>{const reason=prompt('Audit reason. Enabling publishes the saved NTTS quiz for Preview only; other drafts are unchanged.');if(!reason)return;await call('ntts-preview',{revision:state.revision,enabled:!state.previewEnabled,reason});await refresh();}));
+  const enabled=!state.previewEnabled;
+  const toggle=button(box,enabled?'Enable NTTS Preview collection':'Disable NTTS Preview collection',()=>{
+   toggle.hidden=true;changeForm.hidden=false;reason.focus();
+  });
+  const changeForm=el('form',undefined,box);
+  changeForm.hidden=true;
+  el('h3',enabled?'Enable Preview collection':'Disable Preview collection',changeForm);
+  el('p',enabled?'Publish the saved NTTS quiz for Preview lead testing.':'Stop new Preview submissions and keep existing leads.',changeForm);
+  const reason=field(changeForm,'Audit reason',{type:'textarea'});
+  reason.rows=3;reason.minLength=5;reason.maxLength=300;
+  const confirmButton=el('button',enabled?'Confirm enable':'Confirm disable',changeForm);confirmButton.type='submit';
+  const cancel=button(changeForm,'Cancel',()=>{
+   changeForm.hidden=true;toggle.hidden=false;reason.value='';feedback.textContent='';toggle.focus();
+  });
+  const feedback=el('p','',changeForm);feedback.role='status';
+  changeForm.onsubmit=event=>{
+   event.preventDefault();
+   if(reason.value.trim().length<5){feedback.textContent='Enter an audit reason of at least 5 characters.';reason.focus();return;}
+   void run(async()=>{
+    feedback.textContent='Saving Preview collection setting…';
+    try{
+     await call('ntts-preview',{revision:state.revision,enabled,reason:reason.value.trim()});
+    }catch(error){
+     feedback.textContent={
+      'ntts-conflict':'This setting changed in another tab. Reopen NTTS integration and check its status.',
+      'ntts-quiz-requires-review':'The saved NTTS quiz needs review before it can accept Preview leads.',
+      'recent-sign-in-required':'Sign out and sign back in, then try again.'
+     }[error.message]||error.message;
+     return;
+    }
+    await refresh();
+    status(enabled?'NTTS Preview collection is enabled.':'NTTS Preview collection is disabled.');
+   });
+  };
   return;
  }
  if(section==='invitations'){
