@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {integrationFixture} from './integration-fixture.js';
 import {changeBlog,readBlog,readBlogImage} from '../server/subscriber-blog.js';
+import {blogPublicationMedia} from '../server/publication-media.js';
 import {readSubscriberJournal,recordSubscriberJournalEvent} from '../server/subscriber-journal.js';
 
 test('article photos, scheduled public snapshots, and journal analytics stay separate from drafts',async()=>{
@@ -28,4 +29,28 @@ test('article photos, scheduled public snapshots, and journal analytics stay sep
  state=await changeBlog(db,uid,{operation:'unpublish',revision:state.revision,data:{id}});
  await assert.rejects(readSubscriberJournal(db,journal,id,publishAt),/journal-unavailable/);
  assert.equal(state.articles[0].title,'Unpublished revision');
+});
+
+test('Preview publishes an isolated photo only after the owner publishes the draft',async()=>{
+ const {db,uid,other}=await integrationFixture();
+ const calls=[];
+ const upload=blogPublicationMedia({env:{
+  VERCEL_ENV:'preview',BUNNY_BLOG_STORAGE_ZONE:'tpx-blog-preview-media',
+  BUNNY_BLOG_CDN_HOSTNAME:'tpx-blog-preview-media.b-cdn.net',BUNNY_BLOG_STORAGE_PASSWORD:'preview-only'
+ },request:async(url)=>{calls.push(url);return {ok:true};}});
+ const image='data:image/jpeg;base64,/9j/2Q==';
+ const draft={title:'A private preview draft',category:'Travel',body:'Preview article.',seo:'Trip notes',cta:'',url:'',image,imageAlt:'Preview photo'};
+ let state=await changeBlog(db,uid,{operation:'article',revision:0,data:draft},{upload});
+ const id=state.articles[0].id;
+ assert.equal(calls.length,0);
+ assert.equal(state.publicUrl,null);
+ const attempt=await readBlog(db,other.uid);
+ await assert.rejects(readBlogImage(db,other.uid,id),/article-not-found/);
+ await assert.rejects(changeBlog(db,other.uid,{operation:'publish',revision:attempt.revision,data:{id}},{upload}),/article-not-found/);
+ state=await changeBlog(db,uid,{operation:'publish',revision:state.revision,data:{id}},{upload});
+ const journal=state.publicUrl.split('=')[1];
+ const published=await readSubscriberJournal(db,journal,id);
+ assert.equal(calls.length,1);
+ assert.equal((await readBlogImage(db,uid,id)).image,image);
+ assert.match(published.articles[0].image,/^https:\/\/tpx-blog-preview-media\.b-cdn\.net\//);
 });

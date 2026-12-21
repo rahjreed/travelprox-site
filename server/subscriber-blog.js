@@ -1,7 +1,7 @@
 import {memberContext} from './member.js';
 import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
-import {publicationMedia} from './publication-media.js';
+import {blogPublicationMedia} from './publication-media.js';
 import {randomUUID} from 'node:crypto';
 import {blogImageData,prepareArticleForSave} from '../public/member/blog-article-fields.js';
 const aboutHeadings=['About Me','About Us'];
@@ -64,7 +64,7 @@ export async function readBlogImage(db,uid,id){
   return {image:article.hasImage?(await tx.get(imagePath(c.path,id)))?.data||'':article.image||''};
  });
 }
-export async function changeBlog(db,uid,{operation,revision,data},{upload=publicationMedia()}={}){
+export async function changeBlog(db,uid,{operation,revision,data},{upload=blogPublicationMedia()}={}){
  if(!Number.isSafeInteger(revision)||revision<0||!data||typeof data!=='object'||Array.isArray(data))fail();
  return db.runTransaction(async tx=>{
   const c=await memberContext(tx,uid),path=c.path+'/state/subscriberBlog';

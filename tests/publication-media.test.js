@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {publicationMedia,publishWebsiteMedia} from '../server/publication-media.js';
+import {blogPublicationMedia,publicationMedia,publishWebsiteMedia} from '../server/publication-media.js';
 
 const photo='data:image/jpeg;base64,/9j/2Q==';
 
@@ -37,4 +37,37 @@ test('disabled Bunny keeps legacy images and a failed upload stops publication',
  assert.equal(await disabled('tenant-a','blog',photo),photo);
  const failing=publicationMedia({password:'zone-credential',request:async()=>({ok:false})});
  await assert.rejects(failing('tenant-a','blog',photo),{status:503,message:'image-hosting-unavailable'});
+});
+
+test('Preview Blog publication uses its own storage credential for article and profile images',async()=>{
+ const calls=[];
+ const upload=blogPublicationMedia({env:{
+  VERCEL_ENV:'preview',BUNNY_STORAGE_PASSWORD:'shared-password',
+  BUNNY_BLOG_STORAGE_ZONE:'tpx-blog-preview-media',BUNNY_BLOG_STORAGE_PASSWORD:'blog-only',
+  BUNNY_BLOG_CDN_HOSTNAME:'tpx-blog-preview-media.b-cdn.net'
+ },request:async(...args)=>{calls.push(args);return {ok:true};}});
+ assert.match(await upload('tenant-a','blog',photo),/^https:\/\/tpx-blog-preview-media\.b-cdn\.net\/tpx-preview\//);
+ await upload('tenant-a','blog-profile',photo);
+ assert.equal(calls.length,2);
+ for(const [url,init] of calls){
+  assert.match(url,/^https:\/\/ny\.storage\.bunnycdn\.com\/tpx-blog-preview-media\//);
+  assert.equal(init.headers.AccessKey,'blog-only');
+ }
+});
+
+test('Preview Blog fails closed without a dedicated Bunny zone and preserves existing references',async()=>{
+ const base={VERCEL_ENV:'preview',BUNNY_STORAGE_PASSWORD:'shared-password'};
+ for(const overrides of [{},{
+  BUNNY_BLOG_STORAGE_ZONE:'travelprox-media',BUNNY_BLOG_STORAGE_PASSWORD:'shared-password',
+  BUNNY_BLOG_CDN_HOSTNAME:'existing.b-cdn.net'
+ },{
+  BUNNY_BLOG_STORAGE_ZONE:'tpx-blog-preview-media',BUNNY_BLOG_STORAGE_PASSWORD:'blog-only',
+  BUNNY_BLOG_CDN_HOSTNAME:'existing.b-cdn.net/invalid'
+ }]){
+  const upload=blogPublicationMedia({env:{...base,...overrides},request:async()=>assert.fail('unexpected upload')});
+  await assert.rejects(upload('tenant-a','blog',photo),{status:503,message:'blog-image-hosting-unavailable'});
+  const previous='https://images.travelprox.com/existing.jpg';
+  assert.equal(await upload('tenant-a','blog-profile',previous),previous);
+  assert.equal(await upload('tenant-a','blog',''),'');
+ }
 });
