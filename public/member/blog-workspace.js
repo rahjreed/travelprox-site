@@ -27,7 +27,7 @@ export async function mountBlogWorkspace(main,url){
           <legend>Search and travel offer</legend>
           <label>SEO description <textarea name="seo" rows="3" maxlength="160"></textarea></label>
           <label>Travel offer button text <input name="cta" maxlength="100"></label>
-          <label>Travel offer URL <input name="url" type="url" maxlength="2048"></label>
+          <label>Travel offer URL <input name="url" type="text" inputmode="url" maxlength="2048"></label>
         </fieldset>
       </div>
       <div class="blog-article-actions">

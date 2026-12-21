@@ -3,8 +3,8 @@ import {readSnapshot} from './firestore.js';
 import {HttpError} from './http.js';
 import {publicationMedia} from './publication-media.js';
 import {randomUUID} from 'node:crypto';
+import {blogImageData,prepareArticleForSave} from '../public/member/blog-article-fields.js';
 const aboutHeadings=['About Me','About Us'];
-const imageData=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 export const journalProfilePhotoPath=path=>path+'/state/subscriberBlogProfilePhoto';
 export function journalDetails(design){
  return {name:design?.name||'My Travel Journal',aboutHeading:design?.aboutHeading==='About Us'?'About Us':'About Me',
@@ -84,7 +84,7 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
    if(data.aboutBio!==undefined&&!str(data.aboutBio,1600))fail();
    if(data.signature!==undefined&&!str(data.signature,400))fail();
    if(data.profilePhotoAlt!==undefined&&!str(data.profilePhotoAlt,160))fail();
-   if(data.profilePhoto!==undefined&&(!str(data.profilePhoto,85000)||(data.profilePhoto&&!imageData.test(data.profilePhoto))))fail();
+   if(data.profilePhoto!==undefined&&(!str(data.profilePhoto,85000)||(data.profilePhoto&&!blogImageData.test(data.profilePhoto))))fail();
    if(data.profilePhoto!==undefined){
     profilePhoto=manifest.id&&data.profilePhoto?await upload(c.workspaceId,'blog-profile',data.profilePhoto):data.profilePhoto;
     if(profilePhoto)tx.set(profilePath,{data:profilePhoto});
@@ -96,10 +96,9 @@ export async function changeBlog(db,uid,{operation,revision,data},{upload=public
    if(data.aboutHeading!==undefined)next.design.aboutHeading=data.aboutHeading;
    if(data.aboutBio!==undefined)next.design.aboutBio=data.aboutBio.trim();
   }else if(operation==='article'){
-   if(!str(data.title,140)||!data.title.trim()||!str(data.category,80)||!str(data.body,20000)||!str(data.seo,160)||!str(data.cta,100)||!str(data.url,2048)||!str(data.image,180000))fail();
-   if(data.image&&!imageData.test(data.image))fail();
-   if(data.imageAlt!==undefined&&!str(data.imageAlt,160))fail();
-   if(data.url){try{const u=new URL(data.url);if(u.protocol!=='https:'||u.username||u.password)fail();}catch{fail();}}
+   const {article:valid,issue}=prepareArticleForSave(data);
+   if(issue)throw new HttpError(400,issue.code);
+   data=valid;
    const old=data.id?next.articles.find(a=>a.id===data.id):null;
    if(data.id&&!old)throw new HttpError(404,'article-not-found');
    if(!old&&next.articles.length>=20)throw new HttpError(400,'preview-article-limit');

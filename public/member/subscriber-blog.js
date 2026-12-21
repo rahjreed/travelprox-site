@@ -1,5 +1,6 @@
 import {appendArticleBody} from './blog-article-body.js';
 import {prepareBlogImage} from './blog-image.js';
+import {prepareArticleForSave} from './blog-article-fields.js';
 
 export async function connectBlogStudio({root,tools,view,panels,request,url:workspaceUrl=new URL(location.href)}){
  const endpoint='/api/member?action=subscriber-blog';
@@ -88,6 +89,27 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
  const [title,category,body,file,alt,seo,cta,url]=['title','category','body','image','imageAlt','seo','cta','url'].map(field);
  const fields=[title,category,body,file,alt,seo,cta,url];
  const editorStatus=editor.querySelector('.blog-article-status');
+ editorStatus.id='blog-article-feedback';
+ let invalidArticleField=null;
+ function clearArticleIssue(){
+  if(!invalidArticleField)return;
+  invalidArticleField.removeAttribute('aria-invalid');
+  invalidArticleField.removeAttribute('aria-describedby');
+  invalidArticleField.setCustomValidity('');
+  invalidArticleField=null;
+  editorStatus.textContent='';
+ }
+ function showArticleIssue(issue){
+  clearArticleIssue();
+  invalidArticleField=field(issue.field);
+  invalidArticleField.setAttribute('aria-invalid','true');
+  invalidArticleField.setAttribute('aria-describedby',editorStatus.id);
+  invalidArticleField.setCustomValidity(issue.message);
+  editorStatus.textContent=issue.message;
+  invalidArticleField.focus();
+  invalidArticleField.reportValidity();
+ }
+ for(const input of fields)input.addEventListener('input',()=>{if(invalidArticleField===input)clearArticleIssue();});
  let id='',image='',reading=false,busy=false;
  const save=editor.querySelector('[data-save-article]'),privatePreview=editor.querySelector('[data-preview-article]');
  const saveDesign=design.querySelector('button');
@@ -209,7 +231,7 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
 
  function clear(){
   if(!canReset())return false;
-  id='';image='';editorStatus.textContent='';for(const f of fields)f.value='';
+  id='';image='';clearArticleIssue();editorStatus.textContent='';for(const f of fields)f.value='';
   imageStatus.textContent='';reflect();savedArticle=JSON.stringify(article());return true;
  }
  async function edit(a){
@@ -221,6 +243,7 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
    catch(error){status.textContent='Could not load the featured image. '+error.message;return;}
    finally{reading=false;}
   }
+  clearArticleIssue();editorStatus.textContent='';
   id=a.id;image=photo;title.value=a.title;category.value=a.category;body.value=a.body;file.value='';alt.value=a.imageAlt||'';seo.value=a.seo;cta.value=a.cta;url.value=a.url;
   imageStatus.textContent='';reflect();savedArticle=JSON.stringify(article());open('New Article');
  }
@@ -294,7 +317,12 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
    feedback.textContent='Saved to your private blog workspace.';
    return true;
   }catch(e){
-   feedback.textContent=e.message==='image-hosting-unavailable'?'Image hosting is temporarily unavailable. Please try again shortly.':e.message;
+   feedback.textContent={
+    'image-hosting-unavailable':'Image hosting is temporarily unavailable. Please try again shortly.',
+    'invalid-blog-data':'Some article details could not be saved. Check the fields and try again.',
+    'preview-article-limit':'This blog has reached its 20-article limit. Remove an unused draft to make room.',
+    'save-conflict':'This blog changed in another tab. Copy any unsaved work before refreshing.'
+   }[e.message]||e.message;
    return false;
   }finally{busy=false;}
  }
@@ -310,7 +338,19 @@ export async function connectBlogStudio({root,tools,view,panels,request,url:work
   }catch(error){imageStatus.textContent=error.message;}
   finally{file.value='';reading=false;}
  };
- async function saveArticle(){if(reading||busy)return false;const previous=new Set(state.articles.map(a=>a.id));const snapshot=article();const ok=await change('article',snapshot);if(ok){if(!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';savedArticle=JSON.stringify({...snapshot,id});}return ok;}
+ async function saveArticle(){
+  if(reading||busy)return false;
+  clearArticleIssue();
+  const snapshot=article();
+  const {article:valid,issue}=prepareArticleForSave(snapshot);
+  if(issue){showArticleIssue(issue);return false;}
+  const previous=new Set(state.articles.map(a=>a.id));
+  if(!await change('article',valid))return false;
+  if(!id)id=state.articles.find(a=>!previous.has(a.id))?.id||'';
+  if(url.value===snapshot.url)url.value=valid.url;
+  savedArticle=JSON.stringify({...snapshot,url:valid.url,id});
+  return true;
+ }
  save.onclick=saveArticle;
  privatePreview.onclick=async()=>{if(await saveArticle()&&await change('preview-publish',{id}))location.assign(previewUrl);};
  const publish=button('Publish now',async()=>{
