@@ -9,7 +9,33 @@ export async function mountBlogWorkspace(main,url){
   const tools=root.querySelector('#blog-tools'),view=root.querySelector('#blog-view');
   const {connectBlogStudio}=await import('./subscriber-blog.js');
   const screens=[
-    ['New Article','Write your next story','M4 3h12l4 4v14H4z M8 12h8 M8 16h8','<label>Article title <input maxlength="140"></label><label>Category <input></label><label>Article <textarea rows="12" maxlength="20000"></textarea></label><label>Featured image <input type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label><label data-image-alt>Featured image description <input maxlength="160"></label><label>SEO description <textarea maxlength="160"></textarea></label><label>Travel offer button text <input></label><label>Travel offer URL <input type="url"></label><button type="button" disabled>Save draft</button> <button type="button" disabled>Publish to private preview</button>'],
+    ['New Article','Write your next story','M4 3h12l4 4v14H4z M8 12h8 M8 16h8',`<div class="blog-article-editor">
+      <div class="blog-article-meta">
+        <label>Article title <input name="title" maxlength="140"></label>
+        <label>Category <input name="category" maxlength="80"></label>
+      </div>
+      <div class="blog-article-writing">
+        <label>Article <textarea name="body" rows="16" maxlength="20000"></textarea></label>
+      </div>
+      <div class="blog-article-extras">
+        <fieldset>
+          <legend>Featured image</legend>
+          <label>Upload image <input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>
+          <label>Image description <input name="imageAlt" maxlength="160"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Search and travel offer</legend>
+          <label>SEO description <textarea name="seo" rows="3" maxlength="160"></textarea></label>
+          <label>Travel offer button text <input name="cta" maxlength="100"></label>
+          <label>Travel offer URL <input name="url" type="url" maxlength="2048"></label>
+        </fieldset>
+      </div>
+      <div class="blog-article-actions">
+        <button type="button" data-save-article disabled>Save draft</button>
+        <button type="button" class="blog-editor-secondary" data-preview-article disabled>Publish to private preview</button>
+      </div>
+      <p class="blog-article-status" role="status"></p>
+    </div>`],
     ['My Articles','Drafts and published posts','M4 4h13v17H4z M8 2h12v16 M7 9h7 M7 13h7','<p>No articles yet. Your drafts and published stories will appear here once storage is connected.</p>'],
     ['Blog Settings','Edit your About section and article signature',studioPalette,'<fieldset><legend>Blog details</legend><label>Blog name <input name="name" maxlength="100" value="My Travel Journal"></label><label>About section title <select name="aboutHeading"><option>About Me</option><option>About Us</option></select></label><label>Biography <textarea name="aboutBio" rows="6" maxlength="1600" aria-describedby="blog-about-hint"></textarea></label><p id="blog-about-hint">Introduce yourself or your team. Leave the biography and photo blank to hide the About section.</p><label>About photo <input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label><label>About photo description <input name="profilePhotoAlt" maxlength="160"></label><label>Article signature <textarea name="signature" rows="3" maxlength="400" aria-describedby="blog-signature-hint"></textarea></label><p id="blog-signature-hint">Your photo and sign-off appear at the end of each article. Saving updates your published journal.</p></fieldset><button type="button" disabled>Save settings</button>'],
     ['Publishing Calendar','Schedule articles to go live','M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18',''],
@@ -23,7 +49,20 @@ export async function mountBlogWorkspace(main,url){
     button.innerHTML='<span class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon+'"/></svg></span><h3>'+name+'</h3><p>'+desc+'</p><span class="tag">Explore →</span>';
     const panel=document.createElement('div');panel.innerHTML='<h2 tabindex="-1">'+name+'</h2>'+html;panels.set(name,panel);
     button.setAttribute('aria-pressed','false');
-    button.onclick=()=>{view.replaceChildren(panel);view.hidden=false;for(const b of tools.children)b.setAttribute('aria-pressed',String(b===button));panel.querySelector('h2').focus();view.scrollIntoView({block:'nearest'});};
+    button.onclick=()=>{
+      view.replaceChildren(panel);view.hidden=false;
+      for(const b of tools.children)b.setAttribute('aria-pressed',String(b===button));
+      const heading=panel.querySelector('h2');
+      if(name==='New Article'){
+        view.classList.add('blog-editor-view');
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'start'});
+      }else{
+        view.classList.remove('blog-editor-view');
+        heading.focus();
+        view.scrollIntoView({block:'nearest'});
+      }
+    };
     tools.append(button);
   }
   return connectBlogStudio({root,tools,view,panels,request,url});
