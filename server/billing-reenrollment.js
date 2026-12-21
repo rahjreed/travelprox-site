@@ -55,7 +55,7 @@ export async function createReenrollment(db,uid,input,{config,stripe,now=Date.no
     const old=latest.record,attempt={id:randomUUID(),purpose:'reenroll',plan:input.plan,priceId:config.prices[input.plan],startedAt:now,ui:input.ui||'hosted'};
     const history=latest.path+'/history/'+old.attempt.id;
     tx.set(history,old);
-    const record={...old,attempt,previousSubscriptionId:previousId,subscriptionId:null,subscriptionStatus:null,sessionId:null,status:'preparing',trialUsed:true,syncLease:null,paymentGrace:null,upgradeReceipt:null,nativeOperation:null,scheduleId:null};
+    const record={...old,attempt,previousSubscriptionId:previousId,subscriptionId:null,subscriptionStatus:null,sessionId:null,status:'preparing',trialUsed:true,trialDenied:false,syncLease:null,paymentGrace:null,upgradeReceipt:null,nativeOperation:null,scheduleId:null};
     tx.set(latest.path,record);return {...latest,record};
   });
   const {attempt}=ctx.record;

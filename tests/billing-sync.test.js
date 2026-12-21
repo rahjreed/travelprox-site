@@ -147,7 +147,9 @@ test('a verified reused payment fingerprint denies and cancels a second trial bu
  f.subscription.status='canceled';await reconcileMembership(f.db,'second-trial',f);
  assert.equal((await accountSummary(f.db,'second-trial')).entitlements.active,false);
  assert.equal(canReenroll(f.db.docs.get(secondPath+'/entitlements/current'),f.db.docs.get(secondPath+'/billing/test')),true);
- assert.equal((await billingSummary(f.db,'second-trial',f)).purpose,'reenroll');
+ const recovery=await billingSummary(f.db,'second-trial',f);
+ assert.equal(recovery.purpose,'reenroll');
+ assert.equal(recovery.trialDenied,true);
  assert.deepEqual([...f.db.docs].filter(([p])=>p.startsWith('trialHistory/')),historical);
  f.subscription.status='active';assert.equal((await reconcileMembership(f.db,'second-trial',f)).outcome,'active');assert.equal((await accountSummary(f.db,'second-trial')).entitlements.active,true);
 });
