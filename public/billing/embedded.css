@@ -3,3 +3,23 @@
 .native-billing-dialog .payment-method-success{color:#86efac;font-weight:700}
 
 .phase3c-enrollment .enrollment-manage-link{display:block;padding:14px;text-align:center;text-decoration:none;border-radius:12px;font-weight:700;line-height:1.5}
+.billing-consent {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  line-height: 1.5;
+}
+
+.billing-consent input {
+  width: auto;
+  flex: none;
+  accent-color: #ffe1a0;
+}
+
+.billing-policy-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+  margin: .75rem 0;
+  font-size: .875rem;
+}

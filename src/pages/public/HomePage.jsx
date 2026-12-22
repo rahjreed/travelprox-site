@@ -253,7 +253,7 @@ const HomeView = () => {
             <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tight mb-5">Turn your travel knowledge into <span className="text-amber-400">content that lasts.</span></h2>
             <p className="text-slate-300 leading-relaxed mb-6">Blog Studio gives travel marketers a dedicated place to write and manage their own travel journal. Build a library of useful stories and guides that can complement your social content and invite readers to explore your offers.</p>
             <ul className="space-y-3 mb-6">{['Dedicated article editor with drafts and featured images','Personalized blog name with a standard professional magazine design','SEO description and travel offer buttons','Private website preview with individual article pages'].map(item=><li key={item} className="flex gap-3 items-start text-slate-200"><CheckCircle2 aria-hidden="true" className="w-5 h-5 shrink-0 text-amber-400 mt-0.5"/>{item}</li>)}</ul>
-            <p className="text-slate-300 text-sm">First 30 days free with an active TPX membership. Continue only if you opt in. Public publishing, automatic scheduling and readership analytics are still in development.</p><a href="#pricing" className="inline-flex mt-4 font-bold text-amber-300 underline underline-offset-4">Explore memberships and add-ons →</a>
+            <p className="text-slate-300 text-sm">Your 30-day Blog Studio trial starts when you create a Travel Pro X account. It runs separately from the seven-day membership trial. After 30 days, editing locks unless you choose the $19.97 monthly add-on. Blog Studio is included with an active First Class + Arcade membership.</p><a href="#pricing" className="inline-flex mt-4 font-bold text-amber-300 underline underline-offset-4">Explore memberships and add-ons →</a>
           </ScrollReveal>
           <div className="rounded-3xl border border-slate-700 bg-slate-900 p-5 sm:p-8 shadow-xl">
             <div className="flex items-center justify-between gap-2 border-b border-slate-700 pb-4 mb-5"><span className="text-lg font-black">Blog Studio</span><span className="rounded-full bg-amber-400 text-slate-950 text-xs font-black px-3 py-1">PRO</span></div>
@@ -276,6 +276,7 @@ const HomeView = () => {
       <MembershipPlans/>
       <footer className="bg-white border-t border-slate-200 pt-12 pb-28 px-5 text-center" style={{paddingBottom:'calc(7rem + env(safe-area-inset-bottom, 0px))'}}>
         <div className="flex flex-wrap justify-center gap-6 mb-5 text-xs uppercase font-black tracking-widest text-slate-700"><a href="/#pricing">Memberships</a><a href="/login/">Member Login</a><a href="/blog/">Corporate Blog</a><a href="mailto:hello@callistadigital.com?subject=Affiliate%20%26%20Partnership%20Request">Affiliate &amp; Partnership Requests</a></div>
+        <nav aria-label="Travel Pro X policies" className="flex flex-wrap justify-center gap-x-6 gap-y-2 mb-5 text-sm font-semibold text-slate-700"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refunds/">Refund &amp; Cancellation</a><a href="/support/">Support</a></nav>
         <p className="text-xs text-slate-500">© 2026 Travel Pro X · <a href="https://www.callistadigital.com/">A Callista Digital Company</a></p>
       </footer>
     </div>

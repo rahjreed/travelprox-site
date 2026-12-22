@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  background: #0b152b;
+  color: #f3f6fc;
+  font: 1rem/1.65 system-ui, sans-serif;
+}
+
+body {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 5vw, 3rem) 2rem;
+}
+
+a {
+  color: #ffe1a0;
+  text-underline-offset: .2em;
+}
+
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.policy-header {
+  margin-bottom: 2rem;
+  font-weight: 800;
+}
+
+main {
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  overflow-wrap: anywhere;
+  background: #13243f;
+  border: 1px solid #50617c;
+  border-radius: 1.25rem;
+}
+
+h1, h2 {
+  line-height: 1.2;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.8rem, 6vw, 2.75rem);
+}
+
+h2 {
+  margin-top: 1.75rem;
+  font-size: 1.2rem;
+}
+
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  margin-top: 1.25rem;
+}

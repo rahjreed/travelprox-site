@@ -38,12 +38,47 @@ export async function renderBilling(user,isCurrent=()=>true,onComplete=()=>locat
     for(const p of state.plans){const option=add('option',p.label+' · '+money(p.monthlyCents)+'/'+(p.interval||'month'),select);option.value=p.id;}
     const preferred=new URLSearchParams(location.search).get('plan');if(state.plans.some(p=>p.id===preferred))select.value=preferred;
     if(state.checkout&&['preparing','open'].includes(state.checkout.status)){select.value=state.checkout.plan;select.disabled=true;}
-    const card=add('article','',form);card.className='flight-booking-card';function summary(){card.replaceChildren();const p=state.plans.find(p=>p.id===select.value);add('h3',p.label,card);add('p',(state.purpose==='reenroll'?'Paid re-enrollment · ':'Seven days free · then ')+money(p.monthlyCents)+'/'+(p.interval||'month'),card).className='flight-fare';add('p',state.purpose==='reenroll'?'Restore your existing workspace at current pricing. Payment is due now; no additional free trial. Renews on the selected billing interval until canceled.':'Your billing confirmation will show your exact trial end and first payment date when your subscription starts. Renews on the selected billing interval until canceled.',card);const list=add('ul','',card);for(const text of ['Marketing Brief, Prompt Studio and Mr. Prompterson',...(p.quizLimit?[p.quizLimit+' quiz funnels, website tools, Smart Links and private leads']:[]),...(p.advancedBranding?['Advanced branding']:[])])add('li',text,list);}summary();select.onchange=summary;
+    const card=add('article','',form);
+    card.className='flight-booking-card';
+    const paid=state.purpose==='reenroll';
+    const terms=add('label','',form);
+    terms.className='billing-consent';
+    const consent=add('input','',terms);
+    consent.type='checkbox';
+    consent.required=true;
+    add('span','I agree to the Terms and authorize the charges and automatic renewals shown above until I cancel.',terms);
+    const policies=add('nav','',form);
+    policies.className='billing-policy-links';
+    policies.setAttribute('aria-label','Checkout policies');
+    for(const [href,text] of [['/terms/','Terms'],['/privacy/','Privacy'],['/refunds/','Refund & Cancellation'],['/support/','Support']]){
+      const link=add('a',text,policies);
+      link.href=href;
+      link.target='_blank';
+      link.rel='noopener';
+    }
+    function summary(){
+      consent.checked=false;
+      card.replaceChildren();
+      const p=state.plans.find(p=>p.id===select.value);
+      const price=money(p.monthlyCents);
+      const period=p.interval==='year'?'year':'month';
+      add('h3',p.label,card);
+      const fare=paid?price+' due today. Then '+price+' per '+period+'.':'7 days free. Then '+price+' per '+period+'.';
+      add('p',fare,card).className='flight-fare';
+      add('p',paid?'Your paid membership starts today.':'$0 due today. Your first charge is scheduled after seven full days. Your billing confirmation will show your exact trial end and first charge date.',card);
+      add('p','Your membership renews automatically at '+price+' per '+period+' until you cancel. '+(paid?'You can cancel in Account & Billing.':'Cancel in Account & Billing before your trial ends to avoid the first charge.'),card);
+      const list=add('ul','',card);
+      for(const text of ['Marketing Brief, Prompt Studio and Mr. Prompterson',...(p.quizLimit?[p.quizLimit+' quiz funnels, website tools, Smart Links and private leads']:[]),...(p.advancedBranding?['Advanced branding']:[])])add('li',text,list);
+    }
+    summary();
+    select.onchange=summary;
     const proceed=add('button',state.embeddedAvailable?'Continue to secure checkout':'Open secure checkout',form);proceed.type='submit';proceed.className='billing-primary';
     const mount=add('div');mount.className='stripe-mount';mount.hidden=true;mount.id='tpx-embedded-checkout';
     add('p','Payment information goes directly to our secure payment processor. TPX never receives card numbers or security codes. Membership activates only after server verification. Additional bank authentication may open a secure redirect.').className='billing-secure-note';
     const fallback=add('button','Use secure hosted checkout instead');fallback.type='button';fallback.className='billing-secondary';
     async function start(ui){
+      if(!form.reportValidity())return;
+      if(ui==='hosted'){clearCheckout();mount.hidden=true;}
       proceed.disabled=true;fallback.disabled=true;select.disabled=true;status.textContent='Preparing your secure booking…';
       try{
         const result=await call({plan:select.value,ui,...(state.purpose==='reenroll'?{purpose:'reenroll'}:{})});if(!isCurrent()||disposed)return;if(result.mode!=='test')throw Error('checkout-unavailable');
@@ -53,7 +88,7 @@ export async function renderBilling(user,isCurrent=()=>true,onComplete=()=>locat
         if(!isCurrent()||disposed){clearCheckout();return;}checkout.mount('#tpx-embedded-checkout');status.textContent='Your secure checkout is ready. Complete the secure payment form below.';fallback.disabled=false;
       }catch(error){if(!isCurrent()||disposed)return;status.textContent=({'trial-already-used':'A free trial has already been used or reserved for this customer. Use your existing account or contact support for paid enrollment.','checkout-already-completed':'Checkout is already complete. Check membership status for verified activation.','checkout-already-open':'Resume your existing checkout before selecting another class.','subscription-already-exists':'A subscription already exists; a duplicate was blocked.','embedded-checkout-not-configured':'Embedded checkout needs sandbox configuration. Use secure hosted checkout.','checkout-fallback-pending':'Your previous checkout session is still being verified. Retry the hosted fallback after a moment.'})[error.message]||'Checkout could not finish. Your membership has not been activated. Retry or use the hosted fallback.';proceed.disabled=false;fallback.disabled=false;}
     }
-    form.onsubmit=e=>{e.preventDefault();void start(state.embeddedAvailable?'embedded':'hosted');};fallback.onclick=()=>{clearCheckout();mount.hidden=true;void start('hosted');};
+    form.onsubmit=e=>{e.preventDefault();void start(state.embeddedAvailable?'embedded':'hosted');};fallback.onclick=()=>void start('hosted');
   }catch{if(isCurrent()&&!disposed){host.hidden=false;host.textContent='Sandbox checkout is temporarily unavailable. Your membership has not changed.';}}
 }
 
