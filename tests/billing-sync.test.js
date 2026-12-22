@@ -205,3 +205,39 @@ test('a paid Arcade upgrade stops Blog renewal and retries after a Stripe failur
   assert.equal((await processStripeEvent(f.db,event,f)).outcome,'duplicate');
   assert.equal(updates,2);
 });
+
+test('the first paid Launch invoice keeps the original trial workspace active',async()=>{
+  const f=await fixture();
+  const record=f.db.docs.get(f.path+'/billing/test');
+  const priceId='price_launch';
+  f.config.prices={launch:priceId};
+  Object.assign(record.attempt,{plan:'launch',priceId});
+  f.session.metadata.tpx_plan='launch';
+  f.subscription.metadata.tpx_plan='launch';
+  const item=f.subscription.items.data[0];
+  Object.assign(item.price,{id:priceId,unit_amount:700});
+  item.price.product.metadata.tpx_plan='launch';
+  const invoice=f.subscription.latest_invoice;
+  const line=invoice.lines.data[0];
+  Object.assign(invoice,{amount_due:0,amount_paid:0});
+  Object.assign(line,{amount:0,pricing:{price_details:{price:priceId}}});
+
+  await processStripeEvent(f.db,f.makeEvent('evt_launchinitial'),f);
+  const trialAccount=await accountSummary(f.db,uid);
+  assert.equal(trialAccount.entitlements.active,true);
+  assert.equal(trialAccount.entitlements.plan,'launch');
+
+  const now=Math.floor(Date.now()/1000);
+  Object.assign(f.subscription,{status:'active',trial_start:now-7*86400,trial_end:now});
+  item.current_period_end=now+30*86400;
+  Object.assign(invoice,{status:'paid',amount_due:700,amount_paid:700,billing_reason:'subscription_cycle'});
+  line.amount=700;
+  const paidEvent={...f.makeEvent('evt_launchfirstpaid','invoice.paid'),data:{object:{subscription:f.subscription.id}}};
+
+  assert.equal((await processStripeEvent(f.db,paidEvent,f)).outcome,'active');
+  const paidAccount=await accountSummary(f.db,uid);
+  assert.equal(paidAccount.entitlements.active,true);
+  assert.equal(paidAccount.entitlements.plan,'launch');
+  assert.equal(f.db.docs.get('users/'+uid).personalWorkspaceId,f.workspace);
+  assert.equal((await processStripeEvent(f.db,paidEvent,f)).outcome,'duplicate');
+});
