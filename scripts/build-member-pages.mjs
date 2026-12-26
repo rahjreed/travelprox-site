@@ -47,11 +47,15 @@ const arcadeSource=source+'/studio/coconut-escape',arcadeTarget='dist/coconut-es
 await mkdir(arcadeTarget,{recursive:true});
 const arcadeFiles=["index.html","game.css","game.js","gamepad.js","engine.js","maze.js","render.js","sprites.js","scenery.js","characters.js","audio.js","cabinet.woff"];
 for(const file of arcadeFiles)await cp(arcadeSource+'/'+file,arcadeTarget+'/'+file);
-let arcade=await readFile(arcadeTarget+'/index.html','utf8');
-arcade=arcade.replace('<title>Coconut Escape | Travel Studio Arcade</title>','<title>Coconut Escape Arcade</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script type="module" src="./pwa.js"></script>');
-arcade=arcade.replace(/<a class="back"[^>]*>[\s\S]*?<\/a>/,'<span class="back">TPX ARCADE · DEMO</span>');
-arcade=arcade.replace('<div class="sound-tools">','<div class="sound-tools"><button id="updateArcade" type="button" hidden>Update</button>');
+// Approved Miles casual build; keep legacy arcadeSource untouched for ranked Signature replay.
+const fullArcade=await readFile('scripts/coconut-full.html','utf8');
+const fullBack=/<a class="back"[^>]*>[\s\S]*?<\/a>/;
+const pwaHead="<link rel=\"manifest\" href=\"./manifest.webmanifest\"><link rel=\"icon\" href=\"./icon.svg\" type=\"image/svg+xml\"><link rel=\"apple-touch-icon\" href=\"./icon-192.png\"><meta name=\"apple-mobile-web-app-capable\" content=\"yes\"><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\"><script type=\"module\" src=\"./pwa.js\"></script>";
+let arcade=fullArcade.replace('<title>Coconut Escape | Travel Studio Arcade</title>','<title>Coconut Escape Arcade</title>'+pwaHead).replace(fullBack,'<span class="back">TPX ARCADE · DEMO</span>');
 await writeFile(arcadeTarget+'/index.html',arcade);
+await writeFile('dist/dashboard-preview/studio/coconut-escape/index.html',fullArcade);
+const memberGame=fullArcade.replaceAll('/dashboard-preview/','/dashboard/').replace('</head>','<link rel="stylesheet" href="/member/management.css"><style>html{visibility:hidden}</style><script type="module" src="/member/dashboard.js"></script></head>');
+await writeFile(target+'/studio/coconut-escape/index.html',memberGame);
 for(const file of ['manifest.webmanifest','icon.svg','pwa.js','sw.js'])await cp('public/arcade-pwa/'+file,arcadeTarget+'/'+file);
 const {deflateSync}=await import('node:zlib');
 function arcadePng(size){
